@@ -16,7 +16,7 @@ import {
   type ChallengeLevel,
   type ChallengeReportItem,
 } from '../dailyChallenge.ts';
-import type { GrammarExerciseType, GrammarLevel } from '../grammarSet.ts';
+import { presentChunks, presentOptions, type GrammarExerciseType, type GrammarLevel } from '../grammarSet.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 import { levelAccess } from '../levelProgress.ts';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks.ts';
@@ -66,9 +66,9 @@ function readingOf(row: BankRow) {
   const dims = row.dimensions && typeof row.dimensions === 'object' ? row.dimensions as { topic?: unknown } : {};
   const lesson = readingLessonFromBankPayload(row.payload, String(dims.topic ?? ''));
   if (!lesson) return null;
-  const quiz = lesson.quiz.map((item) => ({
+  const quiz = lesson.quiz.map((item, index) => ({
     question: item.question,
-    options: item.options,
+    options: presentOptions(item.options, `${item.question}|${index}`),
     correctAnswer: item.correctAnswer,
     explanation: item.explanation,
     supportingSentence: item.supportingSentence,
@@ -103,9 +103,9 @@ function listeningParsed(row: BankRow) {
     dialogue: lesson.dialogue,
     vocabulary: lesson.vocabulary,
     audioPath: String((row.dimensions as { audioPath?: unknown } | null)?.audioPath ?? ''),
-    quiz: lesson.quiz.map((item) => ({
+    quiz: lesson.quiz.map((item, index) => ({
       question: item.question,
-      options: item.options,
+      options: presentOptions(item.options, `${item.question}|listening|${index}`),
       correctAnswer: item.correctAnswer,
       explanation: item.explanation,
       supportingSentence: item.supportingSentence,
@@ -135,10 +135,10 @@ function grammarOf(row: BankRow) {
   return {
     title: set.title,
     exercise: set.exercise,
-    items: items.map((item) => (
+    items: items.map((item, index) => (
       item.kind === 'choice'
-        ? { ...item, options: [...item.options].sort((left, right) => left.localeCompare(right)) }
-        : item
+        ? { ...item, options: presentOptions(item.options, `${item.prompt}|${index}`) }
+        : { ...item, shown: presentChunks(item.chunks, `${item.chunks.join('|')}|${index}`) }
     )),
   };
 }

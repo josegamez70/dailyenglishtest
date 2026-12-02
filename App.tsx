@@ -48,6 +48,7 @@ import { ExerciseComplete } from './components/ExerciseComplete';
 import { SharePage } from './components/SharePage';
 import { buildShareLink, shareIdFromPath } from './shareChallenge';
 import { SpanishWhy, answerStatus } from './components/SpanishWhy';
+import { presentOptions } from './grammarSet';
 import { QuizErrorBoundary, QuizScreen } from './components/QuizErrorBoundary';
 import { WelcomeGuide } from './components/WelcomeGuide';
 import { isDarkTheme, isThemeChoice, markThemeEpoch, readThemeBoot, userNeedsRetroReset } from './themeChoice';
@@ -1826,7 +1827,7 @@ const App: React.FC = () => {
           </div>
           <h3 className="lesson-copy text-xl md:text-2xl font-semibold mb-6 text-slate-900 dark:text-slate-50">{question.question}</h3>
           <div className="space-y-3">
-            {question.options.map((option, index) => {
+            {presentOptions(question.options, `${question.question}|${question.options.join('\u0001')}`).map((option, index) => {
               const letter = getLetter(index);
               const chosen = userAnswers[currentQuestionIndex];
               const revealed = Boolean(chosen);
