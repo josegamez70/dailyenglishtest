@@ -29,6 +29,13 @@ import {
   listeningStoryForBank,
   nextGrammarSlot,
   nextListeningSlot,
+  nextReadingSlot,
+  planWeeklySlots,
+  readingBankProblems,
+  readingBankWordWindow,
+  readingSlotKey,
+  readingSlotWordCount,
+  readingWeeklyBatchSize,
   listeningWeeklyBatchSize,
   listeningWeeklyCharacters,
   overflowIds,
@@ -130,13 +137,13 @@ test('the cap keeps the newest rows and drops the oldest', () => {
 });
 
 test('batch size and cap come from env and fall back when the value is out of range', () => {
-  assert.equal(weeklyBatchSize({}), 250);
+  assert.equal(weeklyBatchSize({}), 50);
   assert.equal(weeklyBatchSize({ EXERCISE_BANK_WEEKLY_BATCH: '300' }), 300);
-  assert.equal(weeklyBatchSize({ EXERCISE_BANK_WEEKLY_BATCH: '9000' }), 250);
+  assert.equal(weeklyBatchSize({ EXERCISE_BANK_WEEKLY_BATCH: '9000' }), 50);
   assert.equal(exerciseBankCap({}), 1000);
   assert.equal(exerciseBankCap({ EXERCISE_BANK_CAP: '1000' }), 1000);
   assert.equal(exerciseBankCap({ EXERCISE_BANK_CAP: '0' }), 1000);
-  assert.equal(readRefillRequest({ headers: {}, body: null, env: {} }).target, 250);
+  assert.equal(readRefillRequest({ headers: {}, body: null, env: {} }).target, 50);
   assert.equal(readRefillRequest({ headers: {}, body: '{"target":100}', env: {} }).target, 100);
   assert.deepEqual(readRefillRequest({
     headers: {
@@ -394,6 +401,8 @@ test('the Monday job starts the background refill and does not run the model its
   assert.match(background, /import\('\.\.\/exerciseBankRefill\.ts'\)/);
   assert.match(toml, /\[functions\."exercise-bank-refill-background"\]/);
   assert.match(toml, /timeout = 900/);
+  assert.match(schedule, /kind: 'reading'/);
+  assert.match(schedule, /readingWeeklyBatchSize\(env\)/);
   assert.match(schedule, /kind: 'listening'/);
   assert.match(schedule, /listeningWeeklyBatchSize\(env\)/);
   assert.match(schedule, /EXERCISE_BANK_LISTENING_WEEKLY_BATCH/);
@@ -401,6 +410,9 @@ test('the Monday job starts the background refill and does not run the model its
   assert.match(refill, /synthesizeNeuralMp3/);
   assert.match(refill, /insertListeningBankItem/);
   assert.match(refill, /nextListeningSlot/);
+  assert.match(refill, /nextReadingSlot/);
+  assert.match(refill, /produceReadingLesson/);
+  assert.match(refill, /insertReadingBankItem/);
   assert.match(refill, /nextGrammarSlot/);
   assert.match(refill, /exerciseBankFillCounts/);
   assert.match(refill, /exercise_bank_runs|startExerciseBankRun/);
@@ -736,14 +748,18 @@ test('a listening hash ignores option order and keeps the audio path off the pay
 });
 
 test('the listening batch stays under the Azure free-tier month at the default size', () => {
-  assert.equal(listeningWeeklyBatchSize({}), 100);
+  assert.equal(listeningWeeklyBatchSize({}), 50);
   assert.equal(listeningWeeklyBatchSize({ EXERCISE_BANK_LISTENING_WEEKLY_BATCH: '80' }), 80);
-  assert.equal(listeningWeeklyBatchSize({ EXERCISE_BANK_LISTENING_WEEKLY_BATCH: '9000' }), 100);
-  assert.equal(readRefillRequest({ headers: {}, body: '{"kind":"listening"}', env: {} }).target, 100);
+  assert.equal(listeningWeeklyBatchSize({ EXERCISE_BANK_LISTENING_WEEKLY_BATCH: '9000' }), 50);
+  assert.equal(readingWeeklyBatchSize({}), 50);
+  assert.equal(readingWeeklyBatchSize({ EXERCISE_BANK_READING_WEEKLY_BATCH: '40' }), 40);
+  assert.equal(readingWeeklyBatchSize({ EXERCISE_BANK_READING_WEEKLY_BATCH: '9000' }), 50);
+  assert.equal(readRefillRequest({ headers: {}, body: '{"kind":"listening"}', env: {} }).target, 50);
   assert.equal(readRefillRequest({ headers: {}, body: '{"kind":"listening","target":12}', env: {} }).target, 12);
-  assert.equal(readRefillRequest({ headers: {}, body: '{"kind":"reading"}', env: {} }).kind, null);
+  assert.equal(readRefillRequest({ headers: {}, body: '{"kind":"reading"}', env: {} }).kind, 'reading');
+  assert.equal(readRefillRequest({ headers: {}, body: '{"kind":"reading"}', env: {} }).target, 50);
   const weekly = listeningWeeklyCharacters(listeningWeeklyBatchSize({}), LISTENING_CHARS_PER_LESSON_HIGH);
-  assert.equal(weekly, 100 * 900);
+  assert.equal(weekly, 50 * 900);
   assert.ok(weekly * 4 < AZURE_NEURAL_FREE_CHARACTERS);
   assert.equal(readRefillRequest({
     headers: {
@@ -813,4 +829,98 @@ test('a standard listening request claims before it counts a lesson, and a custo
   const grammar = readFileSync(new URL('../components/GrammarPage.tsx', import.meta.url), 'utf8');
   assert.match(grammar, /id="grammar-topic"/);
   assert.doesNotMatch(grammar, /const \w+ = \(\) => \([\s\S]*id="grammar-topic"/);
+});
+
+function countKeys(kind: 'grammar' | 'listening' | 'reading'): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const item of planWeeklySlots(kind, 50)) {
+    counts.set(item.key, (counts.get(item.key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+test('a Monday of 50 grammar sets keeps the level round-robin and the three exercise types', () => {
+  const counts = countKeys('grammar');
+  assert.equal(counts.get('B1|blanks'), 6);
+  assert.equal(counts.get('B1|phrasal'), 6);
+  assert.equal(counts.get('B1|order'), 5);
+  assert.equal(counts.get('B2|blanks'), 6);
+  assert.equal(counts.get('B2|phrasal'), 6);
+  assert.equal(counts.get('B2|order'), 5);
+  assert.equal(counts.get('C1|blanks'), 6);
+  assert.equal(counts.get('C1|phrasal'), 5);
+  assert.equal(counts.get('C1|order'), 5);
+  assert.equal([...counts.values()].reduce((sum, n) => sum + n, 0), 50);
+});
+
+test('a Monday of 50 listening lessons keeps level, format, and the first empty cells', () => {
+  const counts = countKeys('listening');
+  const focus = (level: string, format: string) => (
+    [...counts.entries()].filter(([key]) => key.startsWith(`${level}|${format}|`)).reduce((sum, [, n]) => sum + n, 0)
+  );
+  assert.equal(focus('Beginner', 'text'), 9);
+  assert.equal(focus('Beginner', 'dialogue'), 9);
+  assert.equal(focus('Intermediate', 'text'), 8);
+  assert.equal(focus('Intermediate', 'dialogue'), 8);
+  assert.equal(focus('Advanced', 'text'), 8);
+  assert.equal(focus('Advanced', 'dialogue'), 8);
+  assert.equal(counts.get('Beginner|text|daily life|60|5'), 1);
+  assert.equal(counts.get('Beginner|text|hobbies|60|5'), 1);
+  assert.equal(counts.get('Advanced|dialogue|travel|60|5'), 1);
+  assert.equal(counts.get('Advanced|dialogue|hobbies|60|5'), undefined);
+  assert.equal([...counts.values()].reduce((sum, n) => sum + n, 0), 50);
+  assert.equal(Math.max(...counts.values()), 1);
+});
+
+test('a Monday of 50 readings walks levels and fills short topics before the next length', () => {
+  const counts = countKeys('reading');
+  const levelTotal = (level: string) => (
+    [...counts.entries()].filter(([key]) => key.startsWith(`${level}|`)).reduce((sum, [, n]) => sum + n, 0)
+  );
+  assert.equal(levelTotal('B1'), 17);
+  assert.equal(levelTotal('B2'), 17);
+  assert.equal(levelTotal('C1'), 16);
+  assert.equal(counts.get('B1|daily life|60'), 1);
+  assert.equal(counts.get('B1|culture_food|60'), 1);
+  assert.equal(counts.get('B1|daily life|100'), 1);
+  assert.equal(counts.get('B1|adventure|100'), 1);
+  assert.equal(counts.get('B1|science|100'), undefined);
+  assert.equal(counts.get('C1|mystery|100'), 1);
+  assert.equal(counts.get('C1|adventure|100'), undefined);
+  assert.equal(counts.get('B1|daily life|225'), undefined);
+  const words = readingBankWordWindow('B1', 60);
+  assert.deepEqual(words, [54, 66]);
+  assert.deepEqual(readingBankWordWindow('C1', 425), [400, 450]);
+  assert.equal(readingSlotWordCount('B1', 64), 60);
+  assert.equal(readingSlotWordCount('B1', 237), 225);
+  assert.equal(readingSlotWordCount('B2', 110), 100);
+  assert.equal(readingSlotWordCount('C1', 140), 140);
+  assert.equal(readingSlotWordCount('C1', 237), null);
+});
+
+test('a reading piece must match the bank window, the story sentences, and the vocabulary', () => {
+  const story = 'Marta hung the shirts on the balcony line before breakfast. The sky looked clear, so she left the window open and made toast. Soon she heard rain on the glass. She ran outside and pulled the clothes into a basket. Two shirts were already wet. She spread them over chairs in the warm kitchen and waited until the rain stopped.';
+  const sentence = 'Marta hung the shirts on the balcony line before breakfast.';
+  const vocabulary = [
+    { word: 'balcony', definition: 'a platform outside a window' },
+    { word: 'toast', definition: 'cooked bread' },
+    { word: 'rain', definition: 'water falling from clouds' },
+    { word: 'basket', definition: 'a container for carrying things' },
+    { word: 'shirts', definition: 'clothes for the upper body' },
+    { word: 'wet', definition: 'covered in water' },
+  ];
+  const quiz = Array.from({ length: 5 }, (_, index) => ({
+    question: `What happened in the balcony story ${index}?`,
+    options: ['She pulled the clothes in', 'She left them all night', 'She sold the basket', 'She closed the shop'],
+    correctAnswer: 'She pulled the clothes in',
+    explanation: 'She ran outside when the rain started.',
+    supportingSentence: sentence,
+    skill: 'detail',
+  }));
+  const piece = { level: 'B1' as const, topic: 'daily life', title: 'Rain on the balcony line', story, vocabulary, quiz };
+  assert.deepEqual(readingBankProblems(piece), []);
+  assert.ok(readingBankProblems({ ...piece, title: 'Rain' }).includes('title'));
+  assert.ok(readingBankProblems({ ...piece, story: 'Too short.' }).some((problem) => problem.startsWith('words')));
+  const slot = nextReadingSlot({ cursor: 0, counts: new Map(), random: () => 0 });
+  assert.equal(readingSlotKey(slot), 'B1|daily life|60');
 });
