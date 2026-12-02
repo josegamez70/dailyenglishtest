@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { academyPillName, copyInviteText, copyWithHiddenTextarea, countPhrase, countTestsThisWeek, individualPillName, inviteBannerText, inviteLink, joinResultMessage, normalizeInviteCode, resumeInvitePath, startOfLocalWeek, studentPillName, studentRosterLabel } from '../academyStats.ts';
+import { academyPillName, clearStoredAcademyInvite, copyInviteText, copyWithHiddenTextarea, countPhrase, countTestsThisWeek, individualPillName, inviteBannerText, inviteLink, joinResultMessage, normalizeInviteCode, resumeInvitePath, startOfLocalWeek, studentPillName, studentRosterLabel } from '../academyStats.ts';
 import { inviteShareText, inviteTextIsSingleJoinLink } from '../invitePreview.ts';
 
 test('the copied invite is the full join link for this site', () => {
@@ -89,6 +89,24 @@ test('the shared invite is one join link and survives sign-in from another page'
     code: '4WFXV3ZL',
     dismissed: '',
   }), null);
+  const base = {
+    signedIn: true,
+    academyRole: null as 'owner' | 'student' | null,
+    plan: 'free',
+    code: 'DXXXXX',
+    dismissed: '',
+  };
+  assert.equal(resumeInvitePath({ ...base, path: '/academy-sign-in' }), null);
+  assert.equal(resumeInvitePath({ ...base, path: '/academy' }), null);
+  assert.equal(resumeInvitePath({ ...base, path: '/academy/' }), null);
+  assert.equal(resumeInvitePath({ ...base, path: '/academy/students' }), null);
+  assert.equal(resumeInvitePath({ ...base, path: '/', plan: 'academy' }), null);
+  assert.equal(resumeInvitePath({ ...base, path: '/' }), '/join?code=DXXXXX');
+  const removed: string[] = [];
+  clearStoredAcademyInvite({
+    removeItem: (key) => { removed.push(key); },
+  });
+  assert.deepEqual(removed, ['academyInvite', 'academyInviteDismissed']);
 });
 
 test('invite codes keep 6 to 8 letters and digits', () => {

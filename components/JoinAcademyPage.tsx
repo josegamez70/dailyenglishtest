@@ -7,10 +7,12 @@ export function JoinAcademyPage({
   code,
   onJoined,
   onNotNow,
+  onInvalidCode,
 }: {
   code: string;
   onJoined?: () => void;
   onNotNow: () => void;
+  onInvalidCode?: () => void;
 }) {
   const [name, setName] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
@@ -38,6 +40,7 @@ export function JoinAcademyPage({
       setName(result.name);
       setMissing(result.missing);
       setReady(true);
+      if (!result.missing && !result.name) onInvalidCode?.();
     }).catch(() => {
       if (!ignore) setReady(true);
     });
@@ -50,7 +53,12 @@ export function JoinAcademyPage({
       <h1 className="text-2xl font-bold">Join an academy</h1>
       {!ready && <p className="mt-3 text-base">Loading...</p>}
       {ready && missing && <p className="mt-3 text-base">Academy joining will work after the database update.</p>}
-      {ready && !missing && !name && <p className="mt-3 text-base">That code does not match an academy.</p>}
+      {ready && !missing && !name && (
+        <>
+          <p className="mt-3 text-base">That code does not match an academy.</p>
+          <a href="/academy-sign-in" className="mt-4 inline-flex min-h-11 items-center text-base font-bold underline">Are you an academy owner? Open your academy</a>
+        </>
+      )}
       {ready && name && (
         <>
           <p className="mt-3 text-lg">Your account stays an individual learner. Progress, results, vocabulary, and badges stay on this account.</p>

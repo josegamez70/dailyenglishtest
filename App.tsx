@@ -59,7 +59,7 @@ import { TasksPage } from './components/TasksPage';
 import { TasksPreview } from './components/TasksPreview';
 import { cefrToLessonLevel, normalizeCefr, type CefrLevel } from './progressStats';
 import { lookupAcademyName } from './academy';
-import { ACADEMY_INVITE_DISMISSED_KEY, ACADEMY_INVITE_KEY, inviteBannerText, normalizeInviteCode, resumeInvitePath } from './academyStats';
+import { ACADEMY_INVITE_DISMISSED_KEY, ACADEMY_INVITE_KEY, clearStoredAcademyInvite, inviteBannerText, normalizeInviteCode, resumeInvitePath } from './academyStats';
 import { AcademyPage } from './components/AcademyPage';
 import { JoinAcademyPage } from './components/JoinAcademyPage';
 import { parseSavedGrammarLesson, type GrammarLaunch } from './savedLessonMeta';
@@ -412,7 +412,11 @@ const App: React.FC = () => {
     }
     let ignore = false;
     lookupAcademyName(code).then((result) => {
-      if (!ignore) setInviteName(result.name);
+      if (ignore) return;
+      setInviteName(result.name);
+      if (!result.missing && !result.name) {
+        try { clearStoredAcademyInvite(localStorage); } catch { /* ignore blocked storage */ }
+      }
     }).catch(() => {
       if (!ignore) setInviteName(null);
     });
@@ -2598,6 +2602,9 @@ const App: React.FC = () => {
             } catch { /* ignore */ }
             void account.refreshProfile();
             go('/');
+          }}
+          onInvalidCode={() => {
+            try { clearStoredAcademyInvite(localStorage); } catch { /* ignore */ }
           }}
           onNotNow={() => {
             try { localStorage.setItem(ACADEMY_INVITE_DISMISSED_KEY, inviteCode); } catch { /* ignore */ }
