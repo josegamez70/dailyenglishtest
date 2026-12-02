@@ -20,6 +20,12 @@ import {
   type ReadingBankLesson,
   grammarSlotKey,
   listeningSlotKey,
+  readingBankProblems,
+  readingContentHash,
+  readingCatalogTopics,
+  readingSlotKey,
+  readingSlotWordCount,
+  type ReadingBankPiece,
   type ExerciseBankKind,
   type GrammarSlot,
   type ListeningLesson,
@@ -64,6 +70,7 @@ export async function exerciseBankFillCounts(
   admin: SupabaseClient,
   kind: ExerciseBankKind,
 ): Promise<Map<string, number>> {
+  if (kind === 'reading') return readingFillCounts(admin);
   const result = await admin.rpc('exercise_bank_fill_counts', { bank_kind: kind });
   const counts = new Map<string, number>();
   if (result.error) {
@@ -262,6 +269,119 @@ export async function insertGrammarBankItem(
   }
   await trimGrammarSlot(admin, { level: set.level, exercise: set.exercise }, cap);
   return 'inserted';
+}
+
+async function readingFillCounts(admin: SupabaseClient): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  for (let from = 0; from < 20000; from += 1000) {
+    const listed = await admin
+      .from('exercise_bank')
+      .select('level, dimensions')
+      .eq('kind', 'reading')
+      .eq('active', true)
+      .range(from, from + 999);
+    if (listed.error) {
+      if (!bankUnavailable(listed.error)) {
+        console.error(JSON.stringify({ exerciseBank: 'reading_counts_failed', code: listed.error.code ?? '' }));
+      }
+      return counts;
+    }
+    const rows = listed.data ?? [];
+    for (const row of rows) {
+      const dimensions = row.dimensions && typeof row.dimensions === 'object'
+        ? row.dimensions as { topic?: unknown; wordCount?: unknown }
+        : {};
+      const level = String(row.level ?? '') as 'B1' | 'B2' | 'C1';
+      const wordCount = readingSlotWordCount(level, Number(dimensions.wordCount ?? 0));
+      if (wordCount == null) continue;
+      const key = readingSlotKey({
+        level,
+        topic: String(dimensions.topic ?? ''),
+        wordCount,
+      });
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    if (rows.length < 1000) break;
+  }
+  return counts;
+}
+
+/** Insert one reading that already passed the bank checks. A repeated hash is skipped. */
+export async function insertReadingBankItem(
+  admin: SupabaseClient,
+  piece: ReadingBankPiece,
+  cap: number,
+): Promise<RefillInsertResult> {
+  if (readingBankProblems(piece).length > 0) return 'invalid';
+  const wordCount = piece.story.trim().split(/\s+/).filter(Boolean).length;
+  const topicLabel = readingCatalogTopics().find((topic) => topic.value === piece.topic)?.label ?? piece.topic;
+  const payload = {
+    mode: 'reading',
+    level: piece.level,
+    format: 'text',
+    topic: topicLabel,
+    title: piece.title.trim(),
+    story: piece.story.trim(),
+    dialogue: [],
+    vocabulary: piece.vocabulary.map((item) => ({ word: item.word.trim(), definition: item.definition.trim() })),
+    quiz: piece.quiz.map((item) => ({
+      question: item.question.trim(),
+      options: item.options.map((option) => option.trim()),
+      correctAnswer: item.correctAnswer.trim(),
+      explanation: item.explanation.trim(),
+      supportingSentence: item.supportingSentence.trim(),
+      ...(item.skill ? { skill: item.skill } : {}),
+    })),
+    wordCount,
+    questionCount: 5,
+  };
+  if (!readingLessonFromBankPayload(payload, piece.topic)) return 'invalid';
+  const inserted = await admin.from('exercise_bank').insert({
+    kind: 'reading',
+    level: piece.level,
+    exercise_type: 'text',
+    dimensions: { topic: piece.topic, wordCount, questionCount: 5 },
+    payload,
+    content_hash: readingContentHash(piece),
+  }).select('id').maybeSingle();
+  if (inserted.error) {
+    if (inserted.error.code === '23505') return 'duplicate';
+    if (inserted.error.code === '23514') return 'invalid';
+    if (bankUnavailable(inserted.error)) return 'unavailable';
+    console.error(JSON.stringify({ exerciseBank: 'insert_failed', code: inserted.error.code ?? '' }));
+    return 'error';
+  }
+  const band = readingSlotWordCount(piece.level, wordCount);
+  if (band != null) await trimReadingSlot(admin, { level: piece.level, topic: piece.topic, wordCount: band }, cap);
+  return 'inserted';
+}
+
+/** Drop the oldest rows in one level × topic × length band. Stored counts vary inside the band. */
+async function trimReadingSlot(
+  admin: SupabaseClient,
+  slot: { level: 'B1' | 'B2' | 'C1'; topic: string; wordCount: number },
+  cap: number,
+): Promise<void> {
+  const listed = await admin
+    .from('exercise_bank')
+    .select('id, dimensions, created_at')
+    .eq('kind', 'reading')
+    .eq('level', slot.level)
+    .eq('exercise_type', 'text')
+    .filter('dimensions->>topic', 'eq', slot.topic)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(5000);
+  if (listed.error || !(listed.data ?? []).length) return;
+  const same = (listed.data ?? []).filter((row) => {
+    const dimensions = row.dimensions && typeof row.dimensions === 'object'
+      ? row.dimensions as { wordCount?: unknown }
+      : {};
+    return readingSlotWordCount(slot.level, Number(dimensions.wordCount ?? 0)) === slot.wordCount;
+  });
+  const ids = same.slice(cap).map((row) => String(row.id ?? '')).filter(isBankId);
+  if (!ids.length) return;
+  await admin.from('exercise_bank').delete().in('id', ids);
 }
 
 function audioPathFromDimensions(dimensions: unknown): string {

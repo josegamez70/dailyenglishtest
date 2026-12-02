@@ -23,15 +23,24 @@ import {
   listeningSlotKey,
   listeningStoryForBank,
   listeningTopicLabel,
+  readingCatalogTopics,
   nextGrammarSlot,
   nextListeningSlot,
+  nextReadingSlot,
   readRefillRequest,
   runRefillHop,
   shouldChainRefill,
+  readingBankProblems,
+  readingBankWordWindow,
+  readingSlotKey,
   type ExerciseBankKind,
   type ListeningSlot,
+  type ReadingBankPiece,
+  type ReadingSlot,
 } from './exerciseBank.ts';
-import { exerciseBankFillCounts, exerciseBankReady, insertGrammarBankItem, insertListeningBankItem } from './exerciseBankServer.ts';
+import { exerciseBankFillCounts, exerciseBankReady, insertGrammarBankItem, insertListeningBankItem, insertReadingBankItem } from './exerciseBankServer.ts';
+import { lessonBandName } from './constants.ts';
+import { countWords } from './lessonUtils.ts';
 import {
   finishExerciseBankRun,
   recordExerciseBankAttempt,
@@ -298,6 +307,134 @@ async function produceListeningLesson(
   }
 }
 
+function readingTitle(story: string): string {
+  const first = story.split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/g, '').trim() ?? '';
+  const words = first.split(/\s+/).filter(Boolean);
+  let title = '';
+  for (const word of words) {
+    const next = title ? `${title} ${word}` : word;
+    if (next.length > 72) break;
+    title = next;
+    if (title.length >= 24) break;
+  }
+  return title.length >= 8 ? title : words.slice(0, 8).join(' ').slice(0, 72);
+}
+
+function readingParams(slot: ReadingSlot, stage: 'story' | 'quiz', story: string): LessonParams {
+  const topic = readingCatalogTopics().find((item) => item.value === slot.topic);
+  return {
+    level: lessonBandName(slot.level),
+    topic: topic?.label ?? slot.topic,
+    listTopic: slot.topic,
+    surprise: false,
+    wordCount: slot.wordCount,
+    questionCount: slot.questionCount,
+    vocabularyCount: 8,
+    mode: 'reading',
+    format: 'text',
+    speakers: [],
+    stage,
+    sourceStory: story,
+    strict: true,
+  };
+}
+
+/** Story then quiz, with the same generator the live Reading lesson uses. No audio. */
+async function produceReadingLesson(
+  apiKey: string,
+  slot: ReadingSlot,
+  deadline: number,
+  log: (entry: AttemptLog) => Promise<void>,
+): Promise<ReadingBankPiece | null> {
+  const started = Date.now();
+  const base = { level: slot.level, format: 'text', topic: slot.topic };
+  try {
+    const story = await retryBusy(deadline, log, { ...base, stage: 'story' }, () => (
+      producePractice(apiKey, readingParams(slot, 'story', ''), Date.now() + PRODUCE_DEADLINE_MS)
+    ));
+    if (!story.ok) {
+      await log({
+        ...base,
+        stage: 'story',
+        result: 'miss',
+        problems: story.problems.slice(0, 4).join(' | ') || 'no story',
+        durationMs: Date.now() - started,
+      });
+      return null;
+    }
+    const words = countWords(story.lesson.story);
+    const window = readingBankWordWindow(slot.level, slot.wordCount);
+    if (words < window[0] || words > window[1]) {
+      await log({
+        ...base,
+        stage: 'story',
+        result: 'miss',
+        problems: `${words} words, need ${window[0]}-${window[1]}`,
+        durationMs: Date.now() - started,
+      });
+      return null;
+    }
+    const quizStarted = Date.now();
+    const quiz = await retryBusy(deadline, log, { ...base, stage: 'quiz' }, () => (
+      producePractice(apiKey, readingParams(slot, 'quiz', story.lesson.story), Date.now() + PRODUCE_DEADLINE_MS)
+    ));
+    if (!quiz.ok) {
+      await log({
+        ...base,
+        stage: 'quiz',
+        result: 'miss',
+        problems: quiz.problems.slice(0, 4).join(' | ') || 'no quiz',
+        durationMs: Date.now() - quizStarted,
+      });
+      return null;
+    }
+    const piece: ReadingBankPiece = {
+      level: slot.level,
+      topic: slot.topic,
+      title: readingTitle(story.lesson.story),
+      story: story.lesson.story.trim(),
+      vocabulary: story.lesson.vocabulary,
+      quiz: quiz.lesson.quiz.map((item) => ({
+        question: item.question,
+        options: item.options,
+        correctAnswer: item.correctAnswer,
+        explanation: item.explanation,
+        supportingSentence: item.supportingSentence,
+      })),
+    };
+    const problems = readingBankProblems(piece);
+    if (problems.length > 0) {
+      await log({
+        ...base,
+        stage: 'assemble',
+        result: 'miss',
+        problems: problems.slice(0, 4).join(' | '),
+        durationMs: Date.now() - started,
+      });
+      return null;
+    }
+    await log({
+      ...base,
+      stage: 'stored',
+      result: 'ok',
+      problems: '',
+      durationMs: Date.now() - started,
+    });
+    return piece;
+  } catch (error) {
+    if (isRefillPause(error)) throw error;
+    const busy = /429|503|resource_exhausted|story service is busy/i.test(geminiProblemText(error));
+    await log({
+      ...base,
+      stage: busy ? 'gemini' : 'produce',
+      result: busy ? 'rate_limited' : 'error',
+      problems: geminiProblemText(error),
+      durationMs: Date.now() - started,
+    });
+    return null;
+  }
+}
+
 export async function handleRefill(event: HandlerEvent) {
   const env = runtimeEnv();
   if (!exerciseBankSecretOk(header(event, 'x-exercise-bank-secret'), env)) {
@@ -403,7 +540,54 @@ export async function handleRefill(event: HandlerEvent) {
           return saved;
         },
       })
-      : await runRefillHop({
+      : kind === 'reading'
+        ? await runRefillHop({
+          slots: [],
+          target: request.target,
+          cursor: request.cursor,
+          deadline,
+          pick: (cursor) => nextReadingSlot({ cursor, counts }),
+          label: (slot) => `${slot.level}/text/${slot.topic}/${slot.wordCount}w`,
+          produce: (slot) => produceReadingLesson(apiKey, slot, deadline, log),
+          insert: async (slot, piece) => {
+            const problems = readingBankProblems(piece);
+            const window = readingBankWordWindow(slot.level, slot.wordCount);
+            const words = countWords(piece.story);
+            if (
+              problems.length > 0
+              || piece.level !== slot.level
+              || piece.topic !== slot.topic
+              || words < window[0]
+              || words > window[1]
+            ) {
+              await log({
+                level: slot.level,
+                format: 'text',
+                topic: slot.topic,
+                stage: 'insert',
+                result: 'miss',
+                problems: problems.slice(0, 4).join(' | ') || 'Generated reading did not match the requested cell.',
+                durationMs: 0,
+              });
+              return 'invalid';
+            }
+            const saved = await insertReadingBankItem(admin, piece, cap);
+            if (saved === 'inserted') counts.set(readingSlotKey(slot), (counts.get(readingSlotKey(slot)) ?? 0) + 1);
+            if (saved !== 'inserted') {
+              await log({
+                level: slot.level,
+                format: 'text',
+                topic: slot.topic,
+                stage: 'insert',
+                result: saved === 'error' ? 'error' : 'miss',
+                problems: saved,
+                durationMs: 0,
+              });
+            }
+            return saved;
+          },
+        })
+        : await runRefillHop({
         slots: [],
         target: request.target,
         cursor: request.cursor,

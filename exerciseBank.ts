@@ -28,9 +28,11 @@ export const GRAMMAR_BANK_LEVELS: readonly GrammarLevel[] = ['B1', 'B2', 'C1'];
 export const GRAMMAR_BANK_EXERCISES: readonly GrammarExerciseType[] = ['blanks', 'phrasal', 'order'];
 
 /** New grammar sets per Monday run, spread across the 9 level × exercise pairs. */
-export const EXERCISE_BANK_WEEKLY_BATCH_DEFAULT = 250;
-/** New listening lessons per Monday run. Sized for Azure Speech free tier (0.5M neural characters / month). */
-export const EXERCISE_BANK_LISTENING_WEEKLY_BATCH_DEFAULT = 100;
+export const EXERCISE_BANK_WEEKLY_BATCH_DEFAULT = 50;
+/** New listening lessons per Monday run. Half the previous week, so Azure Speech stays inside the free tier. */
+export const EXERCISE_BANK_LISTENING_WEEKLY_BATCH_DEFAULT = 50;
+/** New reading texts per Monday run. The bank previously had no weekly reading load. */
+export const EXERCISE_BANK_READING_WEEKLY_BATCH_DEFAULT = 50;
 export const EXERCISE_BANK_BATCH_MAX = 3000;
 /** Azure F0 neural-voice allowance. The listening batch is planned against this. */
 export const AZURE_NEURAL_FREE_CHARACTERS = 500_000;
@@ -65,7 +67,17 @@ export type GrammarSlot = {
   exercise: GrammarExerciseType;
 };
 
-export type ExerciseBankKind = 'grammar' | 'listening';
+export type ExerciseBankKind = 'grammar' | 'listening' | 'reading';
+
+export const READING_BANK_LEVELS: readonly ReadingBankLevel[] = ['B1', 'B2', 'C1'];
+/** Lengths the practice menu already offers, plus the long band used by the manual reading loads. */
+export const READING_PRACTICE_WORD_COUNTS = [60, 100, 140] as const;
+export const READING_LONG_WORD_COUNT: Record<'B1' | 'B2' | 'C1', number> = {
+  B1: 225,
+  B2: 325,
+  C1: 425,
+};
+export const READING_QUESTION_COUNT = 5;
 
 export const LISTENING_LEVELS = ['Beginner', 'Intermediate', 'Advanced'] as const;
 export const LISTENING_FORMATS = ['text', 'dialogue'] as const;
@@ -326,6 +338,175 @@ export function nextGrammarSlot(input: {
   const level = levels[index];
   const candidates = GRAMMAR_BANK_EXERCISES.map((exercise) => ({ level, exercise }));
   return pickLeastFilled(candidates, grammarSlotKey, input.counts, input.random ?? Math.random);
+}
+
+export type ReadingSlot = {
+  level: 'B1' | 'B2' | 'C1';
+  topic: string;
+  wordCount: number;
+  questionCount: typeof READING_QUESTION_COUNT;
+};
+
+export function readingCatalogTopics(): { value: string; label: string }[] {
+  return TOPICS.filter((topic) => topic.value !== WILDCARD_TOPIC).map((topic) => ({
+    value: topic.value,
+    label: topic.label,
+  }));
+}
+
+export function readingWordCounts(level: ReadingSlot['level']): number[] {
+  return [...READING_PRACTICE_WORD_COUNTS, READING_LONG_WORD_COUNT[level]];
+}
+
+/** Practice lengths, then the long band. Topics are the inner loop, as listening does. */
+export function readingSlots(): ReadingSlot[] {
+  return READING_BANK_LEVELS.flatMap((level) => (
+    readingWordCounts(level).flatMap((wordCount) => (
+      readingCatalogTopics().map((topic) => ({
+        level,
+        topic: topic.value,
+        wordCount,
+        questionCount: READING_QUESTION_COUNT,
+      }))
+    ))
+  ));
+}
+
+export function readingSlotKey(slot: Pick<ReadingSlot, 'level' | 'topic' | 'wordCount'>): string {
+  return `${slot.level}|${slot.topic}|${slot.wordCount}`;
+}
+
+/**
+ * Reading walks levels in turn, like grammar. Inside a level it fills the
+ * thinnest topic × length. Text is the only stored reading format.
+ */
+export function nextReadingSlot(input: {
+  cursor: number;
+  counts?: ReadonlyMap<string, number>;
+  random?: () => number;
+}): ReadingSlot {
+  const levels = READING_BANK_LEVELS;
+  const index = ((input.cursor % levels.length) + levels.length) % levels.length;
+  const level = levels[index];
+  const candidates = readingSlots().filter((slot) => slot.level === level);
+  return pickLeastFilled(candidates, readingSlotKey, input.counts, input.random ?? Math.random);
+}
+
+const READING_SKILLS = new Set(['detail', 'inference', 'vocabulary', 'intent']);
+
+export type ReadingBankPiece = {
+  level: ReadingSlot['level'];
+  topic: string;
+  title: string;
+  story: string;
+  vocabulary: { word: string; definition: string }[];
+  quiz: {
+    question: string;
+    options: string[];
+    correctAnswer: string;
+    explanation: string;
+    supportingSentence: string;
+    skill?: string;
+  }[];
+};
+
+/** Same checks as the manual reading loads, plus the word window the table already allows. */
+export function readingBankProblems(piece: ReadingBankPiece): string[] {
+  const problems: string[] = [];
+  if (!READING_BANK_LEVELS.includes(piece.level)) problems.push('level');
+  if (!readingCatalogTopics().some((topic) => topic.value === piece.topic)) problems.push('topic');
+  const title = piece.title.trim();
+  if (title.length < 8 || title.length > 80) problems.push('title');
+  const story = piece.story.trim();
+  const words = countWords(story);
+  const window = readingBankWordWindow(piece.level, words);
+  if (words < window[0] || words > window[1]) problems.push(`words ${words}`);
+  if (piece.quiz.length !== READING_QUESTION_COUNT) problems.push('quiz');
+  const sentences = story.split(/(?<=[.!?])\s+/).map((item) => item.trim()).filter(Boolean);
+  piece.quiz.forEach((item, index) => {
+    const options = item.options.map((option) => option.trim());
+    if (options.length !== 4 || new Set(options.map((option) => option.toLowerCase())).size !== 4) {
+      problems.push(`q${index} options`);
+    }
+    if (!options.includes(item.correctAnswer.trim())) problems.push(`q${index} answer`);
+    if (!item.explanation.trim()) problems.push(`q${index} explanation`);
+    if (item.skill && !READING_SKILLS.has(item.skill)) problems.push(`q${index} skill`);
+    const support = item.supportingSentence.trim();
+    if (!support || !story.includes(support) || !sentences.includes(support)) problems.push(`q${index} support`);
+    if (item.question.trim().length < 12) problems.push(`q${index} question`);
+  });
+  if (piece.vocabulary.length < 6) problems.push('vocabulary');
+  const storyLower = story.toLowerCase();
+  for (const item of piece.vocabulary) {
+    if (!item.word.trim() || !item.definition.trim()) problems.push('vocabulary empty');
+    else if (!storyLower.includes(item.word.trim().toLowerCase())) problems.push(`vocabulary ${item.word}`);
+  }
+  return problems;
+}
+
+export function readingContentHash(piece: ReadingBankPiece): string {
+  const quiz = piece.quiz.map((item) => ({
+    question: item.question.replace(/\s+/g, ' ').trim().toLowerCase(),
+    answer: item.correctAnswer.replace(/\s+/g, ' ').trim().toLowerCase(),
+    options: item.options.map((option) => option.replace(/\s+/g, ' ').trim().toLowerCase()).sort(),
+  })).sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+  const body = JSON.stringify({
+    kind: 'reading',
+    level: piece.level,
+    format: 'text',
+    topic: piece.topic,
+    wordCount: countWords(piece.story),
+    questionCount: piece.quiz.length,
+    story: piece.story.replace(/\s+/g, ' ').trim().toLowerCase(),
+    quiz,
+  });
+  return createHash('sha256').update(body).digest('hex');
+}
+
+/** The slots a Monday run would insert when every tied cell breaks toward the start of the list. */
+export function planWeeklySlots(kind: ExerciseBankKind, target = 50): { key: string }[] {
+  const counts = new Map<string, number>();
+  const planned: { key: string }[] = [];
+  for (let cursor = 0; cursor < target; cursor += 1) {
+    if (kind === 'grammar') {
+      const slot = nextGrammarSlot({ cursor, counts, random: () => 0 });
+      const key = grammarSlotKey(slot);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      planned.push({ key });
+    } else if (kind === 'listening') {
+      const slot = nextListeningSlot({ cursor, counts, random: () => 0 });
+      const key = listeningSlotKey(slot);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      planned.push({ key });
+    } else {
+      const slot = nextReadingSlot({ cursor, counts, random: () => 0 });
+      const key = readingSlotKey(slot);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      planned.push({ key });
+    }
+  }
+  return planned;
+}
+
+/** Map a stored word count back to the slot length the picker uses. */
+export function readingSlotWordCount(level: ReadingSlot['level'], stored: number): number | null {
+  if (stored >= 54 && stored <= 66) return 60;
+  if (stored >= 90 && stored <= 110) return 100;
+  if (stored >= 126 && stored <= 154) return 140;
+  if (level === 'B1' && stored >= 200 && stored <= 250) return READING_LONG_WORD_COUNT.B1;
+  if (level === 'B2' && stored >= 300 && stored <= 350) return READING_LONG_WORD_COUNT.B2;
+  if (level === 'C1' && stored >= 400 && stored <= 450) return READING_LONG_WORD_COUNT.C1;
+  return null;
+}
+
+/** Windows the reading check constraint already allows. */
+export function readingBankWordWindow(level: ReadingSlot['level'], wordCount: number): [number, number] {
+  if (wordCount <= 70) return [54, 66];
+  if (wordCount <= 110) return [90, 110];
+  if (wordCount <= 160) return [126, 154];
+  if (level === 'B1') return [200, 250];
+  if (level === 'B2') return [300, 350];
+  return [400, 450];
 }
 
 /**
@@ -804,6 +985,11 @@ export function listeningWeeklyBatchSize(env: EnvMap): number {
   return parsed ?? EXERCISE_BANK_LISTENING_WEEKLY_BATCH_DEFAULT;
 }
 
+export function readingWeeklyBatchSize(env: EnvMap): number {
+  const parsed = readBoundedInt(readEnvValue(env, 'EXERCISE_BANK_READING_WEEKLY_BATCH'), 1, EXERCISE_BANK_BATCH_MAX);
+  return parsed ?? EXERCISE_BANK_READING_WEEKLY_BATCH_DEFAULT;
+}
+
 /** Spoken characters a Monday listening run is planned to spend. */
 export function listeningWeeklyCharacters(batch: number, charsPerLesson = LISTENING_CHARS_PER_LESSON_HIGH): number {
   return Math.max(0, batch) * charsPerLesson;
@@ -813,6 +999,7 @@ export function exerciseBankKind(value: unknown): ExerciseBankKind | null {
   const text = String(value ?? '').trim().toLowerCase();
   if (!text || text === 'grammar') return 'grammar';
   if (text === 'listening') return 'listening';
+  if (text === 'reading') return 'reading';
   return null;
 }
 
@@ -831,7 +1018,9 @@ function headerValue(headers: Record<string, string | undefined>, name: string):
  * A broken remaining count stops the chain instead of starting the batch over.
  */
 function batchForKind(kind: ExerciseBankKind, env: EnvMap): number {
-  return kind === 'listening' ? listeningWeeklyBatchSize(env) : weeklyBatchSize(env);
+  if (kind === 'listening') return listeningWeeklyBatchSize(env);
+  if (kind === 'reading') return readingWeeklyBatchSize(env);
+  return weeklyBatchSize(env);
 }
 
 /**
