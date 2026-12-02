@@ -37,7 +37,15 @@ export type ChallengePack = {
   b2Open?: boolean;
   c1Open?: boolean;
   reading: { title: string; topic: string; story: string; quiz: ChallengeQuiz[] } | null;
-  listening: { title: string; topic: string; audioUrl: string | null; quiz: ChallengeQuiz[] } | null;
+  listening: {
+    title: string;
+    topic: string;
+    audioUrl: string | null;
+    quiz: ChallengeQuiz[];
+    bankId?: string;
+    story?: string;
+    dialogue?: { speaker: string; line: string }[];
+  } | null;
   grammar: { title: string; exercise: string; items: GrammarItem[] } | null;
   words?: { term: string; meaning: string; sourceType: 'reading' | 'listening'; example: string }[];
 };

@@ -157,7 +157,8 @@ async function piecesFor(admin: SupabaseClient, day: string, level: ChallengeLev
   const listeningIndex = bankChallengeIndex(day, level, 'listening', listeningRows.length);
   const listeningRow = matchingBankRow(listeningRows, listeningIndex, listeningSlice);
   if (listeningRow) await respeakStaleDialogue(admin, listeningRow);
-  const listening = listeningRow ? listeningSlice(listeningRow) : null;
+  const listeningPiece = listeningRow ? listeningSlice(listeningRow) : null;
+  const listening = listeningPiece ? { ...listeningPiece, bankId: listeningRow?.id ?? '' } : null;
   const grammar = takeFirst(grammarRows, bankChallengeIndex(day, level, 'grammar', grammarRows.length), grammarOf);
   return { reading, listening, grammar };
 }
@@ -343,7 +344,15 @@ export default async (req: Request) => {
   });
   const pack = {
     reading: { title: built.reading.title, topic: built.reading.topic, story: built.reading.story, quiz: built.reading.quiz },
-    listening: { title: built.listening.title, topic: built.listening.topic, audioUrl, quiz: built.listening.quiz },
+    listening: {
+      title: built.listening.title,
+      topic: built.listening.topic,
+      audioUrl,
+      quiz: built.listening.quiz,
+      bankId: built.listening.bankId,
+      story: built.listening.story,
+      dialogue: built.listening.dialogue,
+    },
     grammar: built.grammar,
     words,
   };

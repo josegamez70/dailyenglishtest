@@ -8,6 +8,8 @@ import { BackButton } from './BackButton';
 import { LevelRuleNote } from './LevelRuleNote';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks';
 import { ChallengeRankTable } from './ChallengeRankTable';
+import { ShareMenu } from './ShareMenu';
+import { buildShareLink } from '../shareChallenge';
 import { termKey } from '../vocabulary';
 import { getVocabularyState, loadVocabulary, savedTermSet, saveVocabularyWord, subscribeVocabulary } from '../vocabularyStore';
 
@@ -140,10 +142,14 @@ export function DailyChallengePage({
   onBack,
   preview,
   startPart = null,
+  handle = '',
+  onHandle = () => {},
 }: {
   onBack?: () => void;
   preview?: PreviewPack;
   startPart?: PartId | null;
+  handle?: string;
+  onHandle?: (handle: string) => void;
 }) {
   const [pack, setPack] = useState<ChallengePack | null>(preview ? {
     ok: true,
@@ -436,6 +442,37 @@ export function DailyChallengePage({
             />
           )}
           <p className="mt-2">Time {formatDuration(result.seconds)}.</p>
+          {reading && listening && grammar && (
+            <div className="mt-4">
+              <ShareMenu
+                handle={handle}
+                onHandle={onHandle}
+                linkFor={(next) => buildShareLink(window.location.origin, {
+                  mode: 'challenge',
+                  title: 'Daily challenge',
+                  handle: next,
+                  percent,
+                  senderCorrect: result.correct,
+                  senderTotal: result.total,
+                  senderSeconds: result.seconds,
+                  lesson: {
+                    day: pack.day,
+                    level: pack.level,
+                    reading,
+                    listening: {
+                      title: listening.title,
+                      topic: listening.topic,
+                      story: listening.story ?? '',
+                      dialogue: listening.dialogue ?? [],
+                      quiz: listening.quiz,
+                      bankId: listening.bankId,
+                    },
+                    grammar,
+                  },
+                })}
+              />
+            </div>
+          )}
           {result.position != null ? (
             <p className="mt-2">You are {placeLabel(result.position)} at {pack.level} today.</p>
           ) : result.missing || rankingMissing ? (
