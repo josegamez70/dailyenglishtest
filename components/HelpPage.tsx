@@ -249,7 +249,7 @@ export function HelpPage({ audience = 'academy' }: { audience?: 'academy' | 'lea
   return (
     <div className="flex min-h-screen flex-col bg-[#e7eef6] px-4 pb-4 pt-6 text-[#172033] dark:bg-[#172033] dark:text-slate-100 sm:px-6">
       <header lang="en" className="mx-auto mb-6 w-full max-w-3xl">
-        <a href="/" className="text-2xl font-fun leading-tight sm:text-3xl">
+        <a href="/" aria-label="Go to home" className="home-logo inline-flex min-h-11 items-center text-2xl font-fun leading-tight no-underline sm:text-3xl">
           <span className="text-blue-800 dark:text-blue-300">Your daily </span>
           <span className="text-red-700 dark:text-red-400">English Test!</span>
         </a>

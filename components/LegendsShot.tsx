@@ -25,7 +25,6 @@ export function LegendsShot() {
       active="scoreboard"
       onNavigate={() => undefined}
       onSignOut={() => undefined}
-      onHome={() => undefined}
       email="josegamez70+detest@gmail.com"
       status="Free plan"
       showAcademy={false}

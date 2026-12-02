@@ -36,7 +36,7 @@ function PageShell({ title, updated = UPDATED, children }: { title: string; upda
   return (
     <div className="min-h-screen text-slate-900 dark:text-slate-50 flex flex-col px-4 pt-6 pb-4 sm:px-6">
       <header className="mx-auto mb-6 w-full max-w-3xl">
-        <a href="/" className="text-2xl font-fun leading-tight sm:text-3xl">
+        <a href="/" aria-label="Go to home" className="home-logo inline-flex min-h-11 items-center text-2xl font-fun leading-tight no-underline sm:text-3xl">
           <span className="text-blue-800 dark:text-blue-300">Your daily </span>
           <span className="text-red-700 dark:text-red-400">English Test!</span>
         </a>

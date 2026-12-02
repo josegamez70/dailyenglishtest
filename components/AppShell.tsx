@@ -37,11 +37,19 @@ const MENU_ICON: Record<string, string> = {
   help: 'how_it_works',
 };
 
-function Wordmark({ variant, iconSize }: { variant: 'header' | 'side'; iconSize?: number }) {
+function Wordmark({ variant, iconSize, onHome }: { variant: 'header' | 'side'; iconSize?: number; onHome: () => void }) {
   return (
-    <p className={variant === 'header'
-      ? 'retro-wordmark header-brand inline-flex shrink-0 items-center gap-1 font-fun leading-tight md:hidden'
-      : 'retro-side-mark menu-title inline-flex min-w-0 items-center gap-2 font-fun leading-tight'}>
+    <a
+      href="/"
+      aria-label="Go to home"
+      onClick={(event) => {
+        event.preventDefault();
+        onHome();
+      }}
+      className={variant === 'header'
+        ? 'home-logo retro-wordmark header-brand inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 font-fun leading-tight no-underline md:hidden'
+        : 'home-logo retro-side-mark menu-title inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 font-fun leading-tight no-underline'}
+    >
       <PixelArt src="/icons/practice_reading.png" size={iconSize ?? (variant === 'header' ? 26 : 24)} />
       {variant === 'header' ? (
         <span className="header-brand-lines">
@@ -54,7 +62,7 @@ function Wordmark({ variant, iconSize }: { variant: 'header' | 'side'; iconSize?
           <span className="text-red-700 dark:text-red-400">English Test</span>
         </span>
       )}
-    </p>
+    </a>
   );
 }
 
@@ -66,10 +74,6 @@ function MenuMark() {
       <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
     </svg>
   );
-}
-
-function HomeMark() {
-  return <PixelArt src="/icons/home.png" size={24} />;
 }
 
 function NavLinks({
@@ -84,6 +88,7 @@ function NavLinks({
   academyRole,
   displayName,
   layout = 'side',
+  onHome,
 }: {
   active: ShellItem;
   onNavigate: (path: string) => void;
@@ -96,6 +101,7 @@ function NavLinks({
   academyRole?: 'owner' | 'student' | null;
   displayName?: string | null;
   layout?: 'side' | 'drawer';
+  onHome: () => void;
 }) {
   const drawer = layout === 'drawer';
   const icon = drawer ? 34 : 24;
@@ -110,7 +116,7 @@ function NavLinks({
   return (
     <div className={drawer ? 'menu-panel flex min-h-full flex-col' : 'flex min-h-full flex-col'}>
       <div className={drawer ? 'menu-head' : 'px-4 pt-4'}>
-        <Wordmark variant="side" iconSize={icon} />
+        <Wordmark variant="side" iconSize={icon} onHome={onHome} />
         {email && (
           <p
             className={drawer
@@ -177,7 +183,6 @@ export function AppShell({
   active,
   onNavigate,
   onSignOut,
-  onHome,
   email,
   status,
   showAcademy,
@@ -190,7 +195,6 @@ export function AppShell({
   active: ShellItem;
   onNavigate: (path: string) => void;
   onSignOut: () => void | Promise<void>;
-  onHome?: () => void;
   email: string | null;
   status: string | null;
   showAcademy: boolean;
@@ -232,10 +236,10 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-900 dark:text-slate-50 md:pl-64">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto overscroll-contain border-r border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800 md:flex">
-        <NavLinks active={active} onNavigate={go} onSignOut={leave} signingOut={signingOut} email={email} status={status} showAcademy={showAcademy} academyName={academyName} academyRole={academyRole} displayName={displayName} />
+        <NavLinks active={active} onNavigate={go} onHome={() => go('/')} onSignOut={leave} signingOut={signingOut} email={email} status={status} showAcademy={showAcademy} academyName={academyName} academyRole={academyRole} displayName={displayName} />
       </aside>
       <div className="flex min-h-screen flex-col">
-        <div className={`sticky top-0 z-20 flex flex-col gap-1 border-b border-slate-300 bg-slate-100 px-3 py-2 dark:border-slate-600 dark:bg-slate-900 ${onHome ? '' : 'md:hidden'}`}>
+        <div className="sticky top-0 z-20 flex flex-col gap-1 border-b border-slate-300 bg-slate-100 px-3 py-2 dark:border-slate-600 dark:bg-slate-900 md:hidden">
           <div className="header-row flex min-w-0 items-center gap-1.5">
             <button
               type="button"
@@ -245,19 +249,8 @@ export function AppShell({
             >
               <MenuMark />
             </button>
-            <Wordmark variant="header" />
+            <Wordmark variant="header" onHome={() => onNavigate('/')} />
             {headerBadge && <div className="header-badge">{headerBadge}</div>}
-            {onHome && (
-              <button
-                type="button"
-                onClick={onHome}
-                aria-label="Go to home screen"
-                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg bg-red-700 px-2.5 py-1.5 text-sm font-semibold text-white hover:bg-red-800"
-              >
-                <HomeMark />
-                <span className="home-label">Home</span>
-              </button>
-            )}
           </div>
         </div>
         <div className="flex flex-1 flex-col px-3 py-4 sm:px-5">{children}</div>
@@ -275,7 +268,7 @@ export function AppShell({
           />
           {/* The page behind stays put. Touch scrolling stays on this panel, not on the body. */}
           <aside className="menu-drawer absolute left-0 top-0 bg-white shadow-xl dark:bg-slate-800">
-            <NavLinks layout="drawer" active={active} onNavigate={go} onSignOut={leave} signingOut={signingOut} email={email} status={status} showAcademy={showAcademy} academyName={academyName} academyRole={academyRole} displayName={displayName} />
+            <NavLinks layout="drawer" active={active} onNavigate={go} onHome={() => go('/')} onSignOut={leave} signingOut={signingOut} email={email} status={status} showAcademy={showAcademy} academyName={academyName} academyRole={academyRole} displayName={displayName} />
           </aside>
         </div>
       )}

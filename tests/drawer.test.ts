@@ -24,6 +24,9 @@ test('the mobile menu scrolls inside the drawer and does not lock the page', () 
   assert.match(css, /\.menu-drawer \.menu-item[\s\S]*font-size:\s*1\.2rem/);
   const retro = readFileSync(new URL('../retro95.css', import.meta.url), 'utf8');
   assert.match(retro, /\.menu-drawer \.menu-item[\s\S]*font-size:\s*1\.7rem/);
+  assert.match(shell, /aria-label="Go to home"/);
+  assert.equal(shell.includes('Go to home screen'), false);
+  assert.equal(shell.includes('home-label'), false);
   assert.match(shell, /aria-label="Close menu"/);
   assert.match(shell, /menu-backdrop absolute inset-0/);
   assert.match(css, /\.menu-backdrop \{[^}]*rgb\(15 23 42 \/ 0\.45\)/);

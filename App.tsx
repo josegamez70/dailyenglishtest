@@ -2153,20 +2153,24 @@ const App: React.FC = () => {
       {!account.signedIn && view !== 'story' && (
         <header className={`mb-2 w-full mx-auto ${showLanding ? 'max-w-2xl md:max-w-3xl' : 'max-w-4xl'}`}>
           <div className="flex items-center gap-2 sm:gap-4">
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:gap-3">
+            <a
+              href="/"
+              aria-label="Go to home"
+              className="home-logo flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg no-underline sm:gap-3"
+            >
               <UKFlagIcon className={`shrink-0 rounded-lg shadow-md ${showLanding ? 'h-10 w-10 sm:h-12 sm:w-12' : 'h-14 w-14 sm:h-20 sm:w-20'}`} />
               {showLanding ? (
-                <p className="text-left text-lg font-fun leading-tight tracking-wide sm:text-2xl">
+                <span className="text-left text-lg font-fun leading-tight tracking-wide sm:text-2xl">
                   <span className="text-blue-800 dark:text-blue-300">Daily </span>
                   <span className="text-red-700 dark:text-red-400">English Test</span>
-                </p>
+                </span>
               ) : (
-                <h1 className="text-left text-2xl font-fun leading-tight tracking-wide sm:text-4xl">
+                <span className="text-left text-2xl font-fun leading-tight tracking-wide sm:text-4xl">
                   <span className="text-blue-800 dark:text-blue-300">Your daily </span>
                   <span className="text-red-700 dark:text-red-400">English Test!</span>
-                </h1>
+                </span>
               )}
-            </div>
+            </a>
             <div className="flex shrink-0 flex-col items-end gap-1">
               {account.signedIn ? (
                 <>
@@ -2472,13 +2476,6 @@ const App: React.FC = () => {
       academyName={inAcademy ? (account.academyName ?? '') : null}
       academyRole={inAcademy ? account.academyRole : null}
       displayName={account.displayName}
-      onHome={
-        shellItem === 'lesson' && (view === 'story' || view === 'quiz' || view === 'results')
-          ? resetApp
-          : shellItem === 'grammar' && grammarActive
-            ? () => setGrammarResetNonce((nonce) => nonce + 1)
-            : undefined
-      }
     >
       {shellItem === 'grammar' && (
         <RetroWindow title="Grammar">
