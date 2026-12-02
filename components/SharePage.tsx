@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSupabase } from '../auth';
 import { recordScoredLesson } from '../legendsRecord';
+import { ChallengeSharePlay } from './ChallengeSharePlay';
 import { decodeShare, resultComparison, senderResultLine, type ShareCard } from '../shareChallenge';
 import { loadSharedExercise } from '../shareStore';
 import { saveLesson, saveTestResult } from '../studyStore';
@@ -172,6 +173,8 @@ export function SharePage({ id = '' }: { id?: string }) {
       </main>
     );
   }
+
+  if (card?.mode === 'challenge') return <ChallengeSharePlay card={card} />;
 
   if (!card || steps.length === 0) {
     return (

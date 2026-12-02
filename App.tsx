@@ -2596,7 +2596,7 @@ const App: React.FC = () => {
       )}
       {shellItem === 'challenge' && (
         <RetroWindow title="Daily challenge">
-          <DailyChallengePage onBack={() => go('/')} />
+          <DailyChallengePage onBack={() => go('/')} handle={account.handle} onHandle={account.setHandle} />
         </RetroWindow>
       )}
       {shellItem === 'vocabulary' && (

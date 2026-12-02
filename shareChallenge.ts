@@ -1,6 +1,7 @@
+import { madridDayKey } from './tasks.ts';
 import { profileHandle } from './profileHandle.ts';
 
-export type ShareMode = 'reading' | 'listening' | 'grammar' | 'vocabulary';
+export type ShareMode = 'reading' | 'listening' | 'grammar' | 'vocabulary' | 'challenge';
 
 export type ShareCard = {
   v: 1;
@@ -14,7 +15,7 @@ export type ShareCard = {
   lesson: Record<string, unknown>;
 };
 
-const MODES = new Set<ShareMode>(['reading', 'listening', 'grammar', 'vocabulary']);
+const MODES = new Set<ShareMode>(['reading', 'listening', 'grammar', 'vocabulary', 'challenge']);
 const MAX_LINK = 12000;
 
 function text(value: unknown, max: number): string {
@@ -107,8 +108,65 @@ function vocabQuestions(value: unknown): Record<string, unknown>[] | null {
   return questions;
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function uuidOf(value: unknown): string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : '';
+}
+
+/** A shared daily challenge stays open only on the Madrid day it was played. */
+export function challengeShareOpen(day: string, now = new Date()): boolean {
+  return DAY.test(day) && day === madridDayKey(now);
+}
+
+function challengeLesson(lesson: Record<string, unknown>): Record<string, unknown> | null {
+  const day = text(lesson.day, 10);
+  const level = lesson.level === 'B1' || lesson.level === 'B2' || lesson.level === 'C1' ? lesson.level : '';
+  const reading = lesson.reading && typeof lesson.reading === 'object' ? lesson.reading as Record<string, unknown> : null;
+  const listening = lesson.listening && typeof lesson.listening === 'object' ? lesson.listening as Record<string, unknown> : null;
+  const grammar = lesson.grammar && typeof lesson.grammar === 'object' ? lesson.grammar as Record<string, unknown> : null;
+  if (!DAY.test(day) || !level || !reading || !listening || !grammar) return null;
+  const readingQuiz = quizOf(reading.quiz);
+  const listeningQuiz = quizOf(listening.quiz);
+  const items = grammarItems(Array.isArray(grammar.items) ? grammar.items.map((entry) => {
+    if (!entry || typeof entry !== 'object') return entry;
+    const item = entry as Record<string, unknown>;
+    return { ...item, explanation: text(item.explanation, 400) || text(item.why, 400) || 'Check the sentence.' };
+  }) : grammar.items);
+  const story = text(reading.story, 5000);
+  if (!readingQuiz || !listeningQuiz || !items || !story) return null;
+  const bankId = uuidOf(listening.bankId);
+  const exercise = grammar.exercise === 'phrasal' || grammar.exercise === 'order' || grammar.exercise === 'blanks' ? grammar.exercise : 'blanks';
+  return {
+    mode: 'challenge',
+    day,
+    level,
+    title: 'Daily challenge',
+    reading: {
+      title: text(reading.title, 80) || 'Reading',
+      topic: text(reading.topic, 80),
+      story,
+      quiz: readingQuiz,
+    },
+    listening: {
+      title: text(listening.title, 80) || 'Listening',
+      topic: text(listening.topic, 80),
+      story: text(listening.story, 5000),
+      dialogue: dialogueOf(listening.dialogue),
+      quiz: listeningQuiz,
+      ...(bankId ? { bankId } : {}),
+    },
+    grammar: {
+      title: text(grammar.title, 80) || 'Grammar',
+      exercise,
+      items,
+    },
+  };
+}
+
 /** Keep only the exercise a recipient needs. Drop answers the sender chose, grades, and any address. */
 export function publicLesson(mode: ShareMode, lesson: Record<string, unknown>): Record<string, unknown> | null {
+  if (mode === 'challenge') return challengeLesson(lesson);
   if (mode === 'grammar') {
     const items = grammarItems(lesson.items);
     if (!items) return null;
@@ -131,9 +189,8 @@ export function publicLesson(mode: ShareMode, lesson: Record<string, unknown>): 
   const story = text(lesson.story, 5000);
   const dialogue = dialogueOf(lesson.dialogue);
   if (!quiz || (!story && dialogue.length === 0)) return null;
-  const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : '';
-  const savedLessonId = uuid(lesson.savedLessonId);
-  const bankId = uuid(lesson.bankId);
+  const savedLessonId = uuidOf(lesson.savedLessonId);
+  const bankId = uuidOf(lesson.bankId);
   return {
     mode,
     title: text(lesson.title, 80) || (mode === 'listening' ? 'Listening' : 'Reading'),
@@ -162,6 +219,19 @@ function whole(value: unknown, max: number): number | null {
 export function formatShareTime(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+/** Same sentence as an exercise share, with the percent the challenge result already shows. */
+export function challengeSenderNote(input: {
+  handle: string;
+  correct: number | null;
+  total: number | null;
+  seconds: number | null;
+  percent: number | null;
+}): string {
+  const line = senderResultLine(input);
+  if (input.percent == null || !line.endsWith('— can you beat it?')) return line;
+  return line.replace(/— can you beat it\?$/, `(${input.percent}%) — can you beat it?`);
 }
 
 /** The line shown before the recipient starts. Omits a result the sender does not have. */
@@ -273,9 +343,12 @@ export function buildShareLink(origin: string, input: {
   const token = encodeShare(card);
   if (token.length > MAX_LINK) return null;
   const base = origin.replace(/\/+$/, '');
-  const line = known
-    ? senderResultLine({ handle, correct: card.senderCorrect, total: card.senderTotal, seconds: card.senderSeconds })
-    : challengeLine(percent, handle);
+  const counted = senderResultLine({ handle, correct: card.senderCorrect, total: card.senderTotal, seconds: card.senderSeconds });
+  const line = input.mode === 'challenge'
+    ? challengeSenderNote({ handle, correct: card.senderCorrect, total: card.senderTotal, seconds: card.senderSeconds, percent })
+    : known
+      ? counted
+      : challengeLine(percent, handle);
   return { line, url: `${base}/share#${token}` };
 }
 
