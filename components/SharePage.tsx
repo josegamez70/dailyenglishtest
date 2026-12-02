@@ -4,6 +4,7 @@ import { recordScoredLesson } from '../legendsRecord';
 import { ChallengeSharePlay } from './ChallengeSharePlay';
 import { decodeShare, resultComparison, senderResultLine, type ShareCard } from '../shareChallenge';
 import { loadSharedExercise } from '../shareStore';
+import { presentChunks, presentOptions } from '../grammarSet';
 import { saveLesson, saveTestResult } from '../studyStore';
 
 type Step = {
@@ -14,17 +15,12 @@ type Step = {
   order: boolean;
 };
 
-function moved(chunks: string[]): string[] {
-  if (chunks.length < 2) return chunks;
-  return [...chunks.slice(1), chunks[0]];
-}
-
 function stepsFrom(card: ShareCard): Step[] {
   const lesson = card.lesson;
   if (card.mode === 'vocabulary' && Array.isArray(lesson.questions)) {
     return (lesson.questions as Record<string, unknown>[]).map((item) => ({
       prompt: String(item.prompt ?? ''),
-      options: item.choices as string[],
+      options: presentOptions(item.choices as string[], String(item.prompt ?? '')),
       answer: String(item.answer ?? ''),
       explanation: String(item.explanation ?? ''),
       order: false,
@@ -36,7 +32,7 @@ function stepsFrom(card: ShareCard): Step[] {
         const chunks = item.chunks as string[];
         return {
           prompt: String(item.prompt ?? ''),
-          options: moved(chunks),
+          options: presentChunks(chunks, chunks.join('|')),
           answer: chunks.join(' '),
           explanation: String(item.explanation ?? ''),
           order: true,
@@ -44,7 +40,7 @@ function stepsFrom(card: ShareCard): Step[] {
       }
       return {
         prompt: String(item.prompt ?? ''),
-        options: item.options as string[],
+        options: presentOptions(item.options as string[], String(item.prompt ?? item.question ?? '')),
         answer: String(item.correctAnswer ?? ''),
         explanation: String(item.explanation ?? ''),
         order: false,
@@ -54,7 +50,7 @@ function stepsFrom(card: ShareCard): Step[] {
   if (Array.isArray(lesson.quiz)) {
     return (lesson.quiz as Record<string, unknown>[]).map((item) => ({
       prompt: String(item.question ?? ''),
-      options: item.options as string[],
+      options: presentOptions((item.options as string[]) ?? [], String(item.question ?? '')),
       answer: String(item.correctAnswer ?? ''),
       explanation: String(item.explanation ?? ''),
       order: false,

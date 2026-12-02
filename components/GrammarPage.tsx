@@ -19,7 +19,8 @@ import {
   placeChunk,
   placedTexts,
   resetOrder,
-  shuffleChunks,
+  presentOptions,
+  presentOrderChunks,
   undoChunk,
   type GrammarChunk,
   type GrammarChoice,
@@ -176,7 +177,7 @@ export function GrammarPage({
     setSavedTopic(launch.topic);
     setTitle(launch.title);
     const play = launch.items.map((item) => (
-      item.kind === 'order' ? { ...item, shuffled: shuffleChunks(item.chunks) } : item
+      item.kind === 'order' ? { ...item, shuffled: presentOrderChunks(item.chunks, item.chunks.join('|')) } : { ...item, options: presentOptions(item.options, item.prompt) }
     ));
     setItems(play);
     setChoices(play.map(() => ''));
@@ -215,7 +216,7 @@ export function GrammarPage({
       }, controller.signal);
       if (controller.signal.aborted) return;
       const play = set.items.map((item) => (
-        item.kind === 'order' ? { ...item, shuffled: shuffleChunks(item.chunks) } : item
+        item.kind === 'order' ? { ...item, shuffled: presentOrderChunks(item.chunks, item.chunks.join('|')) } : { ...item, options: presentOptions(item.options, item.prompt) }
       ));
       setItems(play);
       setTitle(set.title || grammarTitle(exercise));
@@ -318,7 +319,7 @@ export function GrammarPage({
 
   const retrySet = () => {
     setItems((current) => current.map((item) => (
-      item.kind === 'order' ? { ...item, shuffled: shuffleChunks(item.chunks) } : item
+      item.kind === 'order' ? { ...item, shuffled: presentOrderChunks(item.chunks, item.chunks.join('|')) } : { ...item, options: presentOptions(item.options, item.prompt) }
     )));
     setChoices(items.map(() => ''));
     setPlaced(items.map(() => []));

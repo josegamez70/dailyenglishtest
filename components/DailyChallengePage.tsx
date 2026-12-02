@@ -3,7 +3,7 @@ import { loadChallengeBoard, loadChallengePack, startChallenge, submitChallenge,
 import { challengeRank, formatDuration, type ChallengeEntry, type ChallengeLevel, type ChallengeReportItem } from '../dailyChallenge';
 import { weightedPercent } from '../scoreboard';
 import { recordScoredLesson } from '../legendsRecord';
-import type { GrammarItem } from '../grammarSet';
+import { presentChunks, type GrammarItem } from '../grammarSet';
 import { BackButton } from './BackButton';
 import { LevelRuleNote } from './LevelRuleNote';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks';
@@ -99,20 +99,6 @@ function placeLabel(position: number): string {
   if (position === 2) return '2nd';
   if (position === 3) return '3rd';
   return `${position}th`;
-}
-
-function shuffle<T>(items: readonly T[], seed: string): T[] {
-  const copy = [...items];
-  let state = 2166136261;
-  for (const char of seed) state = Math.imul(state ^ char.charCodeAt(0), 16777619);
-  for (let index = copy.length - 1; index > 0; index -= 1) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    const swap = state % (index + 1);
-    const held = copy[index];
-    copy[index] = copy[swap];
-    copy[swap] = held;
-  }
-  return copy;
 }
 
 function ChoiceList({
@@ -593,8 +579,9 @@ export function DailyChallengePage({
               <legend className="text-base font-semibold">{index + 1}. {item.prompt}</legend>
               {item.kind === 'order' ? (
                 <OrderAnswer
-                  seed={`${orderSeeds}-${index}`}
+                  seed={`${orderSeeds}-${index}|${item.chunks.join('|')}`}
                   chunks={item.chunks}
+                  display={item.shown}
                   value={Array.isArray(grammarAnswers[index]) ? grammarAnswers[index] as string[] : []}
                   onChange={(next) => {
                     setGrammarAnswers((current) => {
@@ -630,16 +617,21 @@ export function DailyChallengePage({
 function OrderAnswer({
   seed,
   chunks,
+  display,
   value,
   onChange,
 }: {
   seed: string;
   chunks: string[];
+  display?: string[];
   value: string[];
   onChange: (next: string[]) => void;
 }) {
-  const pool = useMemo(() => shuffle(chunks, seed).filter((chunk) => !value.includes(chunk) || value.filter((item) => item === chunk).length < chunks.filter((item) => item === chunk).length), [chunks, seed, value]);
-  const remaining = chunks.filter((chunk) => {
+  const shown = useMemo(() => {
+    const ready = display && display.length === chunks.length && display.some((part, index) => part !== chunks[index]);
+    return ready ? display : presentChunks(chunks, seed);
+  }, [display, chunks, seed]);
+  const remaining = shown.filter((chunk) => {
     const used = value.filter((item) => item === chunk).length;
     const have = chunks.filter((item) => item === chunk).length;
     return used < have;
@@ -657,7 +649,6 @@ function OrderAnswer({
       {value.length > 0 && (
         <button type="button" onClick={() => onChange(value.slice(0, -1))} className="mt-2 text-sm font-semibold underline">Undo</button>
       )}
-      <span className="sr-only">{pool.length}</span>
     </div>
   );
 }

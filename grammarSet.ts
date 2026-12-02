@@ -22,6 +22,8 @@ export type GrammarOrder = {
   prompt: string;
   chunks: string[];
   explanation: string;
+  /** Display order. The answer stays in chunks. */
+  shown?: string[];
 };
 
 export type GrammarItem = GrammarChoice | GrammarOrder;
@@ -850,16 +852,6 @@ function isMovableAdjunct(chunk: string): boolean {
   return /^(?:before|after|until|unless|although|though|even though|while|when|once|if|without|despite|during)\b/i.test(chunk.trim());
 }
 
-function hasC1OrderStructure(chunks: string[]): boolean {
-  const paragraph = chunks.join(' ');
-  if (/\bnot only\b/i.test(paragraph) && /\bbut\b/i.test(paragraph)) return true;
-  if (/^(?:hardly|scarcely|barely|no sooner|little|never|rarely)\b/i.test(chunks[0]?.trim() ?? '')) return true;
-  if (chunks.some((chunk) => /^(?:which|who|whom|whose)\b/i.test(chunk.trim()))) return true;
-  if (/\b(?:although|even though|whereas)\b/i.test(paragraph)) return true;
-  if (chunks.some((chunk) => /^(?:that|why)\b/i.test(chunk.trim()))) return true;
-  return false;
-}
-
 /**
  * C1 order items are one longer sentence. Reject a part that could sit in a second place:
  * a which-clause with two noun hosts, two adjuncts that can swap, or a fronted clause
@@ -873,9 +865,6 @@ function c1OrderProblem(chunks: string[]): string | null {
   if (chunks.some((chunk) => orderWordCount(chunk) < 3)) return 'Each C1 part needs at least 3 words.';
   if (chunks.slice(0, -1).some((chunk) => /[.!?]/.test(chunk))) {
     return 'A C1 item is one sentence. Only the last part ends with . ! or ?';
-  }
-  if (!hasC1OrderStructure(chunks)) {
-    return 'Use a C1 structure such as inversion, a which-clause, although, or not only ... but also.';
   }
   const relative = chunks.findIndex((chunk) => /^(?:which|who|whom|whose)\b/i.test(chunk.trim()));
   if (relative === 0) return 'A which or who part cannot come first.';
@@ -1439,7 +1428,7 @@ function levelGuide(level: GrammarLevel, exercise: GrammarExerciseType): string 
     return 'Use common everyday B1 phrasal verbs such as get up, look for, turn off, give up, and look after.';
   }
   if (exercise === 'order') {
-    if (level === 'C1') return 'Write one sentence of 20 to 28 words, in 5 or 6 parts. Use C1 grammar: inversion, a which or who clause, although, or not only ... but also. Exactly one order must be possible. A pronoun that points back must come after the noun. Avoid awkward constructions.';
+    if (level === 'C1') return 'Write one everyday sentence of 20 to 28 words, in 5 or 6 parts. Vary the items: a time clause, a reason, a relative clause, a result, or a condition. Use inversion such as Not only in at most one item in the set. Exactly one order must be possible. A pronoun that points back must come after the noun. Avoid awkward constructions.';
     if (level === 'B2') return 'Use B2 grammar in the paragraphs: conditionals, the passive, reported speech, or relative clauses. One logical order only. Vary the situation and the connectors.';
     return 'Write a short everyday paragraph in clear intermediate English. One logical order only. Vary the situation and the connectors.';
   }
@@ -1468,7 +1457,7 @@ function c1BlankScenario(request: GrammarRequest, seed: number): string {
 function taskGuide(exercise: GrammarExerciseType, level: GrammarLevel): string {
   if (exercise === 'order') {
     if (level === 'C1') {
-      return 'Each item is one sentence of 20 to 28 words, and never more than 40, split into 5 or 6 chunks, already in the correct order. Each chunk has at least 3 words. Only the last chunk ends with . ! or ?. Use inversion (Hardly, No sooner), a relative clause (which, who), or a connector such as although, not only ... but also, or a that or why clause. Hardly may be followed by the rest of its clause before when or than. A which or who chunk comes immediately after the only earlier chunk that ends with a comma and a noun. Do not use two chunks that could swap, such as before the meeting and without telling anyone. Do not let a which-clause fit after a second noun. chunks are the correct order.';
+      return 'Each item is one everyday sentence of 20 to 28 words, and never more than 40, split into 5 or 6 chunks, already in the correct order. Vary the length and the shape: one item can open with a time or reason, another with a relative clause, another with so that or a condition. Do not start more than one item with Not only, Hardly, Little, or Never. Each chunk has at least 3 words. Only the last chunk ends with . ! or ?. A which or who chunk comes immediately after the only earlier chunk that ends with a comma and a noun. Do not use two chunks that could swap. Do not let a which-clause fit after a second noun. chunks are the correct order. The app shuffles them before the learner sees them.';
     }
     if (level === 'B1') {
       return 'Each item is a different short paragraph of 4 to 6 full sentences. Each piece must start with a capital letter, end with . ! or ?, and still make sense on its own. Joined in order, the steps must read naturally. Do not use a fragment such as "until the crust was golden brown" as its own piece. Do not repeat the same scene, such as a morning routine, cooking, or the airport. Vary the connectors. Do not always use First, Then, After that, and Finally. Use because, once, when, after, before, meanwhile, as soon as, or later. Use "so" only for a result, not for a simple next step.';
@@ -1508,6 +1497,52 @@ export function shuffleChoiceOptions(item: GrammarChoice, random: () => number =
   const options = shuffleList(item.options, random);
   const correctAnswer = options.find((option) => option.toLowerCase() === item.correctAnswer.toLowerCase()) ?? item.correctAnswer;
   return { ...item, options, correctAnswer };
+}
+
+function hashRandom(seed: string): () => number {
+  let state = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) {
+    state = Math.imul(state ^ seed.charCodeAt(index), 16777619);
+  }
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function sameSequence<T>(left: readonly T[], right: readonly T[]): boolean {
+  return left.length === right.length && left.every((item, index) => item === right[index]);
+}
+
+/**
+ * A stable Fisher-Yates. If the result is still the answer order, move the first part
+ * so the learner never sees the chunks already solved.
+ */
+/** Stable option order. The correct text stays the same; only its letter changes. */
+export function presentOptions(options: readonly string[], seed: string): string[] {
+  if (options.length < 2) return [...options];
+  return shuffleList(options, hashRandom(`${seed}|options`));
+}
+
+/** Shuffled parts. Each id is the original position, so repeated words stay distinct. */
+export function presentOrderChunks(chunks: readonly string[], seed: string): GrammarChunk[] {
+  const tagged = chunks.map((text, index) => ({ id: `c${index}`, text }));
+  if (tagged.length < 2) return tagged;
+  let next = shuffleList(tagged, hashRandom(seed));
+  const texts = () => next.map((item) => item.text);
+  if (sameSequence(texts(), chunks)) next = [...next.slice(1), next[0]];
+  if (sameSequence(texts(), chunks)) {
+    const swapped = [...next];
+    const held = swapped[0];
+    swapped[0] = swapped[swapped.length - 1];
+    swapped[swapped.length - 1] = held;
+    next = swapped;
+  }
+  return next;
+}
+
+export function presentChunks(chunks: readonly string[], seed: string): string[] {
+  return presentOrderChunks(chunks, seed).map((item) => item.text);
 }
 
 /** Shuffle parts so the learner does not see the correct order. */
