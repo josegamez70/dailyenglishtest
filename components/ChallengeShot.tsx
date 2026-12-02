@@ -86,7 +86,6 @@ export function ChallengeShot() {
       academyRole={role === 'student' ? 'student' : role === 'owner' ? 'owner' : null}
       displayName={params.has('name') ? params.get('name') : 'Demo Alba'}
       menuOpen={menu}
-      onHome={params.get('home') === '0' ? undefined : () => undefined}
     >
       {view === 'ranking' || view === 'challenge' ? (
         <div id="shot-scoreboard">

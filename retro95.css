@@ -302,20 +302,15 @@ html[data-theme="retro95"] .header-row .retro-pill-copy > span {
   white-space: nowrap;
 }
 
-html[data-theme="retro95"] .header-row:has(.retro-pill) [aria-label="Go to home screen"] {
-  margin-left: 0;
-}
-
 @media (max-width: 359px) {
   html[data-theme="retro95"] .header-row .retro-pill-copy {
     display: none;
   }
 }
 
-@media (max-width: 420px) {
-  html[data-theme="retro95"] .home-label {
-    display: none;
-  }
+html[data-theme="retro95"] .home-logo:focus-visible {
+  outline: 2px solid #ffff00;
+  outline-offset: 2px;
 }
 
 html[data-theme="retro95"] nav button {
