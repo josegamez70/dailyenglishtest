@@ -70,6 +70,7 @@ import { markTaskDone, type TaskSlot } from './taskStore';
 import { sentenceWith, setVocabLessonContext, setVocabSignInHandler, matchedSavedTerms, savedMatchKeys, termKey } from './vocabulary';
 import { getVocabularyState, loadVocabulary, removeVocabularyWord, saveVocabularyWord, subscribeVocabulary } from './vocabularyStore';
 import type { GrammarPiece, PracticePiece } from './tasks';
+import { AcademyEntryPage } from './components/AcademyEntryPage';
 import { SignInBox } from './components/SignInBox';
 import { HelpPage } from './components/HelpPage';
 import { helpPageFromPath } from './helpContent';
@@ -2083,39 +2084,7 @@ const App: React.FC = () => {
   if (path === '/share' || sharedId) return <SharePage id={sharedId} />;
   if (!account.ready) return <AuthLoading />;
   if (path === '/academy-sign-in') {
-    if (!account.signedIn) {
-      return (
-        <div className="flex min-h-screen flex-col items-center bg-[#e7eef6] px-3 py-6 text-[#172033] dark:bg-[#172033] dark:text-slate-100">
-          <main className="w-full max-w-xl">
-            <h1 className="text-3xl font-bold">Academy owners</h1>
-            <p className="mt-3 text-base">Teachers and academy owners sign in here. This uses the same email link. Learners stay on their own account.</p>
-            <div className="mt-6">
-              <SignInBox submitLabel="Send academy link" formId="academy-sign-in" />
-            </div>
-            <p className="mt-4 text-center text-sm"><a className="underline" href="/">Learner sign-in</a></p>
-          </main>
-          <SiteFooter />
-        </div>
-      );
-    }
-    return (
-      <div className="flex min-h-screen flex-col items-center bg-[#e7eef6] px-3 py-6 text-[#172033] dark:bg-[#172033] dark:text-slate-100">
-        <main className="w-full max-w-xl">
-          <h1 className="text-3xl font-bold">Academy owners</h1>
-          {account.plan === 'academy' ? (
-            <p className="mt-3 text-base">Your academy account is signed in. The teacher panel, Tasks, and this academy’s scoreboard stay available.</p>
-          ) : (
-            <p className="mt-3 text-base">Your learner account stays individual. Progress, results, vocabulary, and badges stay on this account.</p>
-          )}
-          <p className="mt-4">
-            <a className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 py-3 text-base font-bold text-white" href={account.plan === 'academy' ? '/academy' : '/'}>
-              {account.plan === 'academy' ? 'Open my academy' : 'Continue as a learner'}
-            </a>
-          </p>
-        </main>
-        <SiteFooter />
-      </div>
-    );
+    return <AcademyEntryPage signedIn={account.signedIn} plan={account.plan} academyRole={account.academyRole} />;
   }
   if (path === '/pilot' || path === '/admin/pilots') {
     return (
