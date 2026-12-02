@@ -11,7 +11,7 @@ const EN_STEPS: readonly HelpStep[] = [
   {
     id: 'profile',
     title: 'Set up Profile',
-    body: 'Open Profile. Add a display name if you want one. Retro 95 is the starting theme. Light, Dark, and System are there too. Your @username shows here after you choose one.',
+    body: 'Open Profile. Add a display name if you want one. Dark is the starting theme. Light, Retro 95, and System are there too. Your @username shows here after you choose one.',
   },
   {
     id: 'level',
@@ -79,7 +79,7 @@ const ES_STEPS: readonly HelpStep[] = [
   {
     id: 'profile',
     title: 'El Profile',
-    body: 'Abre «Profile». Añade un nombre para mostrar si quieres. «Retro 95» es el aspecto inicial. «Light», «Dark» y «System» siguen ahí. Tu @usuario se muestra aquí cuando lo eliges.',
+    body: 'Abre «Profile». Añade un nombre para mostrar si quieres. «Dark» es el aspecto inicial. «Light», «Retro 95» y «System» siguen ahí. Tu @usuario se muestra aquí cuando lo eliges.',
   },
   {
     id: 'level',
