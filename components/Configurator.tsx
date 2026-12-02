@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ConfigOptions } from '../types';
 import { LEVELS, TOPICS, WILDCARD_TOPIC, WORD_COUNTS, QUESTION_COUNTS } from '../constants';
+import { customTopicAllowanceLine } from '../freeLessons';
 import { useRetroTheme } from '../retroTheme';
 
 interface ConfiguratorProps {
@@ -9,6 +10,7 @@ interface ConfiguratorProps {
   onGenerate: () => void;
   isLoading: boolean;
   customTopic?: string;
+  customTopicsLeft?: number | null;
   onCustomTopic?: (value: string) => void;
   topicInputId?: string;
   practiceType?: 'reading' | 'listening';
@@ -35,7 +37,7 @@ const SelectInput: React.FC<{
   </div>
 );
 
-const Configurator: React.FC<ConfiguratorProps> = ({ config, setConfig, onGenerate, isLoading, customTopic, onCustomTopic, topicInputId = 'custom-topic', practiceType = 'reading', format = 'text' }) => {
+const Configurator: React.FC<ConfiguratorProps> = ({ config, setConfig, onGenerate, isLoading, customTopic, customTopicsLeft = null, onCustomTopic, topicInputId = 'custom-topic', practiceType = 'reading', format = 'text' }) => {
   const retro = useRetroTheme();
   const listening = practiceType === 'listening';
   const handleConfigChange = <K extends keyof ConfigOptions>(field: K, value: ConfigOptions[K]) => {
@@ -89,6 +91,9 @@ const Configurator: React.FC<ConfiguratorProps> = ({ config, setConfig, onGenera
             spellCheck={false}
             className="mt-1 w-full rounded-lg border-2 border-slate-500 bg-white px-3 py-2.5 text-base text-slate-900 dark:border-slate-300 dark:bg-slate-800 dark:text-slate-50"
           />
+          <p className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-50" role="status">
+            {customTopicAllowanceLine(customTopicsLeft)}
+          </p>
           <p className="mt-1 text-base text-slate-700 dark:text-slate-200">
             Leave this empty to use the list above. A topic you type is created just for you.
           </p>
