@@ -74,7 +74,11 @@
     <script>
       try {
         var version = Number(localStorage.getItem('theme-pref-version') || '0');
-        var theme = version < 2 ? 'retro95' : (localStorage.getItem('theme') || 'retro95');
+        var explicit = localStorage.getItem('theme-explicit');
+        var stored = localStorage.getItem('theme');
+        var theme = (explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
+          ? explicit
+          : (version >= 2 && stored === 'light' ? 'light' : 'dark');
         var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         var dark = theme === 'dark' || (theme === 'system' && systemDark);
         document.documentElement.classList.toggle('dark', dark);
@@ -119,7 +123,11 @@
     (function () {
       try {
         var version = Number(localStorage.getItem('theme-pref-version') || '0');
-        var theme = version < 2 ? 'retro95' : (localStorage.getItem('theme') || 'retro95');
+        var explicit = localStorage.getItem('theme-explicit');
+        var stored = localStorage.getItem('theme');
+        var theme = (explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
+          ? explicit
+          : (version >= 2 && stored === 'light' ? 'light' : 'dark');
         var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         var dark = theme === 'dark' || (theme === 'system' && systemDark);
         document.documentElement.classList.toggle('dark', dark);

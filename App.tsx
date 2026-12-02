@@ -51,7 +51,7 @@ import { SpanishWhy, answerStatus } from './components/SpanishWhy';
 import { presentOptions } from './grammarSet';
 import { QuizErrorBoundary, QuizScreen } from './components/QuizErrorBoundary';
 import { WelcomeGuide } from './components/WelcomeGuide';
-import { isDarkTheme, isThemeChoice, markThemeEpoch, readThemeBoot, userNeedsRetroReset } from './themeChoice';
+import { isDarkTheme, isThemeChoice, readExplicitTheme, readThemeBoot, rememberThemeChoice } from './themeChoice';
 import { ProgressPage } from './components/ProgressPage';
 import { ScoreboardPage } from './components/ScoreboardPage';
 import { SavedLessonsPage } from './components/SavedLessonsPage';
@@ -453,30 +453,21 @@ const App: React.FC = () => {
 
   const pickTheme = (next: ThemeChoice) => {
     themeLock.current = true;
+    rememberThemeChoice(next);
     setThemeChoice(next);
     if (!account.userId) return;
-    markThemeEpoch(account.userId);
     void updateProfileSettings(account.userId, { theme: next });
   };
 
   useEffect(() => {
-    const userId = account.userId;
-    if (!userId || !userNeedsRetroReset(userId)) return undefined;
-    const choice = themeLock.current ? themeChoice : 'retro95';
-    if (!themeLock.current) {
-      themeLock.current = true;
-      setThemeChoice('retro95');
-    }
-    let ignore = false;
-    void updateProfileSettings(userId, { theme: choice }).then((saved) => {
-      if (!ignore && saved.ok) markThemeEpoch(userId);
-    });
-    return () => { ignore = true; };
-  }, [account.userId, themeChoice]);
-
-  useEffect(() => {
-    if (themeLock.current || !account.userId || userNeedsRetroReset(account.userId) || !isThemeChoice(account.theme)) return;
-    setThemeChoice(account.theme);
+    if (themeLock.current || !account.userId || !isThemeChoice(account.theme)) return;
+    // Light in the profile was saved by the theme control. The column default
+    // is system, and Retro 95 was written for people who had not chosen.
+    // Neither of those overrides the dark start, and this does not write the row.
+    if (account.theme !== 'light') return;
+    if (readExplicitTheme()) return;
+    rememberThemeChoice('light');
+    setThemeChoice('light');
   }, [account.theme, account.userId]);
 
   useEffect(() => {

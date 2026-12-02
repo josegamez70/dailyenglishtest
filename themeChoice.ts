@@ -1,53 +1,68 @@
 export type ThemeChoice = 'light' | 'dark' | 'system' | 'retro95';
 
-/** Bump this to put everyone back on Retro 95 once. Later choices stay saved. */
+/**
+ * Version 2 forced Retro 95. Dark is the theme when nobody has used the
+ * theme control. The explicit key is written only by that control.
+ */
 export const THEME_PREF_VERSION = 2;
 export const THEME_STORAGE_KEY = 'theme';
 export const THEME_VERSION_KEY = 'theme-pref-version';
+export const THEME_EXPLICIT_KEY = 'theme-explicit';
 
 export function isThemeChoice(value: string | null | undefined): value is ThemeChoice {
   return value === 'light' || value === 'dark' || value === 'system' || value === 'retro95';
 }
 
-export function themeEpochKey(userId: string): string {
-  return `theme-epoch-${userId}`;
+/**
+ * Dark, unless the theme control saved a choice.
+ * Light stored at version 2 or later was written by that control: the automatic
+ * Retro 95 reset never stored light. Light from before that reset was the old
+ * automatic value, so it is not a choice. System and Retro 95 without the
+ * explicit key were previous defaults, and the OS color scheme is not a choice.
+ */
+export function resolveThemeBoot(input: {
+  version: number;
+  stored: string | null;
+  explicit?: string | null;
+}): ThemeChoice {
+  if (isThemeChoice(input.explicit)) return input.explicit;
+  if (input.version >= THEME_PREF_VERSION && input.stored === 'light') return 'light';
+  return 'dark';
 }
 
-/** Missing storage, or a copy from before this version, opens Retro 95. */
-export function resolveThemeBoot(input: { version: number; stored: string | null }): ThemeChoice {
-  if (input.version < THEME_PREF_VERSION) return 'retro95';
-  return isThemeChoice(input.stored) ? input.stored : 'retro95';
-}
-
-/** Read the skin and, on the first visit of this version, store Retro 95. */
+/** Read the skin. A visitor with no explicit choice is stored as dark. */
 export function readThemeBoot(): ThemeChoice {
   try {
     const version = Number(localStorage.getItem(THEME_VERSION_KEY) || '0');
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    const choice = resolveThemeBoot({ version, stored });
-    if (version < THEME_PREF_VERSION) {
-      localStorage.setItem(THEME_VERSION_KEY, String(THEME_PREF_VERSION));
-      localStorage.setItem(THEME_STORAGE_KEY, 'retro95');
-    }
+    const explicit = localStorage.getItem(THEME_EXPLICIT_KEY);
+    const choice = resolveThemeBoot({ version, stored, explicit });
+    if (choice === 'light' && explicit !== 'light') localStorage.setItem(THEME_EXPLICIT_KEY, 'light');
+    localStorage.setItem(THEME_VERSION_KEY, String(THEME_PREF_VERSION));
+    localStorage.setItem(THEME_STORAGE_KEY, choice);
     return choice;
   } catch {
-    return 'retro95';
+    return 'dark';
   }
 }
 
-export function userNeedsRetroReset(userId: string): boolean {
+/** Remember a choice made with the theme control. Defaults do not call this. */
+export function rememberThemeChoice(choice: ThemeChoice): void {
   try {
-    return Number(localStorage.getItem(themeEpochKey(userId)) || '0') < THEME_PREF_VERSION;
-  } catch {
-    return false;
-  }
-}
-
-export function markThemeEpoch(userId: string): void {
-  try {
-    localStorage.setItem(themeEpochKey(userId), String(THEME_PREF_VERSION));
+    localStorage.setItem(THEME_EXPLICIT_KEY, choice);
+    localStorage.setItem(THEME_STORAGE_KEY, choice);
+    localStorage.setItem(THEME_VERSION_KEY, String(THEME_PREF_VERSION));
   } catch {
     /* storage can be blocked */
+  }
+}
+
+export function readExplicitTheme(): ThemeChoice | null {
+  try {
+    const value = localStorage.getItem(THEME_EXPLICIT_KEY);
+    return isThemeChoice(value) ? value : null;
+  } catch {
+    return null;
   }
 }
 
