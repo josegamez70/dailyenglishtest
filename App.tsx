@@ -59,7 +59,7 @@ import { TasksPage } from './components/TasksPage';
 import { TasksPreview } from './components/TasksPreview';
 import { cefrToLessonLevel, normalizeCefr, type CefrLevel } from './progressStats';
 import { lookupAcademyName } from './academy';
-import { ACADEMY_INVITE_DISMISSED_KEY, ACADEMY_INVITE_KEY, clearStoredAcademyInvite, inviteBannerText, normalizeInviteCode, resumeInvitePath } from './academyStats';
+import { ACADEMY_INVITE_DISMISSED_KEY, ACADEMY_INVITE_KEY, clearStoredAcademyInvite, inviteBannerText, isAcademyRoute, normalizeInviteCode, resumeInvitePath } from './academyStats';
 import { AcademyPage } from './components/AcademyPage';
 import { JoinAcademyPage } from './components/JoinAcademyPage';
 import { parseSavedGrammarLesson, type GrammarLaunch } from './savedLessonMeta';
@@ -414,7 +414,7 @@ const App: React.FC = () => {
     lookupAcademyName(code).then((result) => {
       if (ignore) return;
       setInviteName(result.name);
-      if (!result.missing && !result.name) {
+      if (!result.missing && !result.name && isAcademyRoute(path)) {
         try { clearStoredAcademyInvite(localStorage); } catch { /* ignore blocked storage */ }
       }
     }).catch(() => {
