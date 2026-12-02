@@ -121,9 +121,15 @@ export function academyPillName(ownerDisplayName: string | null | undefined, aca
   return academy || 'Academy';
 }
 
+/** The academy entrance and the owner panel. A stored invite must not pull someone off these. */
+export function isAcademyRoute(path: string): boolean {
+  const clean = path.replace(/\/+$/, '') || '/';
+  return clean === '/academy' || clean === '/academy-sign-in' || clean.startsWith('/academy/');
+}
+
 /**
  * After sign-in, send the person back to the stored invite.
- * Already being on /join does not navigate again. Members are left alone.
+ * Already being on /join does not navigate again. Members and academy routes are left alone.
  */
 export function resumeInvitePath(input: {
   signedIn: boolean;
@@ -135,10 +141,17 @@ export function resumeInvitePath(input: {
 }): string | null {
   if (!input.signedIn) return null;
   if (input.academyRole === 'student' || input.plan === 'academy') return null;
+  if (isAcademyRoute(input.path)) return null;
   const code = normalizeInviteCode(input.code);
   if (!code || input.dismissed === code) return null;
-  if (input.path === '/join') return null;
+  if (input.path.replace(/\/+$/, '') === '/join') return null;
   return `/join?code=${code}`;
+}
+
+/** Drop a pending invite so a code that matches no academy cannot resume. */
+export function clearStoredAcademyInvite(storage: Pick<Storage, 'removeItem'>): void {
+  storage.removeItem(ACADEMY_INVITE_KEY);
+  storage.removeItem(ACADEMY_INVITE_DISMISSED_KEY);
 }
 
 /** Signed-out invite banner. A null name means the academy name is not available yet. */

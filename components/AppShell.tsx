@@ -153,6 +153,18 @@ function NavLinks({
             </button>
           );
         })}
+        {!showAcademy && academyRole !== 'student' && (
+          <button
+            type="button"
+            onClick={() => onNavigate('/academy-sign-in')}
+            className={drawer
+              ? 'menu-item'
+              : 'inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-base font-semibold text-slate-900 hover:bg-slate-100 dark:text-slate-50 dark:hover:bg-slate-700'}
+          >
+            <PixelArt src="/icons/my_academy.png" size={icon} />
+            <span className="menu-label">Academy owners</span>
+          </button>
+        )}
       </nav>
       <div className={drawer ? 'menu-foot mt-auto border-t border-slate-300 dark:border-slate-600' : 'mt-auto border-t border-slate-300 px-4 py-4 dark:border-slate-600'}>
         <p className={drawer ? 'menu-foot-title' : 'text-sm font-semibold text-slate-700 dark:text-slate-200'}>Help / Legal</p>

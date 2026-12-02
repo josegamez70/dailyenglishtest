@@ -56,7 +56,7 @@ export function AcademyProfileSection({
         </>
       )}
       {plan !== 'academy' && academyRole !== 'student' && (
-        <p className="text-base">Your account is an individual learner. Progress, results, vocabulary, and badges stay here. Academy owners use the academy entrance.</p>
+        <p className="text-base">Your account is an individual learner. Progress, results, vocabulary, and badges stay here. Academy owners use the <a href="/academy-sign-in" className="underline">academy entrance</a>.</p>
       )}
       {note && <p className="text-base">{note}</p>}
       {plan !== 'academy' && <AcademyContact />}
