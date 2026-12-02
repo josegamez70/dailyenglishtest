@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  CUSTOM_TOPIC_DAILY_LIMIT,
+  customTopicAllowanceLine,
+  customTopicDayKey,
+  customTopicLimitMessage,
+  customTopicRemaining,
+} from '../freeLessons.ts';
+import { madridDayKey } from '../tasks.ts';
+
+test('a typed custom topic is limited to one exercise on the Madrid day', () => {
+  assert.equal(CUSTOM_TOPIC_DAILY_LIMIT, 1);
+  assert.equal(customTopicRemaining(0), 1);
+  assert.equal(customTopicRemaining(1), 0);
+  assert.equal(customTopicRemaining(5), 0);
+  assert.equal(customTopicAllowanceLine(1), '1 custom topic per day. 1 left today.');
+  assert.equal(customTopicAllowanceLine(0), '1 custom topic per day. 0 left today.');
+  assert.equal(customTopicAllowanceLine(null), '1 custom topic per day.');
+  assert.match(customTopicLimitMessage(), /today's custom topic/);
+  assert.doesNotMatch(customTopicLimitMessage(), /custom topics/);
+  assert.match(customTopicLimitMessage(), /Choose a topic from the list, or Any topic/);
+  assert.match(customTopicLimitMessage(5), /today's 5 custom topics/);
+});
+
+test('the custom topic day matches the Madrid day already used for tasks', () => {
+  const samples = [
+    new Date('2026-12-02T22:30:00.000Z'),
+    new Date('2026-12-02T22:59:00.000Z'),
+    new Date('2026-06-21T12:00:00.000Z'),
+  ];
+  for (const now of samples) {
+    assert.equal(customTopicDayKey(now), madridDayKey(now));
+  }
+});
+
+test('the server still sends the daily limit into the existing Madrid counter', () => {
+  const source = readFileSync(new URL('../api/generate.ts', import.meta.url), 'utf8');
+  assert.match(source, /admin\.rpc\('take_custom_topic', \{ uid: userId, day_limit: limit \}\)/);
+  assert.match(source, /customTopicDayKey\(\)/);
+  assert.match(source, /code: 'custom_topic_limit'/);
+});

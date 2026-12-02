@@ -22,6 +22,21 @@ type GenResponse = {
 
 const API_URL = '/api/generate';
 
+export async function loadCustomTopicAllowance(): Promise<{ limit: number; remaining: number } | null> {
+  const token = await accessToken();
+  if (!token) return null;
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ customTopicAllowance: true }),
+  });
+  if (!res.ok) return null;
+  const parsed = await res.json().catch(() => null) as { limit?: unknown; remaining?: unknown } | null;
+  if (!parsed || typeof parsed.remaining !== 'number' || !Number.isFinite(parsed.remaining)) return null;
+  const limit = typeof parsed.limit === 'number' && Number.isFinite(parsed.limit) ? parsed.limit : 1;
+  return { limit, remaining: Math.max(0, Math.floor(parsed.remaining)) };
+}
+
 class TimeoutError extends Error {
   constructor() {
     super('The request took too long. Please try again.');

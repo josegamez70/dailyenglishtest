@@ -20,7 +20,7 @@ import {
 import { slowerPlaybackRate, whenVoicesReady } from './speechVoices';
 import { withStoryReview } from './quizSession';
 import { resumeWordIndex, textFromWordIndex } from './speechPosition';
-import { generateStoryAndQuiz, listeningSlowAudio, refreshListeningAudio, savedListeningAudio, taskListeningAudio } from './services/geminiService';
+import { generateStoryAndQuiz, listeningSlowAudio, loadCustomTopicAllowance, refreshListeningAudio, savedListeningAudio, taskListeningAudio } from './services/geminiService';
 import { GrammarPage } from './components/GrammarPage';
 import { FREE_LESSON_LIMIT, getSupabase, planStatusText, signOut, useAccount } from './auth';
 import { FreeLimitNotice } from './components/FreeLimitNotice';
@@ -251,6 +251,15 @@ const App: React.FC = () => {
   const [activeTurn, setActiveTurn] = useState<number | null>(null);
   const [storyReviewOpen, setStoryReviewOpen] = useState(false);
   const [customTopicText, setCustomTopicText] = useState('');
+  const [customTopicsLeft, setCustomTopicsLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!account.signedIn || view !== 'config') return;
+    let cancelled = false;
+    void loadCustomTopicAllowance().then((allowance) => {
+      if (!cancelled) setCustomTopicsLeft(allowance ? allowance.remaining : null);
+    });
+    return () => { cancelled = true; };
+  }, [account.signedIn, view]);
 
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const stoppedByUserRef = useRef(false);
@@ -651,6 +660,7 @@ const App: React.FC = () => {
       }
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
       const failure = err instanceof Error ? (err as { code?: string }).code : undefined;
+      if (failure === 'custom_topic_limit') setCustomTopicsLeft(0);
       setPaywall(failure === 'free_limit');
       setPilotExpired(failure === 'pilot_expired');
       if (!storyShown) setView('config');
@@ -1495,6 +1505,7 @@ const App: React.FC = () => {
         onGenerate={handleGenerate}
         isLoading={isLoading}
         customTopic={customTopicText}
+        customTopicsLeft={customTopicsLeft}
         onCustomTopic={setCustomTopicText}
         topicInputId={practiceType === 'listening' ? 'listening-topic' : 'reading-topic'}
         practiceType={practiceType}

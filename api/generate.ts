@@ -30,7 +30,7 @@ import {
   type SpeakerGender,
 } from '../dialogue';
 import { normalizeQuiz, type NormalizedQuizQuestion } from '../quizNormalize';
-import { CUSTOM_TOPIC_DAILY_LIMIT, customTopicLimitMessage, FREE_LESSON_LIMIT, FREE_LIMIT_MESSAGE } from '../freeLessons';
+import { CUSTOM_TOPIC_DAILY_LIMIT, customTopicDayKey, customTopicLimitMessage, customTopicRemaining, FREE_LESSON_LIMIT, FREE_LIMIT_MESSAGE } from '../freeLessons';
 import { pilotLessonsOpen } from '../pilotGate';
 import {
   buildGrammarPrompt,
@@ -929,6 +929,53 @@ async function reserveCustomTopic(
   return null;
 }
 
+function isCustomTopicAllowanceRequest(bodyText: string | null | undefined): boolean {
+  if (!bodyText) return false;
+  try {
+    const raw = JSON.parse(bodyText) as { customTopicAllowance?: unknown };
+    return raw.customTopicAllowance === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads today's count. It does not reserve a topic. */
+async function customTopicAllowanceResponse(
+  admin: SupabaseClient,
+  userId: string,
+  headers: Record<string, string>,
+): Promise<HandlerResponse> {
+  const limit = customTopicDailyLimit();
+  const day = customTopicDayKey();
+  const read = await admin
+    .from('custom_topic_days')
+    .select('used')
+    .eq('user_id', userId)
+    .eq('madrid_day', day)
+    .maybeSingle();
+  if (read.error) {
+    const message = `${read.error.code ?? ''} ${read.error.message ?? ''}`.toLowerCase();
+    if (!message.includes('pgrst') && !message.includes('42p01') && !message.includes('does not exist') && !message.includes('schema cache')) {
+      return {
+        statusCode: 502,
+        headers,
+        body: JSON.stringify({ ok: false, message: 'The custom topic limit could not be checked. Try again.' }),
+      };
+    }
+  }
+  const used = Number((read.data as { used?: number } | null)?.used ?? 0);
+  return {
+    statusCode: 200,
+    headers,
+    body: JSON.stringify({
+      ok: true,
+      limit,
+      used: Number.isFinite(used) ? Math.max(0, Math.floor(used)) : 0,
+      remaining: customTopicRemaining(used, limit),
+    }),
+  };
+}
+
 async function consumeLessonResponse(
   admin: SupabaseClient,
   userId: string,
@@ -1455,20 +1502,21 @@ export const handler = async (event: HandlerEvent): Promise<HandlerResponse> => 
       return { statusCode: 200, headers: corsHeaders, body: '' };
     }
 
-    const grammarRequest = readGrammarRequest(event.body);
-    const defineRequest = grammarRequest ? null : readDefineRequest(event.body);
-    const params = grammarRequest || defineRequest ? null : readParams(event.body);
+    const allowanceRequest = isCustomTopicAllowanceRequest(event.body);
+    const grammarRequest = allowanceRequest ? null : readGrammarRequest(event.body);
+    const defineRequest = allowanceRequest || grammarRequest ? null : readDefineRequest(event.body);
+    const params = allowanceRequest || grammarRequest || defineRequest ? null : readParams(event.body);
     // A standard grammar or listening request can be served from the bank without Gemini.
     // Reading, a typed grammar topic, a custom listening topic, and an empty listening bank still need the key.
     const listeningStory = params?.mode === 'listening' && params.stage === 'story';
-    if (!apiKey && !grammarRequest && !listeningStory) {
+    if (!apiKey && !grammarRequest && !listeningStory && !allowanceRequest) {
       return {
         statusCode: 500,
         headers: corsHeaders,
         body: JSON.stringify({ ok: false, code: 'NO_API_KEY', message: 'Missing API key' }),
       };
     }
-    if (!grammarRequest && !params && !defineRequest) {
+    if (!grammarRequest && !params && !defineRequest && !allowanceRequest) {
       return {
         statusCode: 400,
         headers: corsHeaders,
@@ -1500,6 +1548,10 @@ export const handler = async (event: HandlerEvent): Promise<HandlerResponse> => 
         headers: corsHeaders,
         body: JSON.stringify({ ok: false, error: 'auth_required' }),
       };
+    }
+
+    if (allowanceRequest) {
+      return await customTopicAllowanceResponse(admin, userId, corsHeaders);
     }
 
     if (defineRequest && 'translate' in defineRequest) {
