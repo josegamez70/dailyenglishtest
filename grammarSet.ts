@@ -1731,9 +1731,9 @@ function formatGuide(request: GrammarRequest, seed: number, count: number): stri
 
 function shapeGuide(exercise: GrammarExerciseType): string {
   if (exercise === 'order') {
-    return 'JSON shape: {"items":[{"prompt":"Put these parts in order.","chunks":["first","second","third","fourth"],"explanation":"One short sentence."}]}';
+    return 'JSON shape: {"items":[{"format":"order","prompt":"Put these parts in order.","chunks":["First part.","Second part.","Third part.","Last part."],"explanation":"One short sentence."},{"format":"match","prompt":"Match the halves.","left":["She arrived early","They left quietly","I can swim well","We were tired"],"right":["before noon.","after lunch.","but he cannot.","so we sat down."],"explanation":"Each start has one ending."}]}';
   }
-  return 'JSON shape: {"items":[{"prompt":"She _____ home yesterday.","options":["goes","went","go","going"],"correctAnswer":"went","explanation":"Yesterday needs the past simple."}]}';
+  return 'JSON shape: {"items":[{"format":"gap","prompt":"She _____ home yesterday.","options":["goes","went","go","going"],"correctAnswer":"went","explanation":"Yesterday needs the past simple."},{"format":"transform","prompt":"Rewrite the sentence. She finished.","keyword":"ALREADY","correctAnswer":"She has already finished.","explanation":"Already sits with the present perfect."}]}';
 }
 
 /** Fisher-Yates. `random` returns a number in [0, 1). */

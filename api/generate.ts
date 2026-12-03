@@ -41,7 +41,6 @@ import {
   grammarExercise,
   grammarLevel,
   normalizeGrammarSet,
-  type GrammarExerciseType,
   type GrammarItem,
   type GrammarRequest,
   type GrammarSet,
@@ -210,47 +209,6 @@ const LESSON_SCHEMA: ResponseSchema = {
   },
   required: ['story', 'quiz', 'vocabulary'],
 };
-
-function grammarSchema(exercise: GrammarExerciseType, count: number, level?: GrammarRequest['level']): ResponseSchema {
-  const c1Order = exercise === 'order' && level === 'C1';
-  return {
-    type: SchemaType.OBJECT,
-    properties: {
-      items: {
-        type: SchemaType.ARRAY,
-        description: `${count} grammar items. Follow the format order in the prompt. Formats are gap, correct, error, transform, order, and match.`,
-        minItems: 1,
-        maxItems: count,
-        items: {
-          type: SchemaType.OBJECT,
-          properties: {
-            format: { type: SchemaType.STRING, description: 'gap, correct, error, transform, order, or match.' },
-            prompt: { type: SchemaType.STRING, description: 'The sentence or the instruction. A gap item has one _____.' },
-            options: {
-              type: SchemaType.ARRAY,
-              description: 'Exactly 4 options for gap, correct, and error. Omit for transform, order, and match.',
-              items: { type: SchemaType.STRING },
-            },
-            correctAnswer: { type: SchemaType.STRING, description: 'The correct option or the rewritten sentence, copied exactly. Not a letter. Omit for order and match.' },
-            keyword: { type: SchemaType.STRING, description: 'transform only. One word, or two or three words, in capitals.' },
-            chunks: {
-              type: SchemaType.ARRAY,
-              description: c1Order
-                ? 'order only. 5 or 6 parts of one 20 to 28 word sentence, already in the only correct order.'
-                : 'order only. 4 to 6 parts already in the only correct order.',
-              items: { type: SchemaType.STRING },
-            },
-            left: { type: SchemaType.ARRAY, description: 'match only. 4 sentence starts.', items: { type: SchemaType.STRING } },
-            right: { type: SchemaType.ARRAY, description: 'match only. 4 endings, in the same order as left.', items: { type: SchemaType.STRING } },
-            explanation: { type: SchemaType.STRING, description: 'One short sentence in simple English.' },
-          },
-          required: ['format', 'prompt', 'explanation'],
-        },
-      },
-    },
-    required: ['items'],
-  };
-}
 
 function clamp(n: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, n));
@@ -1021,7 +979,8 @@ export async function produceGrammar(
   let lastRaw = '';
 
   const ask = async (text: string, count: number, prior: GrammarItem[]) => {
-    const raw = await generateRaw(apiKey, text, deadline, 6144, grammarSchema(request.exercise, count, request.level), 0.3);
+    // Plain JSON. A strict schema for every format was slow enough to hit the live deadline.
+    const raw = await generateRaw(apiKey, text, deadline, 4096, undefined, 0.3);
     lastRaw = raw;
     return normalizeGrammarSet(grammarModelPayload(parseModelJson(raw)), request, { kept: prior });
   };
