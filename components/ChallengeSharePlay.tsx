@@ -4,6 +4,7 @@ import { normalizeTypedAnswer } from '../grammarSet';
 import { challengeSenderNote, challengeShareOpen, resultComparison, type ShareCard } from '../shareChallenge';
 import { recordScoredLesson } from '../legendsRecord';
 import { saveTestResult } from '../studyStore';
+import { holdScroll } from '../holdScroll';
 
 type Step = {
   part: 'reading' | 'listening' | 'grammar';
@@ -236,15 +237,13 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
   const begin = () => {
     if (attemptStart.current == null) attemptStart.current = Date.now();
     setStarted(true);
-    setTranscriptOpen(false);
   };
   const choose = (option: string) => {
-    if (locked) return;
     if (!step.order) {
-      setAnswers((current) => [...current, option]);
+      setAnswers((current) => (current.length === index + 1 ? current : [...current, option]));
       return;
     }
-    setDraft((current) => current.includes(option) ? current : [...current, option]);
+    setDraft((current) => (current.includes(option) ? current : [...current, option]));
   };
 
   return (
@@ -290,7 +289,7 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
           {step.typed && (
             <>
               <textarea value={draft.join('')} rows={3} onChange={(event) => setDraft([event.target.value])} className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50" />
-              <button type="button" disabled={locked || !draft[0]?.trim()} onClick={() => { if (draft[0]?.trim()) setAnswers((current) => [...current, draft[0]]); }} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">Check</button>
+              <button type="button" aria-disabled={locked || !draft[0]?.trim()} onMouseDown={(event) => event.preventDefault()} onClick={() => holdScroll(() => { if (!locked && draft[0]?.trim()) setAnswers((current) => (current.length === index + 1 ? current : [...current, draft[0]])); })} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">Check</button>
             </>
           )}
           {step.order && <p className="mt-2 text-base">{step.matchLeft ? 'Tap the endings in the same order.' : 'Tap the parts in the right order.'}</p>}
@@ -313,8 +312,9 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
                   type="button"
                   aria-pressed={picked || chosen}
                   data-share-choice={state}
-                  disabled={locked || picked}
-                  onClick={() => choose(option)}
+                  aria-disabled={locked || picked}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => holdScroll(() => { if (!locked && !picked) choose(option); })}
                   className="share-option rounded-lg border-2 border-slate-900 bg-white px-4 py-3 text-left text-lg font-semibold text-slate-900 dark:border-slate-300 dark:bg-slate-700 dark:text-slate-50"
                 >
                   {option}
@@ -323,7 +323,7 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
             })}
           </div>
           {step.order && !locked && (
-            <button type="button" onClick={() => { if (draft.length === step.options.length) setAnswers((current) => [...current, step.matchLeft ? draft.join('\n') : draft.join(' ')]); }} disabled={draft.length !== step.options.length} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
+            <button type="button" aria-disabled={draft.length !== step.options.length} onMouseDown={(event) => event.preventDefault()} onClick={() => holdScroll(() => { if (draft.length === step.options.length) setAnswers((current) => (current.length === index + 1 ? current : [...current, step.matchLeft ? draft.join('\n') : draft.join(' ')])); })} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
               Check order
             </button>
           )}
@@ -333,7 +333,8 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
               <button
                 type="button"
-                onClick={() => {
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => holdScroll(() => {
                   if (index + 1 >= steps.length) {
                     const elapsed = attemptStart.current == null ? 0 : Math.max(0, Math.round((Date.now() - attemptStart.current) / 1000));
                     setSeconds(elapsed);
@@ -341,9 +342,8 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
                     return;
                   }
                   setDraft([]);
-                  setTranscriptOpen(false);
                   setIndex((current) => current + 1);
-                }}
+                })}
                 className="mt-3 w-full rounded-lg bg-green-700 py-3 text-lg font-bold text-white"
               >
                 {index + 1 === steps.length ? 'See your score' : 'Next'}

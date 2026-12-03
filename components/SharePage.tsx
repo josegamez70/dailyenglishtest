@@ -6,6 +6,7 @@ import { decodeShare, resultComparison, senderResultLine, type ShareCard } from 
 import { loadSharedExercise } from '../shareStore';
 import { normalizeTypedAnswer, presentChunks, presentOptions } from '../grammarSet';
 import { saveLesson, saveTestResult } from '../studyStore';
+import { holdScroll } from '../holdScroll';
 
 type Step = {
   prompt: string;
@@ -238,17 +239,16 @@ export function SharePage({ id = '' }: { id?: string }) {
   const yours = steps.length ? Math.round((score / steps.length) * 100) : 0;
 
   const choose = (option: string) => {
-    if (locked) return;
     if (!step.order) {
-      setAnswers((current) => [...current, option]);
+      setAnswers((current) => (current.length === index + 1 ? current : [...current, option]));
       return;
     }
-    setDraft((current) => current.includes(option) ? current : [...current, option]);
+    setDraft((current) => (current.includes(option) ? current : [...current, option]));
   };
 
   const commitOrder = () => {
     if (draft.length !== step.options.length) return;
-    setAnswers((current) => [...current, step.matchLeft ? draft.join('\n') : draft.join(' ')]);
+    setAnswers((current) => (current.length === index + 1 ? current : [...current, step.matchLeft ? draft.join('\n') : draft.join(' ')]));
   };
 
   return (
@@ -275,7 +275,7 @@ export function SharePage({ id = '' }: { id?: string }) {
         </>
       )}
       {showPassage && !started && (
-        <button type="button" onClick={() => { beginAttempt(); setTranscriptOpen(false); setStarted(true); }} className="mt-4 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white">
+        <button type="button" onClick={() => { beginAttempt(); setStarted(true); }} className="mt-4 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white">
           Start questions
         </button>
       )}
@@ -298,7 +298,7 @@ export function SharePage({ id = '' }: { id?: string }) {
             />
           )}
           {step.typed && (
-            <button type="button" onClick={() => { if (!locked && draft[0]?.trim()) setAnswers((current) => [...current, draft[0]]); }} disabled={locked || !draft[0]?.trim()} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
+            <button type="button" aria-disabled={locked || !draft[0]?.trim()} onMouseDown={(event) => event.preventDefault()} onClick={() => holdScroll(() => { if (!locked && draft[0]?.trim()) setAnswers((current) => (current.length === index + 1 ? current : [...current, draft[0]])); })} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
               Check
             </button>
           )}
@@ -322,8 +322,9 @@ export function SharePage({ id = '' }: { id?: string }) {
                   type="button"
                   aria-pressed={picked || chosen}
                   data-share-choice={state}
-                  disabled={locked || picked}
-                  onClick={() => choose(option)}
+                  aria-disabled={locked || picked}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => holdScroll(() => { if (!locked && !picked) choose(option); })}
                   className="share-option rounded-lg border-2 border-slate-900 bg-white px-4 py-3 text-left text-lg font-semibold text-slate-900 dark:border-slate-300 dark:bg-slate-700 dark:text-slate-50"
                 >
                   {option}
@@ -332,7 +333,7 @@ export function SharePage({ id = '' }: { id?: string }) {
             })}
           </div>
           {step.order && !locked && (
-            <button type="button" onClick={commitOrder} disabled={draft.length !== step.options.length} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
+            <button type="button" aria-disabled={draft.length !== step.options.length} onMouseDown={(event) => event.preventDefault()} onClick={() => holdScroll(commitOrder)} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
               Check order
             </button>
           )}
@@ -342,7 +343,8 @@ export function SharePage({ id = '' }: { id?: string }) {
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
               <button
                 type="button"
-                onClick={() => {
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => holdScroll(() => {
                   if (index + 1 >= steps.length) {
                     const elapsed = attemptStart.current == null ? 0 : Math.max(0, Math.round((Date.now() - attemptStart.current) / 1000));
                     setRecipientSeconds(elapsed);
@@ -351,7 +353,7 @@ export function SharePage({ id = '' }: { id?: string }) {
                   }
                   setDraft([]);
                   setIndex((current) => current + 1);
-                }}
+                })}
                 className="mt-3 w-full rounded-lg bg-green-700 py-3 text-lg font-bold text-white"
               >
                 {index + 1 === steps.length ? 'See your score' : 'Next'}

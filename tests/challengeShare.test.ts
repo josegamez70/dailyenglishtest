@@ -106,6 +106,7 @@ test('a daily challenge that cannot fit in a URL is still shared as a card', () 
   assert.ok(share);
   assert.equal('url' in share, false);
   if (!share || !('card' in share)) return;
+  assert.ok(JSON.stringify(share.card).length < 200000);
   assert.equal(share.line, '@DetestShare got 9/15 in 10:40 (60%) — can you beat it?');
   assert.equal(share.card.mode, 'challenge');
   assert.equal(share.card.lesson.level, 'B2');
@@ -137,6 +138,14 @@ test('the share screen is on the result, and a shared play is not a second offic
   assert.match(play, /For more practice, go to dailyenglishtest\.es/);
   assert.match(play, /share-option/);
   assert.match(play, /aria-pressed=\{picked \|\| chosen\}/);
+  assert.equal(play.includes('setTranscriptOpen(false)'), false);
+  assert.match(play, /holdScroll/);
+  const shared = readFileSync(new URL('../components/SharePage.tsx', import.meta.url), 'utf8');
+  assert.equal(shared.includes('setTranscriptOpen(false)'), false);
+  assert.match(shared, /holdScroll/);
+  assert.match(page, /holdScroll\(\(\) => onChange\(option\)\)/);
+  const store = readFileSync(new URL('../shareStore.ts', import.meta.url), 'utf8');
+  assert.ok(store.indexOf('create_share_code') < store.indexOf('create_shared_exercise'));
   assert.match(play, /You can do this exercise without an account/);
   assert.match(play, /This score is not saved, and it is not added to a scoreboard/);
   assert.match(play, /This is not your daily attempt/);
