@@ -873,8 +873,7 @@ function assertC1Group(group: string[]): void {
 
 test('B2 phrasal pool is a large real upper-intermediate set', () => {
   const real = new Set(REAL_PHRASAL_VERBS);
-  assert.ok(B2_PHRASALS.size >= 80, `B2 pool is ${B2_PHRASALS.size}`);
-  assert.ok(B2_PHRASALS.size <= 150, `B2 pool is ${B2_PHRASALS.size}`);
+  assert.ok(B2_PHRASALS.size >= 387, `B2 pool is ${B2_PHRASALS.size}`);
   assert.ok(B2_PHRASALS.size >= 60);
   for (const phrase of B2_PHRASALS) {
     assert.equal(real.has(phrase), true, `${phrase} is not a listed real phrasal verb`);
@@ -927,8 +926,7 @@ test('featured phrasal prompts differ across seeds', () => {
 test('C1 phrasal pool is a large real advanced set that can form option groups', () => {
   const real = new Set(REAL_PHRASAL_VERBS);
   const whitelist = particlesByVerb(real);
-  assert.ok(C1_PHRASALS.size >= 80, `C1 pool is ${C1_PHRASALS.size}`);
-  assert.ok(C1_PHRASALS.size <= 150, `C1 pool is ${C1_PHRASALS.size}`);
+  assert.ok(C1_PHRASALS.size >= 420, `C1 pool is ${C1_PHRASALS.size}`);
   const inPool = particlesByVerb(C1_PHRASALS);
   for (const phrase of C1_PHRASALS) {
     assert.equal(real.has(phrase), true, `${phrase} is not a listed real phrasal verb`);
@@ -1160,7 +1158,7 @@ test('featured blank structures follow the variation seed', () => {
 
   const phrasal = buildGrammarPrompt({ level: 'B2', exercise: 'phrasal', topic: '' }, undefined, { seed: 42 });
   assert.match(phrasal, /Include several of these in this set/);
-  assert.match(phrasal, /fell out/);
+  assert.match(phrasal, /Meanings:/);
   assert.equal(phrasal.includes('structures or contrasts'), false);
 });
 

@@ -35,6 +35,7 @@ import {
   type ItemGrade,
 } from '../grammarSet';
 import { grammarLessonRecord, type GrammarLaunch } from '../savedLessonMeta';
+import { pickGrammarTargets, readSeenTargets, rememberSeenTargets } from '../grammarPools';
 import { generateGrammarSet } from '../services/geminiService';
 import { listTestResults, saveGrammarLesson, saveTestResult, updateSavedGrammar } from '../studyStore';
 import { levelsOpenedBy } from '../levelProgress';
@@ -240,10 +241,21 @@ export function GrammarPage({
     setLoadingStartedAt(Date.now());
     setError(null);
     try {
+      const targets = exercise === 'order'
+        ? []
+        : pickGrammarTargets({
+          level,
+          exercise,
+          seen: readSeenTargets(localStorage, level, exercise),
+        });
+      if (targets.length) {
+        try { rememberSeenTargets(localStorage, level, exercise, targets); } catch { /* storage can be blocked */ }
+      }
       const set = await generateGrammarSet({
         level,
         exercise,
         topic: topic.trim(),
+        targets,
       }, controller.signal);
       if (controller.signal.aborted) return;
       const play = set.items.map(asPlayItem);

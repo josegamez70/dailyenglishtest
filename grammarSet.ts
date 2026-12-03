@@ -1,4 +1,23 @@
 import { INVENTED_PHRASALS, REAL_PHRASAL_VERBS } from './phrasalVerbs.ts';
+import {
+  B1_BLANK_TARGETS,
+  B2_BLANK_TARGETS,
+  B2_PHRASALS,
+  BASIC_PHRASALS,
+  C1_BLANK_TARGETS,
+  C1_PHRASALS,
+  blankPool,
+  c1PhrasesForVerb,
+  phrasalMeaning,
+} from './grammarPools.ts';
+export {
+  B1_BLANK_TARGETS,
+  B2_BLANK_TARGETS,
+  B2_PHRASALS,
+  BASIC_PHRASALS,
+  C1_BLANK_TARGETS,
+  C1_PHRASALS,
+};
 
 export type GrammarLevel = 'B1' | 'B2' | 'C1';
 export type GrammarExerciseType = 'blanks' | 'phrasal' | 'order';
@@ -7,6 +26,8 @@ export type GrammarRequest = {
   level: GrammarLevel;
   exercise: GrammarExerciseType;
   topic: string;
+  /** Targets chosen for this set. Empty means the server samples from the pool. */
+  targets?: readonly string[];
 };
 
 export type GrammarFormat = 'gap' | 'correct' | 'error' | 'transform' | 'order' | 'match';
@@ -602,74 +623,6 @@ for (const phrase of REAL_PHRASAL_VERBS) {
 const INVENTED_PHRASAL_SET = new Set(INVENTED_PHRASALS);
 
 export const REAL_PHRASAL_COUNT = new Set(REAL_PHRASAL_VERBS).size;
-
-export const BASIC_PHRASALS = new Set(`
-get up, look for, turn off, turn on, give up, look after, put on, put off, pick up, find out, come back, go out,
-wake up, get in, get on, get off, take off, put away, look up, go back, come in, come on, check in, check out,
-fill in, fill out, drop off, hand in, grow up, end up, show up, sit down, stand up, turn up, put out, give back,
-give in, call back, hang up, come out, go away, get out, put back, take out, wake up
-`.split(',').map((item) => item.trim()).filter(Boolean));
-
-// Upper-intermediate band. Scoring prefers these at B2, and the variation note samples them.
-// Keep this set out of BASIC_PHRASALS and out of C1_PHRASALS.
-export const B2_PHRASALS = new Set(`
-get over, come up with, put up with, run out of, turn down, carry out, come across, look into, get away with,
-make up for, break down, call off, fall through, point out, rule out, take over, figure out, bring up, set up,
-work out, look forward to, come down to, run into, go through, catch up with, do away with, fall back on,
-account for, back up, break off, break out, break up, bring out, build up, bump into, call for, carry on,
-cut down, cut down on, deal with, do without, drop out, fall out, get by, get on with, get rid of, get through,
-give away, go through with, hold up, keep up, let down, make out, make up, put together, run over, set out,
-sort out, stand for, take after, take up, tell off, turn out, wear off,
-allow for, break through, brush up, call on, catch on, catch up on, check up on, come about, come out with,
-come up against, count on, cover up, cut back on, dawn on, die out, draw up, face up to, fall apart, fall behind,
-fall for, follow up, get across, get ahead, get along with, get around to, get at, get down to, get out of,
-go along with, go back on, go into, go over, go without, grow out of, hand over, hold back, keep up with,
-lay off, leave out, live up to, look down on, look up to, miss out on, mix up, own up, pay back, pay off,
-pick on, pull off, pull through, put aside, put forward, see to, settle for, stand out, stand up for, stick to,
-sum up, take in, take on, talk into, think over, try out, work on, wrap up
-`.split(',').map((item) => item.trim()).filter(Boolean));
-
-// Advanced band. Scoring prefers these at C1, and the variation note samples whole groups.
-// Every verb has at least three real particles, so an item can be built without inventing one.
-// Keep this set out of BASIC_PHRASALS and out of B2_PHRASALS.
-export const C1_PHRASALS = new Set(`
-bring about, bring off, bring around, bring forth,
-play down, play along, play off, play up,
-boil down to, boil over, boil down, boil up,
-brush aside, brush off, brush up on,
-hammer out, hammer away, hammer home,
-write off, write up, write out, write in,
-weigh up, weigh in, weigh on, weigh down,
-run up against, run through, run across, run off with,
-come down with, come apart, come forward, come upon,
-look back on, look upon, look ahead, look out for,
-take aback, take to, take apart, take out on,
-turn against, turn away, turn in, turn over,
-put through, put across, put down to, put in for,
-set about, set forth, set back, set apart,
-make off with, make for, make over, make away with,
-hold out for, hold on to, hold against, hold off,
-keep from, keep at, keep to, keep off,
-pull together, pull apart, pull ahead, pull away,
-pass off, pass over, pass up, pass for,
-stick with, stick by, stick up for, stick at,
-call upon, call up, call in, call out,
-fall out with, fall back, fall over, fall in,
-draw on, draw out, draw into, draw back,
-live down, live through, live off, live with,
-stand up to, stand in for, stand by, stand down,
-work through, work up, work off, work up to,
-hand down, hand out, hand back,
-see through, see off, see out,
-carry through, carry off, carry over, carry away,
-break away, break into, break out of, break in,
-talk out of, talk round, talk down to, talk over,
-lay out, lay into, lay down, lay up,
-bear with, bear out, bear down on, bear up,
-back down, back out, back away, back off,
-think through, think up, think back, think ahead,
-settle on, settle up, settle down, settle in
-`.split(',').map((item) => item.trim()).filter(Boolean));
 
 function verbBases(token: string): string[] {
   const word = token.toLowerCase();
@@ -1426,201 +1379,58 @@ function featuredBlankTargets(pool: readonly string[], seed: number): string[] {
   return featuredSample(pool, seed, BLANKS_SAMPLE_MIN, BLANKS_SAMPLE_SPAN);
 }
 
-// Single-gap structures for fill-in-the-blank MCQs. Each name is one teachable target.
-// Names stay free of commas and full stops so the prompt line can list them.
-export const B1_BLANK_TARGETS = [
-  'past simple with a finished time marker',
-  'past continuous for an action in progress',
-  'past simple versus past continuous',
-  'present simple for habits',
-  'present continuous for something happening now',
-  'present continuous for a fixed arrangement',
-  'present perfect for life experience',
-  'present perfect with for',
-  'present perfect with since',
-  'present perfect versus past simple with a finished time',
-  'going to for a plan already made',
-  'will for a decision made while speaking',
-  'zero conditional for general facts',
-  'first conditional with if plus present simple',
-  'used to for a past habit that stopped',
-  'comparative adjectives with than',
-  'superlative adjectives with the',
-  'as plus adjective plus as',
-  'too plus adjective',
-  'adjective plus enough',
-  'much versus many',
-  'a few versus a little',
-  'some versus any',
-  'a or an before a singular countable noun',
-  'the when the noun is already known',
-  'no article for general plural nouns',
-  'defining relative clause with who',
-  'defining relative clause with which',
-  'defining relative clause with where',
-  'must for a personal obligation',
-  'have to for an external rule',
-  'should for advice',
-  'can for present ability',
-  'could for past ability',
-  'preposition of time in',
-  'preposition of time on',
-  'preposition of time at',
-  'preposition of place in on or at',
-  'verb followed by a to-infinitive',
-  'verb followed by a gerund',
-  'so versus such',
-  'there is versus there are',
-  'something anything or nothing',
-  'possessive apostrophe s',
-  'whose in a question',
-  'adverb of frequency before the main verb',
-  'reflexive pronouns',
-  'might for present possibility',
-  'present simple passive',
-  'past simple passive',
-];
+function cleanTargets(targets: readonly string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const target of targets ?? []) {
+    const text = target.replace(/\s+/g, ' ').trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    out.push(text);
+    if (out.length === 12) break;
+  }
+  return out;
+}
 
-export const B2_BLANK_TARGETS = [
-  'second conditional for an unreal present',
-  'third conditional for an unreal past',
-  'present perfect passive',
-  'passive with a by phrase',
-  'reported statements with backshift',
-  'reported questions with if or whether',
-  'reported commands with tell plus to-infinitive',
-  'non-defining relative clause',
-  'wish plus past simple for a present wish',
-  'wish plus would for another person habit',
-  'be used to plus gerund',
-  'get used to plus gerund',
-  'must for a present deduction',
-  'cannot for a negative present deduction',
-  'should have for past criticism',
-  'past perfect for the earlier past event',
-  'past perfect continuous',
-  'present perfect continuous for duration until now',
-  'future continuous',
-  'future perfect with by',
-  'causative have something done',
-  'so that for purpose',
-  'in order to for purpose',
-  'although or even though',
-  'despite plus a noun or gerund',
-  'unless in a real conditional',
-  'as long as',
-  'in case for a precaution',
-  'provided that',
-  'neither nor',
-  'so do I or neither do I',
-  'question tag',
-  'relative pronoun whose',
-  'preposition plus a relative pronoun',
-  'remember doing versus remember to do',
-  'stop doing versus stop to do',
-  'would rather plus the base verb',
-  'had better',
-  'it is time plus past simple',
-  'indirect question word order',
-  'must not versus do not have to',
-  'make someone do something',
-  'let someone do something',
-  'the more the more',
-  'so plus adjective plus that',
-  'such a plus noun plus that',
-  'was going to for a future in the past',
-  'be supposed to',
-  'was able to for a specific past success',
-  'by the time plus past perfect',
-  'whatever or whoever',
-  'it is said that for a report',
-  'a great deal of or plenty of',
-  'prefer plus gerund or to-infinitive',
-  'would rather someone did',
-  'future in time clauses with the present simple',
-];
+function phrasalTargets(level: GrammarLevel, targets: string[]): string[] {
+  const pool = level === 'B2' ? B2_PHRASALS : BASIC_PHRASALS;
+  return targets.filter((phrase) => pool.has(phrase));
+}
 
-export const C1_BLANK_TARGETS = [
-  'cleft with it was and that',
-  'cleft with what',
-  'cleft with it was not until',
-  'mixed conditional past cause and present result',
-  'mixed conditional present cause and past result',
-  'mandative subjunctive after it is essential that',
-  'mandative subjunctive after demand that',
-  'present participle clause giving a reason',
-  'perfect participle with having plus past participle',
-  'must have for a past deduction',
-  'cannot have for a negative past deduction',
-  'need not have for an unnecessary past action',
-  'should have for past criticism with one modal only',
-  'might have for past possibility with one modal only',
-  'linker nevertheless',
-  'linker whereas',
-  'linker thereby plus participle',
-  'wish plus past perfect',
-  'if only plus past perfect',
-  'would rather plus past about another person',
-  'it is high time plus past simple',
-  'as if plus past for an unreal comparison',
-  'reduced relative clause',
-  'which referring to the whole clause',
-  'preposition before the relative pronoun',
-  'reporting passive is believed to',
-  'perfect infinitive is thought to have',
-  'passive infinitive such as needs to be done',
-  'but for plus a noun',
-  'if it were not for',
-  'given that',
-  'with a view to plus gerund',
-  'for fear of plus gerund',
-  'in the event of',
-  'on behalf of',
-  'in light of',
-  'with regard to',
-  'as opposed to',
-  'in terms of',
-  'irrespective of',
-  'result in versus result from',
-  'adjective plus preposition aware of',
-  'adjective plus preposition keen on',
-  'noun plus preposition an increase in',
-  'emphatic do does or did',
-  'substitution with do so',
-  'ellipsis so or not after hope or think',
-  'collocation make a decision or do research',
-  'hedging with appears to have',
-  'future perfect continuous',
-  'no matter how',
-  'on condition that',
-  'owing to',
-  'accuse someone of plus gerund',
-  'deny plus gerund',
-  'object to plus gerund',
-  'be bound to',
-  'be on the point of plus gerund',
-  'by means of',
-  'in accordance with',
-];
+function c1VerbTargets(targets: string[]): string[] {
+  return targets.filter((verb) => c1PhrasesForVerb(verb).length >= 3);
+}
 
-function blankPool(level: GrammarLevel): readonly string[] {
-  if (level === 'C1') return C1_BLANK_TARGETS;
-  if (level === 'B2') return B2_BLANK_TARGETS;
-  return B1_BLANK_TARGETS;
+function blankTargets(level: GrammarLevel, targets: string[]): string[] {
+  const pool = new Set(blankPool(level));
+  return targets.filter((target) => pool.has(target));
+}
+
+function meaningLine(phrases: readonly string[]): string {
+  return phrases.map((phrase) => `${phrase} = ${phrasalMeaning(phrase)}`).join('; ');
+}
+
+function c1GroupLine(verbs: readonly string[]): string {
+  return verbs.map((verb) => c1PhrasesForVerb(verb).slice(0, 4).join(', ')).join('; ');
 }
 
 function variationNote(request: GrammarRequest, seed: number): string {
+  const chosen = cleanTargets(request.targets);
   if (request.exercise === 'phrasal') {
     if (request.level === 'C1') {
-      return `Variation seed ${seed}. Each item uses the phrases of one group below as its options. The correct answer must be one phrase from that group. A group of three needs a fourth option copied from a different group. Do not invent a particle. Include several of these in this set: ${featuredC1Line(seed)}. Do not repeat items from an earlier set.`;
+      const verbs = c1VerbTargets(chosen);
+      const line = verbs.length ? c1GroupLine(verbs) : featuredC1Line(seed);
+      return `Variation seed ${seed}. Each item uses the phrases of one group below as its options. The correct answer must be one phrase from that group. A group of three needs a fourth option copied from a different group. Do not invent a particle. Use each group at most once. Include several of these in this set: ${line}. Do not repeat items from an earlier set.`;
     }
     const pool = request.level === 'B2' ? B2_FEATURED : B1_FEATURED;
-    const featured = featuredPhrasals(pool, seed);
-    return `Variation seed ${seed}. Use a fresh mix of phrasal verbs. Include several of these in this set: ${featured.join(', ')}. Do not repeat items from an earlier set.`;
+    const listed = phrasalTargets(request.level, chosen);
+    const featured = listed.length ? listed : featuredPhrasals(pool, seed);
+    return `Variation seed ${seed}. Use a fresh mix of phrasal verbs. Use each phrase at most once. Include several of these in this set: ${featured.join(', ')}. Meanings: ${meaningLine(featured)}. Do not repeat items from an earlier set.`;
   }
   if (request.exercise === 'blanks') {
-    const featured = featuredBlankTargets(blankPool(request.level), seed);
-    const line = `Include several of these structures or contrasts in this set: ${featured.join(', ')}. Do not repeat structures from an earlier set.`;
+    const listed = blankTargets(request.level, chosen);
+    const featured = listed.length ? listed : featuredBlankTargets(blankPool(request.level), seed);
+    const line = `Use each structure at most once. Include several of these structures or contrasts in this set: ${featured.join(', ')}. Do not repeat structures from an earlier set.`;
     if (request.level === 'C1') return line;
     return `Variation seed ${seed}. ${line}`;
   }

@@ -347,7 +347,7 @@ export async function generateStoryAndQuiz(
 }
 
 export async function generateGrammarSet(
-  input: { level: GrammarLevel; exercise: GrammarExerciseType; topic: string },
+  input: { level: GrammarLevel; exercise: GrammarExerciseType; topic: string; targets?: readonly string[] },
   signal?: AbortSignal,
 ): Promise<GrammarSet & { lessonsUsed?: number }> {
   const data = await postGenerate({
@@ -357,6 +357,7 @@ export async function generateGrammarSet(
       exercise: input.exercise,
       topic: input.topic,
       count: GRAMMAR_ITEM_COUNT,
+      ...(input.targets?.length ? { targets: input.targets } : {}),
     }),
   }, signal);
   const normalized = normalizeGrammarSet(data, input);
