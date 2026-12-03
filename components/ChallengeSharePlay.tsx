@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSupabase } from '../auth';
+import { normalizeTypedAnswer } from '../grammarSet';
 import { challengeSenderNote, challengeShareOpen, resultComparison, type ShareCard } from '../shareChallenge';
 import { recordScoredLesson } from '../legendsRecord';
 import { saveTestResult } from '../studyStore';
@@ -11,7 +12,15 @@ type Step = {
   answer: string;
   explanation: string;
   order: boolean;
+  typed?: boolean;
+  keyword?: string;
+  matchLeft?: string[];
 };
+
+function shareAnswerMatches(step: Step, given: string): boolean {
+  if (step.typed) return normalizeTypedAnswer(given) === normalizeTypedAnswer(step.answer);
+  return given === step.answer;
+}
 
 function moved(chunks: string[]): string[] {
   if (chunks.length < 2) return chunks;
@@ -52,6 +61,32 @@ function stepsFrom(card: ShareCard): Step[] {
           answer: chunks.join(' '),
           explanation: String(entry.explanation ?? ''),
           order: true,
+        });
+        continue;
+      }
+      if (entry.kind === 'rewrite') {
+        steps.push({
+          part: 'grammar',
+          prompt: String(entry.prompt ?? ''),
+          options: [],
+          answer: String(entry.correctAnswer ?? ''),
+          explanation: String(entry.explanation ?? ''),
+          order: false,
+          typed: true,
+          keyword: String(entry.keyword ?? ''),
+        });
+        continue;
+      }
+      if (entry.kind === 'match' && Array.isArray(entry.left) && Array.isArray(entry.right)) {
+        const right = entry.right.map((part) => String(part));
+        steps.push({
+          part: 'grammar',
+          prompt: String(entry.prompt ?? 'Match the halves.'),
+          options: moved(right),
+          answer: right.join('\n'),
+          explanation: String(entry.explanation ?? ''),
+          order: true,
+          matchLeft: entry.left.map((part) => String(part)),
         });
         continue;
       }
@@ -143,9 +178,9 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
   useEffect(() => {
     if (!finished || !signedIn || recorded.current || steps.length === 0) return;
     recorded.current = true;
-    const score = steps.filter((step, place) => answers[place] === step.answer).length;
+    const score = steps.filter((step, place) => shareAnswerMatches(step, answers[place] ?? '')).length;
     const wrongAnswers = steps.flatMap((step, place) => (
-      answers[place] === step.answer ? [] : [{ question: step.prompt, userAnswer: answers[place] || '', correctAnswer: step.answer }]
+      shareAnswerMatches(step, answers[place] ?? '') ? [] : [{ question: step.prompt, userAnswer: answers[place] || '', correctAnswer: step.answer }]
     ));
     void saveTestResult({
       level,
@@ -196,7 +231,7 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
 
   const step = steps[index];
   const locked = answers.length === index + 1;
-  const score = steps.filter((item, place) => answers[place] === item.answer).length;
+  const score = steps.filter((item, place) => shareAnswerMatches(item, answers[place] ?? '')).length;
   const yours = Math.round((score / steps.length) * 100);
   const begin = () => {
     if (attemptStart.current == null) attemptStart.current = Date.now();
@@ -250,7 +285,15 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
             </>
           )}
           <h2 className="mt-3 text-xl font-bold">{step.prompt}</h2>
-          {step.order && <p className="mt-2 text-base">Tap the parts in the right order.</p>}
+          {step.keyword && <p className="mt-2 text-base">Use this word: <span className="font-bold">{step.keyword}</span></p>}
+          {step.matchLeft && <ol className="mt-2 space-y-1 text-base">{step.matchLeft.map((part, partIndex) => <li key={part}>{partIndex + 1}. {part}</li>)}</ol>}
+          {step.typed && (
+            <>
+              <textarea value={draft.join('')} rows={3} onChange={(event) => setDraft([event.target.value])} className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50" />
+              <button type="button" disabled={locked || !draft[0]?.trim()} onClick={() => { if (draft[0]?.trim()) setAnswers((current) => [...current, draft[0]]); }} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">Check</button>
+            </>
+          )}
+          {step.order && <p className="mt-2 text-base">{step.matchLeft ? 'Tap the endings in the same order.' : 'Tap the parts in the right order.'}</p>}
           {step.order && draft.length > 0 && <p className="mt-2 text-lg">{draft.join(' ')}</p>}
           <div className="mt-3 flex flex-col gap-2">
             {step.options.map((option) => {
@@ -280,13 +323,13 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
             })}
           </div>
           {step.order && !locked && (
-            <button type="button" onClick={() => { if (draft.length === step.options.length) setAnswers((current) => [...current, draft.join(' ')]); }} disabled={draft.length !== step.options.length} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
+            <button type="button" onClick={() => { if (draft.length === step.options.length) setAnswers((current) => [...current, step.matchLeft ? draft.join('\n') : draft.join(' ')]); }} disabled={draft.length !== step.options.length} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
               Check order
             </button>
           )}
           {locked && (
             <div className="mt-4 rounded-lg border-2 border-slate-400 p-4" role="status">
-              <p className="font-bold">{answers[index] === step.answer ? 'Correct.' : `Incorrect. The answer is ${step.answer}.`}</p>
+              <p className="font-bold">{shareAnswerMatches(step, answers[index] ?? '') ? 'Correct.' : `Incorrect. The answer is ${step.answer}.`}</p>
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
               <button
                 type="button"

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { loadChallengeBoard, loadChallengePack, startChallenge, submitChallenge, type ChallengePack, type ChallengeQuiz } from '../dailyChallengeClient';
-import { challengeRank, formatDuration, type ChallengeEntry, type ChallengeLevel, type ChallengeReportItem } from '../dailyChallenge';
+import { challengeRank, formatDuration, gradeGrammarItems, type ChallengeEntry, type ChallengeLevel, type ChallengeReportItem } from '../dailyChallenge';
 import { weightedPercent } from '../scoreboard';
 import { recordScoredLesson } from '../legendsRecord';
-import { presentChunks, type GrammarItem } from '../grammarSet';
+import { grammarShownAnswer, presentChunks, type GrammarItem } from '../grammarSet';
 import { BackButton } from './BackButton';
 import { LevelRuleNote } from './LevelRuleNote';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks';
@@ -352,17 +352,13 @@ export function DailyChallengePage({
     const complete = grammar.items.every((item, index) => {
       const answer = grammarAnswers[index];
       if (item.kind === 'order') return Array.isArray(answer) && answer.length === item.chunks.length;
-      return typeof answer === 'string' && answer.length > 0;
+      if (item.kind === 'match') return Array.isArray(answer) && answer.length === item.right.length;
+      return typeof answer === 'string' && answer.trim().length > 0;
     });
     if (!complete) return;
-    let score = 0;
-    grammar.items.forEach((item, index) => {
-      const answer = grammarAnswers[index];
-      if (item.kind === 'order') {
-        const chosen = Array.isArray(answer) ? answer : [];
-        if (chosen.length === item.chunks.length && chosen.every((text, place) => text === item.chunks[place])) score += 1;
-      } else if (answer === item.correctAnswer) score += 1;
-    });
+    const score = gradeGrammarItems(grammar.items, grammarAnswers.map((answer) => (
+      Array.isArray(answer) ? answer : String(answer ?? '')
+    )));
     setPartScores((current) => ({ ...current, grammar: score }));
     setFinished((current) => ({ ...current, grammar: true }));
     setOpen(null);
@@ -398,7 +394,7 @@ export function DailyChallengePage({
       void recordScoredLesson('reading', reading.quiz.map((item) => `${item.question}\n${item.correctAnswer}`), saved.readingCorrect, saved.readingTotal);
       void recordScoredLesson('listening', listening.quiz.map((item) => `${item.question}\n${item.correctAnswer}`), saved.listeningCorrect, saved.listeningTotal);
       void recordScoredLesson('grammar', grammar.items.map((item) => (
-        item.kind === 'order' ? `${item.prompt}\n${item.chunks.join(' ')}` : `${item.prompt}\n${item.correctAnswer}`
+        `${item.prompt}\n${grammarShownAnswer(item)}`
       )), saved.grammarCorrect, saved.grammarTotal);
     }
   };
@@ -591,6 +587,43 @@ export function DailyChallengePage({
                     });
                   }}
                 />
+              ) : item.kind === 'match' ? (
+                <div>
+                  <ol className="mt-2 space-y-1 text-base">
+                    {item.left.map((part, partIndex) => <li key={part}>{partIndex + 1}. {part}</li>)}
+                  </ol>
+                  <p className="mt-2 text-sm">Tap the endings in the same order.</p>
+                  <OrderAnswer
+                    seed={`${orderSeeds}-match-${index}`}
+                    chunks={item.right}
+                    display={item.shown}
+                    value={Array.isArray(grammarAnswers[index]) ? grammarAnswers[index] as string[] : []}
+                    onChange={(next) => {
+                      setGrammarAnswers((current) => {
+                        const copy = [...current];
+                        copy[index] = next;
+                        return copy;
+                      });
+                    }}
+                  />
+                </div>
+              ) : item.kind === 'rewrite' ? (
+                <label className="mt-2 block text-base">
+                  Use: <span className="font-bold">{item.keyword}</span>
+                  <textarea
+                    value={typeof grammarAnswers[index] === 'string' ? grammarAnswers[index] as string : ''}
+                    rows={3}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setGrammarAnswers((current) => {
+                        const copy = [...current];
+                        copy[index] = next;
+                        return copy;
+                      });
+                    }}
+                    className="mt-1 w-full border-2 border-slate-900 bg-white px-3 py-2 text-base text-slate-900"
+                  />
+                </label>
               ) : (
                 <ChoiceList
                   name={`grammar-${index}`}

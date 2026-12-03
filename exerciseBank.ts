@@ -880,10 +880,10 @@ function oneLine(value: string): string {
   return value.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-function canonicalItem(item: GrammarItem): { kind: 'choice' | 'order'; prompt?: string; answer?: string; chunks?: string[] } {
-  if (item.kind === 'order') {
-    return { kind: 'order', chunks: item.chunks.map(oneLine) };
-  }
+function canonicalItem(item: GrammarItem): { kind: string; prompt?: string; answer?: string; chunks?: string[]; pairs?: string[] } {
+  if (item.kind === 'order') return { kind: 'order', chunks: item.chunks.map(oneLine) };
+  if (item.kind === 'match') return { kind: 'match', pairs: item.left.map((part, index) => `${oneLine(part)}|${oneLine(item.right[index] ?? '')}`) };
+  if (item.kind === 'rewrite') return { kind: 'rewrite', prompt: oneLine(item.prompt), answer: oneLine(item.correctAnswer) };
   return { kind: 'choice', prompt: oneLine(item.prompt), answer: oneLine(item.correctAnswer) };
 }
 

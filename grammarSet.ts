@@ -9,8 +9,12 @@ export type GrammarRequest = {
   topic: string;
 };
 
+export type GrammarFormat = 'gap' | 'correct' | 'error' | 'transform' | 'order' | 'match';
+
 export type GrammarChoice = {
   kind: 'choice';
+  /** Missing means the original gap-fill item. */
+  format?: 'gap' | 'correct' | 'error';
   prompt: string;
   options: string[];
   correctAnswer: string;
@@ -19,6 +23,7 @@ export type GrammarChoice = {
 
 export type GrammarOrder = {
   kind: 'order';
+  format?: 'order';
   prompt: string;
   chunks: string[];
   explanation: string;
@@ -26,7 +31,25 @@ export type GrammarOrder = {
   shown?: string[];
 };
 
-export type GrammarItem = GrammarChoice | GrammarOrder;
+export type GrammarRewrite = {
+  kind: 'rewrite';
+  format: 'transform';
+  prompt: string;
+  keyword: string;
+  correctAnswer: string;
+  explanation: string;
+};
+
+export type GrammarMatch = {
+  kind: 'match';
+  format: 'match';
+  prompt: string;
+  left: string[];
+  right: string[];
+  explanation: string;
+};
+
+export type GrammarItem = GrammarChoice | GrammarOrder | GrammarRewrite | GrammarMatch;
 
 export type GrammarSet = {
   level: GrammarLevel;
@@ -67,6 +90,60 @@ export function grammarAdvanceLabel(checked: boolean, last: boolean): string {
 export function grammarTopicLine(level: string, topic: string): string {
   const name = topic.trim() || 'Any topic';
   return `${level} · Topic: ${name}`;
+}
+
+export function grammarItemFormat(item: GrammarItem): GrammarFormat {
+  if (item.kind === 'order') return 'order';
+  if (item.kind === 'match') return 'match';
+  if (item.kind === 'rewrite') return 'transform';
+  return item.format === 'correct' || item.format === 'error' ? item.format : 'gap';
+}
+
+export function grammarFormatLabel(item: GrammarItem): string {
+  const format = grammarItemFormat(item);
+  if (format === 'correct') return 'Choose the correct sentence';
+  if (format === 'error') return 'Fix the mistake';
+  if (format === 'transform') return 'Rewrite with a key word';
+  if (format === 'match') return 'Match the halves';
+  if (format === 'order') return 'Put in order';
+  return 'Fill the gap';
+}
+
+/** Compare a typed sentence. Case, extra space, and punctuation do not count. */
+export function normalizeTypedAnswer(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[^a-z0-9'\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const BLANKS_MIXES: readonly (readonly GrammarFormat[])[] = [
+  ['gap', 'correct', 'error', 'transform', 'match', 'gap'],
+  ['correct', 'transform', 'gap', 'error', 'match', 'correct'],
+  ['error', 'match', 'transform', 'correct', 'gap', 'error'],
+];
+
+const PHRASAL_MIXES: readonly (readonly GrammarFormat[])[] = [
+  ['gap', 'error', 'correct', 'gap', 'transform', 'correct'],
+  ['correct', 'gap', 'error', 'match', 'gap', 'transform'],
+  ['gap', 'correct', 'transform', 'error', 'gap', 'match'],
+];
+
+const ORDER_MIXES: readonly (readonly GrammarFormat[])[] = [
+  ['order', 'match', 'order', 'correct', 'order', 'match'],
+  ['order', 'order', 'match', 'error', 'order', 'correct'],
+  ['match', 'order', 'correct', 'order', 'match', 'order'],
+];
+
+/** The format of each generated item. A new seed rotates the mix so the next set is not the same. */
+export function grammarFormatPlan(exercise: GrammarExerciseType, seed: number, count = GRAMMAR_GENERATION_COUNT): GrammarFormat[] {
+  const mixes = exercise === 'order' ? ORDER_MIXES : exercise === 'phrasal' ? PHRASAL_MIXES : BLANKS_MIXES;
+  const base = mixes[Math.abs(seed) % mixes.length];
+  const plan: GrammarFormat[] = [];
+  while (plan.length < count) plan.push(base[plan.length % base.length]);
+  return plan;
 }
 
 export function exerciseLabel(exercise: GrammarExerciseType): string {
@@ -410,7 +487,7 @@ export function reviewGrammarItems(exercise: GrammarExerciseType, items: Grammar
   if (exercise === 'order') return { action: 'keep', items, flagged: [] };
   const flagged: { prompt: string; answer: string; problem: string; after: string | null }[] = [];
   const next = items.map((item) => {
-    if (item.kind !== 'choice') return item;
+    if (item.kind !== 'choice' || grammarItemFormat(item) !== 'gap') return item;
     const problem = grammarChoiceGapProblem(item, exercise);
     if (!problem) return item;
     const repaired = repairGrammarChoice(item, exercise);
@@ -952,6 +1029,130 @@ function validateChoice(raw: Record<string, unknown>, exercise: GrammarExerciseT
   return { ok: true, item };
 }
 
+const FORMAT_NAMES = new Set<GrammarFormat>(['gap', 'correct', 'error', 'transform', 'order', 'match']);
+
+function readFormat(raw: Record<string, unknown>): GrammarFormat {
+  const named = oneLine(raw.format).toLowerCase();
+  if (FORMAT_NAMES.has(named as GrammarFormat)) return named as GrammarFormat;
+  if (Array.isArray(raw.left) && Array.isArray(raw.right)) return 'match';
+  if (oneLine(raw.keyword)) return 'transform';
+  if (Array.isArray(raw.chunks) && raw.chunks.length >= 4 && !Array.isArray(raw.options)) return 'order';
+  return 'gap';
+}
+
+function sentenceWords(value: string): string[] {
+  return value.replace(/[^\p{L}\p{N}'’ -]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
+}
+
+function sourceSentence(prompt: string): string {
+  const marked = prompt.match(/fix the mistake:\s*(.+)$/i);
+  if (marked?.[1]) return oneLine(marked[1]);
+  const quoted = prompt.match(/[“"]([^”"]+)[”"]/);
+  if (quoted?.[1]) return oneLine(quoted[1]);
+  if (/[.!?]$/.test(prompt) && sentenceWords(prompt).length >= 4) return prompt;
+  return '';
+}
+
+function fourSentences(raw: Record<string, unknown>): { options: string[]; correctAnswer: string } | { problem: string } {
+  const options = (Array.isArray(raw.options) ? raw.options : [])
+    .map((option) => stripChoiceLabel(oneLine(option)))
+    .filter(Boolean);
+  if (options.length !== 4) return { problem: 'Each exercise needs exactly 4 options.' };
+  if (new Set(options.map((option) => option.toLowerCase())).size !== 4) return { problem: 'The 4 options must be different.' };
+  if (options.some((option) => !/[.!?]$/.test(option) || sentenceWords(option).length < 4)) {
+    return { problem: 'Each option must be one full sentence.' };
+  }
+  const answer = stripChoiceLabel(oneLine(raw.correctAnswer));
+  const correctAnswer = options.find((option) => option.toLowerCase() === answer.toLowerCase());
+  if (!correctAnswer) return { problem: 'The correct answer must be one of the 4 options.' };
+  return { options, correctAnswer };
+}
+
+function validateSentenceChoice(raw: Record<string, unknown>, format: 'correct' | 'error'): { ok: true; item: GrammarChoice } | { ok: false; problem: string } {
+  const built = fourSentences(raw);
+  if ('problem' in built) return { ok: false, problem: built.problem };
+  const explanation = oneLine(raw.explanation);
+  if (!explanation) return { ok: false, problem: 'Each exercise needs a one-line explanation.' };
+  let prompt = oneLine(raw.prompt);
+  if (format === 'correct') {
+    if (!/correct/i.test(prompt)) prompt = 'Which sentence is correct?';
+  } else {
+    const source = sourceSentence(prompt);
+    if (!source) return { ok: false, problem: 'Name the sentence that has the mistake.' };
+    if (normalizeTypedAnswer(source) === normalizeTypedAnswer(built.correctAnswer)) {
+      return { ok: false, problem: 'The correction must change the sentence.' };
+    }
+    if (!/^fix the mistake:/i.test(prompt)) prompt = `Fix the mistake: ${source}`;
+  }
+  return {
+    ok: true,
+    item: {
+      kind: 'choice',
+      format,
+      prompt,
+      options: built.options,
+      correctAnswer: built.correctAnswer,
+      explanation: explanation.slice(0, 220),
+    },
+  };
+}
+
+function validateRewrite(raw: Record<string, unknown>): { ok: true; item: GrammarRewrite } | { ok: false; problem: string } {
+  const keyword = oneLine(raw.keyword).replace(/[^A-Za-z' -]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!keyword || keyword.split(' ').length > 3) return { ok: false, problem: 'A rewrite needs one key word, or a short phrase of up to three words.' };
+  const correctAnswer = oneLine(raw.correctAnswer);
+  if (!/[.!?]$/.test(correctAnswer) || sentenceWords(correctAnswer).length < 4 || sentenceWords(correctAnswer).length > 40) {
+    return { ok: false, problem: 'The rewritten sentence must be one full sentence.' };
+  }
+  const word = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp(`\\b${word}\\b`, 'i').test(correctAnswer)) return { ok: false, problem: 'The rewritten sentence must use the given word.' };
+  const explanation = oneLine(raw.explanation);
+  if (!explanation) return { ok: false, problem: 'Each exercise needs a one-line explanation.' };
+  let prompt = oneLine(raw.prompt);
+  const source = sourceSentence(prompt);
+  if (source && normalizeTypedAnswer(source) === normalizeTypedAnswer(correctAnswer)) {
+    return { ok: false, problem: 'The rewrite must change the sentence.' };
+  }
+  if (!prompt) prompt = `Rewrite the sentence using ${keyword.toUpperCase()}.`;
+  return {
+    ok: true,
+    item: {
+      kind: 'rewrite',
+      format: 'transform',
+      prompt,
+      keyword: keyword.toUpperCase(),
+      correctAnswer,
+      explanation: explanation.slice(0, 220),
+    },
+  };
+}
+
+function validateMatch(raw: Record<string, unknown>): { ok: true; item: GrammarMatch } | { ok: false; problem: string } {
+  const clean = (value: unknown) => (Array.isArray(value) ? value : []).map((part) => oneLine(part)).filter(Boolean);
+  const left = clean(raw.left);
+  const right = clean(raw.right);
+  if (left.length !== 4 || right.length !== 4) return { ok: false, problem: 'A matching item needs 4 starts and 4 endings.' };
+  const halves = [...left, ...right];
+  if (new Set(halves.map((part) => part.toLowerCase())).size !== 8) return { ok: false, problem: 'The halves must all be different.' };
+  if (halves.some((part) => sentenceWords(part).length < 2)) return { ok: false, problem: 'Each half needs at least two words.' };
+  if (left.some((part, index) => !/[.!?]$/.test(`${part} ${right[index]}`.replace(/\s+/g, ' ').trim()))) {
+    return { ok: false, problem: 'Each matched pair must be one sentence.' };
+  }
+  const explanation = oneLine(raw.explanation);
+  if (!explanation) return { ok: false, problem: 'Each exercise needs a one-line explanation.' };
+  const prompt = oneLine(raw.prompt) || 'Match the halves.';
+  return { ok: true, item: { kind: 'match', format: 'match', prompt, left, right, explanation: explanation.slice(0, 220) } };
+}
+
+function validateItem(raw: Record<string, unknown>, request: GrammarRequest): { ok: true; item: GrammarItem } | { ok: false; problem: string } {
+  const format = readFormat(raw);
+  if (format === 'order') return validateOrder(raw, request.level);
+  if (format === 'match') return validateMatch(raw);
+  if (format === 'transform') return validateRewrite(raw);
+  if (format === 'correct' || format === 'error') return validateSentenceChoice(raw, format);
+  return validateChoice(raw, request.exercise);
+}
+
 function validateOrder(raw: Record<string, unknown>, level: GrammarLevel): { ok: true; item: GrammarOrder } | { ok: false; problem: string } {
   const chunks = (Array.isArray(raw.chunks) ? raw.chunks : [])
     .map((chunk) => oneLine(chunk))
@@ -976,7 +1177,15 @@ function validateOrder(raw: Record<string, unknown>, level: GrammarLevel): { ok:
 type ScoredItem = { item: GrammarItem; index: number };
 
 function answerKey(item: GrammarItem): string {
-  return item.kind === 'choice' ? item.correctAnswer.toLowerCase() : item.chunks.join('|').toLowerCase();
+  if (item.kind === 'choice') return item.correctAnswer.toLowerCase();
+  if (item.kind === 'order') return item.chunks.join('|').toLowerCase();
+  if (item.kind === 'rewrite') return normalizeTypedAnswer(item.correctAnswer);
+  return item.left.map((part, index) => `${part}|${item.right[index] ?? ''}`).join('||').toLowerCase();
+}
+
+function promptKey(item: GrammarItem): string {
+  if (item.kind === 'match') return item.left.join('|').toLowerCase();
+  return item.prompt.toLowerCase();
 }
 
 function grammarSetFrom(request: GrammarRequest, items: GrammarItem[]): GrammarSet {
@@ -996,28 +1205,54 @@ function selectGrammarItems(pool: ScoredItem[], request: GrammarRequest, problem
   const seenPrompts = new Set<string>();
   const verbCounts = new Map<string, number>();
   const items: GrammarItem[] = [];
-  for (const entry of ranked) {
+  const take = (entry: ScoredItem): boolean => {
     const key = answerKey(entry.item);
     if (seenAnswers.has(key)) {
       problems.push('Do not repeat the same correct answer. Test a different point.');
-      continue;
+      return false;
     }
-    if (entry.item.kind === 'choice' && seenPrompts.has(entry.item.prompt.toLowerCase())) {
+    if ((entry.item.kind === 'choice' || entry.item.kind === 'rewrite') && seenPrompts.has(promptKey(entry.item))) {
       problems.push('Do not repeat the same sentence.');
-      continue;
+      return false;
     }
-    if (request.exercise === 'phrasal' && entry.item.kind === 'choice') {
+    if (request.exercise === 'phrasal' && entry.item.kind === 'choice' && grammarItemFormat(entry.item) === 'gap') {
       const verb = mainPhrasalVerb(entry.item.options);
       if ((verbCounts.get(verb) ?? 0) >= 2) {
         problems.push('Use each base verb in at most two items.');
-        continue;
+        return false;
       }
       verbCounts.set(verb, (verbCounts.get(verb) ?? 0) + 1);
     }
     seenAnswers.add(key);
-    if (entry.item.kind === 'choice') seenPrompts.add(entry.item.prompt.toLowerCase());
+    if (entry.item.kind === 'choice' || entry.item.kind === 'rewrite') seenPrompts.add(promptKey(entry.item));
     items.push(entry.item);
-    if (items.length === GRAMMAR_ITEM_COUNT) break;
+    return true;
+  };
+  const formats = [...new Set(ranked.map((entry) => grammarItemFormat(entry.item)))];
+  if (formats.length > 1) {
+    const buckets = new Map<GrammarFormat, ScoredItem[]>(formats.map((format) => [format, []]));
+    for (const entry of ranked) buckets.get(grammarItemFormat(entry.item))?.push(entry);
+    let moved = true;
+    while (items.length < GRAMMAR_ITEM_COUNT && moved) {
+      moved = false;
+      for (const format of formats) {
+        if (items.length >= GRAMMAR_ITEM_COUNT) break;
+        const bucket = buckets.get(format) ?? [];
+        while (bucket.length) {
+          const entry = bucket.shift();
+          if (entry && take(entry)) {
+            moved = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+  if (items.length < GRAMMAR_ITEM_COUNT) {
+    for (const entry of ranked) {
+      if (items.includes(entry.item)) continue;
+      if (take(entry) && items.length === GRAMMAR_ITEM_COUNT) break;
+    }
   }
   return items;
 }
@@ -1068,7 +1303,7 @@ export function normalizeGrammarSet(
       return;
     }
     const record = row as Record<string, unknown>;
-    const checked = request.exercise === 'order' ? validateOrder(record, request.level) : validateChoice(record, request.exercise);
+    const checked = validateItem(record, request);
     if (!checked.ok) {
       problems.push(checked.problem);
       return;
@@ -1116,10 +1351,11 @@ Self-check every item before you keep it:
 - In a cleft that starts with "It was" or "It is", do not offer more than one of "that", "which", and "who".
 - Do not test present perfect against past simple with already, just, or yet when American English also accepts the past simple. Avoid that contrast, or make the wrong option clearly ungrammatical.
 - Do not use the same correct answer twice in the set.
-- Write the gap as exactly ${GAP}. One gap only.
+- A gap item writes the gap as exactly ${GAP}. One gap only. The other formats have no gap.
 - explanation is ONE short sentence. No line breaks.
 - Do not prefix options or parts with A, B, C, or D.
-${request.exercise === 'order' ? '' : '- Put the correct option in a different position from item to item. Do not leave it first every time.\n'}${shapeGuide(request.exercise)}
+${request.exercise === 'order' ? '' : '- Put the correct option in a different position from item to item. Do not leave it first every time.\n'}${formatGuide(request, seed, count)}
+${shapeGuide(request.exercise)}
 ${correction ? `Fix these problems:\n${correction}` : ''}
 Return only JSON.
 `.trim();
@@ -1392,7 +1628,11 @@ function variationNote(request: GrammarRequest, seed: number): string {
 }
 
 function usedSentences(items: GrammarItem[]): string[] {
-  return items.map((item) => (item.kind === 'choice' ? item.prompt : item.chunks.join(' '))).slice(0, 8);
+  return items.map((item) => {
+    if (item.kind === 'choice' || item.kind === 'rewrite') return item.prompt;
+    if (item.kind === 'order') return item.chunks.join(' ');
+    return item.left.map((part, index) => `${part} ${item.right[index] ?? ''}`).join(' | ');
+  }).slice(0, 8);
 }
 
 function exclusionNote(request: GrammarRequest, kept: GrammarItem[]): string {
@@ -1405,7 +1645,9 @@ function exclusionNote(request: GrammarRequest, kept: GrammarItem[]): string {
     const verbs = [...new Set(kept.flatMap((item) => (item.kind === 'choice' ? [mainPhrasalVerb(item.options)] : [])))].filter(Boolean);
     if (verbs.length) lines.push(`Do not use these base verbs again: ${verbs.join(', ')}.`);
   } else {
-    const answers = kept.flatMap((item) => (item.kind === 'choice' ? [item.correctAnswer] : []));
+    const answers = kept.flatMap((item) => (
+      item.kind === 'choice' || item.kind === 'rewrite' ? [item.correctAnswer] : []
+    ));
     if (answers.length) lines.push(`Do not use these correct answers again: ${answers.join(', ')}.`);
   }
   return lines.join('\n');
@@ -1470,11 +1712,28 @@ function taskGuide(exercise: GrammarExerciseType, level: GrammarLevel): string {
   return 'Each prompt is one natural sentence with exactly one gap written as _____. Never put a separable phrasal verb such as call back or turn off immediately before me, you, him, her, it, us, or them. The 4 options are single words or short phrases. Wrong options must be clearly wrong in this sentence, in British and American English. Do not pair "will" with "is going to" or "are going to". Do not make an item from degree adverbs such as somewhat, slightly, rather, fairly, quite, pretty, or a bit. Do not pair "going to" with "will", or two tenses that both fit. Do not offer two phrasal verbs that both fit, such as gave up and gave in, or make off with and make away with. After suggest, recommend, or insist, do not offer both a gerund and a that-clause. Do not offer two modal perfects such as "might have" and "should have" unless the sentence forces one. A cleft starting "It was" or "It is" must not offer two of "that", "which", and "who".';
 }
 
+function formatGuide(request: GrammarRequest, seed: number, count: number): string {
+  const plan = grammarFormatPlan(request.exercise, seed, count);
+  const used = [...new Set(plan)];
+  const lines = [
+    'Mix the formats. Keep every sentence under 16 words. Write the items in this order:',
+    plan.map((format, index) => `${index + 1}. ${format}`).join('\n'),
+    'Each item includes "format" with that name.',
+  ];
+  if (used.includes('gap')) lines.push('gap: one natural sentence, exactly one _____, and 4 short options. correctAnswer is the only option that fits.');
+  if (used.includes('correct')) lines.push('correct: prompt "Which sentence is correct?" and 4 full sentences about one point. Exactly one sentence is grammatical. correctAnswer copies that sentence. No gap and no keyword.');
+  if (used.includes('error')) lines.push('error: prompt starts with "Fix the mistake:" and one sentence that has exactly one grammar mistake. 4 full-sentence options. correctAnswer is that sentence with the one mistake fixed. It must not be the same sentence. No gap.');
+  if (used.includes('transform')) lines.push('transform: prompt gives the original sentence. keyword is one word, or two or three words, written in capitals. correctAnswer is the only acceptable rewrite and it contains keyword. Do not add options.');
+  if (used.includes('order')) lines.push('order: chunks are the parts already in the only correct order. No options.');
+  if (used.includes('match')) lines.push('match: prompt "Match the halves." left is 4 sentence starts and right is 4 endings in the same order, so left 1 matches right 1. Each pair is one grammatical sentence, and no other pairing is grammatical.');
+  return lines.join('\n');
+}
+
 function shapeGuide(exercise: GrammarExerciseType): string {
   if (exercise === 'order') {
-    return 'JSON shape: {"items":[{"prompt":"Put these parts in order.","chunks":["first","second","third","fourth"],"explanation":"One short sentence."}]}';
+    return 'JSON shape: {"items":[{"format":"order","prompt":"Put these parts in order.","chunks":["First part.","Second part.","Third part.","Last part."],"explanation":"One short sentence."},{"format":"match","prompt":"Match the halves.","left":["She arrived early","They left quietly","I can swim well","We were tired"],"right":["before noon.","after lunch.","but he cannot.","so we sat down."],"explanation":"Each start has one ending."}]}';
   }
-  return 'JSON shape: {"items":[{"prompt":"She _____ home yesterday.","options":["goes","went","go","going"],"correctAnswer":"went","explanation":"Yesterday needs the past simple."}]}';
+  return 'JSON shape: {"items":[{"format":"gap","prompt":"She _____ home yesterday.","options":["goes","went","go","going"],"correctAnswer":"went","explanation":"Yesterday needs the past simple."},{"format":"transform","prompt":"Rewrite the sentence. She finished.","keyword":"ALREADY","correctAnswer":"She has already finished.","explanation":"Already sits with the present perfect."}]}';
 }
 
 /** Fisher-Yates. `random` returns a number in [0, 1). */
@@ -1602,6 +1861,41 @@ export function gradeChoice(item: GrammarChoice, selected: string): ItemGrade {
     correctAnswer: item.correctAnswer,
     explanation: item.explanation,
   };
+}
+
+export function gradeRewrite(item: GrammarRewrite, typed: string): ItemGrade {
+  const userAnswer = typed.trim();
+  return {
+    prompt: item.prompt,
+    correct: userAnswer.length > 0 && normalizeTypedAnswer(userAnswer) === normalizeTypedAnswer(item.correctAnswer),
+    userAnswer: userAnswer || '—',
+    correctAnswer: item.correctAnswer,
+    explanation: item.explanation,
+  };
+}
+
+export function gradeMatch(item: GrammarMatch, chosen: string[]): ItemGrade {
+  const correct = chosen.length === item.right.length && chosen.every((text, index) => text === item.right[index]);
+  return {
+    prompt: item.prompt,
+    correct,
+    userAnswer: item.left.map((part, index) => `${part} ${chosen[index] ?? '—'}`).join(' / ') || '—',
+    correctAnswer: item.left.map((part, index) => `${part} ${item.right[index]}`).join(' / '),
+    explanation: item.explanation,
+  };
+}
+
+export function grammarShownAnswer(item: GrammarItem): string {
+  if (item.kind === 'order') return item.chunks.join(' ');
+  if (item.kind === 'match') return item.left.map((part, index) => `${part} ${item.right[index]}`).join(' / ');
+  return item.correctAnswer;
+}
+
+export function gradeGrammarItem(item: GrammarItem, answer: string | readonly string[]): ItemGrade {
+  if (item.kind === 'order') return gradeOrder(item, Array.isArray(answer) ? [...answer] : []);
+  if (item.kind === 'match') return gradeMatch(item, Array.isArray(answer) ? [...answer] : []);
+  if (item.kind === 'rewrite') return gradeRewrite(item, Array.isArray(answer) ? String(answer[0] ?? '') : String(answer ?? ''));
+  return gradeChoice(item, Array.isArray(answer) ? String(answer[0] ?? '') : String(answer ?? ''));
 }
 
 export function gradeOrder(item: GrammarOrder, chosen: string[]): ItemGrade {

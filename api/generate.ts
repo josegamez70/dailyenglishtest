@@ -41,7 +41,6 @@ import {
   grammarExercise,
   grammarLevel,
   normalizeGrammarSet,
-  type GrammarExerciseType,
   type GrammarItem,
   type GrammarRequest,
   type GrammarSet,
@@ -210,58 +209,6 @@ const LESSON_SCHEMA: ResponseSchema = {
   },
   required: ['story', 'quiz', 'vocabulary'],
 };
-
-function grammarSchema(exercise: GrammarExerciseType, count: number, level?: GrammarRequest['level']): ResponseSchema {
-  const choice = exercise !== 'order';
-  const c1Order = !choice && level === 'C1';
-  return {
-    type: SchemaType.OBJECT,
-    properties: {
-      items: {
-        type: SchemaType.ARRAY,
-        description: choice
-          ? `${count} grammar items. Each sentence has one gap and four options.`
-          : `${count} order items. chunks are already in the correct order.`,
-        minItems: 1,
-        maxItems: count,
-        items: choice
-          ? {
-            type: SchemaType.OBJECT,
-            properties: {
-              prompt: { type: SchemaType.STRING, description: 'One sentence with the gap written as _____.' },
-              options: {
-                type: SchemaType.ARRAY,
-                minItems: 4,
-                maxItems: 4,
-                items: { type: SchemaType.STRING },
-              },
-              correctAnswer: { type: SchemaType.STRING, description: 'The correct option, copied exactly from options. Not a letter. It may be any of the four options, not always the first.' },
-              explanation: { type: SchemaType.STRING, description: 'One short sentence in simple English.' },
-            },
-            required: ['prompt', 'options', 'correctAnswer', 'explanation'],
-          }
-          : {
-            type: SchemaType.OBJECT,
-            properties: {
-              prompt: { type: SchemaType.STRING, description: 'A short instruction, such as Put these parts in order.' },
-              chunks: {
-                type: SchemaType.ARRAY,
-                description: c1Order
-                  ? '5 or 6 parts of one 20 to 28 word sentence, already in the only correct order.'
-                  : '4 to 6 parts in the correct order.',
-                minItems: c1Order ? 5 : 4,
-                maxItems: 6,
-                items: { type: SchemaType.STRING },
-              },
-              explanation: { type: SchemaType.STRING, description: 'One short sentence in simple English.' },
-            },
-            required: ['prompt', 'chunks', 'explanation'],
-          },
-      },
-    },
-    required: ['items'],
-  };
-}
 
 function clamp(n: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, n));
@@ -1032,12 +979,15 @@ export async function produceGrammar(
   let lastRaw = '';
 
   const ask = async (text: string, count: number, prior: GrammarItem[]) => {
-    const raw = await generateRaw(apiKey, text, deadline, 6144, grammarSchema(request.exercise, count, request.level), 0.3);
+    // Plain JSON. A strict schema for every format was slow enough to hit the live deadline.
+    const raw = await generateRaw(apiKey, text, deadline, 4096, undefined, 0.3);
     lastRaw = raw;
     return normalizeGrammarSet(grammarModelPayload(parseModelJson(raw)), request, { kept: prior });
   };
 
-  let normalized = await ask(buildGrammarPrompt(request), GRAMMAR_GENERATION_COUNT, []);
+  // Six items match a finished set. Nine long mixed items were timing out the live call.
+  const firstCount = GRAMMAR_ITEM_COUNT;
+  let normalized = await ask(buildGrammarPrompt(request, undefined, { count: firstCount }), firstCount, []);
   kept = normalized.items;
   if (!normalized.ok) problems = normalized.problems;
 

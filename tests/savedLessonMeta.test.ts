@@ -171,6 +171,33 @@ test('a saved grammar set round-trips and can be opened with the learner answers
     mode: 'grammar',
     level: 'B2',
     exercise: 'order',
-    items: [{ kind: 'choice', prompt: 'x', options: ['a', 'b', 'c', 'd'], correctAnswer: 'a', explanation: 'n' }],
+    items: [{ kind: 'order', prompt: 'Put these parts in order.', chunks: ['Only two'], explanation: 'Too short.' }],
   }), null);
+  const mixed = grammarLessonRecord({
+    level: 'B1',
+    exercise: 'blanks',
+    topic: 'travel',
+    title: 'Grammar: Fill in the blanks',
+    items: [
+      {
+        kind: 'rewrite',
+        format: 'transform',
+        prompt: 'Rewrite: She went home.',
+        keyword: 'GONE',
+        correctAnswer: 'She has gone home.',
+        explanation: 'Present perfect uses gone.',
+      },
+      {
+        kind: 'match',
+        format: 'match',
+        prompt: 'Match the halves.',
+        left: ['She has lived here', 'They arrived', 'I can swim', 'We were tired'],
+        right: ['for ten years.', 'after lunch.', 'but he cannot.', 'so we left.'],
+        explanation: 'Each start has one ending.',
+      },
+    ],
+  });
+  const opened = parseSavedGrammarLesson(mixed);
+  assert.equal(opened?.items[0].kind, 'rewrite');
+  assert.equal(opened?.items[1].kind, 'match');
 });

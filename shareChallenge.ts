@@ -75,12 +75,30 @@ function grammarItems(value: unknown): Record<string, unknown>[] | null {
       items.push({ kind: 'order', prompt, chunks, explanation });
       continue;
     }
+    if (item.kind === 'rewrite') {
+      const keyword = text(item.keyword, 40);
+      const correctAnswer = text(item.correctAnswer, 300);
+      if (!keyword || !correctAnswer) return null;
+      items.push({ kind: 'rewrite', format: 'transform', prompt, keyword, correctAnswer, explanation });
+      continue;
+    }
+    if (item.kind === 'match') {
+      const halves = (value: unknown) => Array.isArray(value)
+        ? value.filter((part): part is string => typeof part === 'string').slice(0, 4).map((part) => part.slice(0, 160))
+        : [];
+      const left = halves(item.left);
+      const right = halves(item.right);
+      if (left.length !== 4 || right.length !== 4) return null;
+      items.push({ kind: 'match', format: 'match', prompt, left, right, explanation });
+      continue;
+    }
+    const format = item.format === 'correct' || item.format === 'error' ? item.format : undefined;
     const options = Array.isArray(item.options)
       ? item.options.filter((option): option is string => typeof option === 'string').slice(0, 6).map((option) => option.slice(0, 160))
       : [];
     const correctAnswer = text(item.correctAnswer, 160);
     if (options.length < 2 || !options.includes(correctAnswer)) return null;
-    items.push({ kind: 'choice', prompt, options, correctAnswer, explanation });
+    items.push({ kind: 'choice', ...(format ? { format } : {}), prompt, options, correctAnswer, explanation });
   }
   return items;
 }
