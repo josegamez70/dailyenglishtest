@@ -18,6 +18,10 @@ export type HelpStep = {
   id: string;
   title: string;
   body: string;
+  image: string;
+  imageAlt: string;
+  imageWidth: number;
+  imageHeight: number;
 };
 
 export type HelpFaq = {
@@ -91,59 +95,111 @@ function academyExamplePrices(lang: HelpLang): string {
 const premium = PUBLIC_PLANS.find((plan) => plan.key === 'premium');
 const premiumPrice = premium ? formatEuro(premium.amountCents) : '';
 
+const SHOT = { imageWidth: 600, imageHeight: 1298 } as const;
+
 const EN_STEPS: readonly HelpStep[] = [
+  {
+    id: 'signin',
+    title: 'Sign in',
+    body: 'On the home page, press Academy owners. The same item is in the menu. Enter your email and press Send academy link. Open the link in that email. There is no password. A new academy does not need an invitation.',
+    image: '/guide/academy-signin.webp',
+    imageAlt: 'The Academy owners page, with an email box and the Send academy link button.',
+    ...SHOT,
+  },
   {
     id: 'create',
     title: 'Create your academy',
-    body: 'Open My academy in the menu. Enter a name and press Create academy. Only an academy account can create an academy. A private pilot invitation turns your account into one when you press Activate. Then you name the academy here.',
+    body: 'After you sign in, if this account is not an academy yet, the page says “Make this account an academy.” Your lessons, results, vocabulary, and badges stay on this account. Press Open my academy. On My academy, enter a name and press Create academy. The page then shows that name. A private pilot invitation turns the account into an academy when you press Activate academy. Then you name the academy here.',
+    image: '/guide/academy-create.webp',
+    imageAlt: 'Signed in on Academy owners, with the button Open my academy.',
+    ...SHOT,
   },
   {
     id: 'invite',
     title: 'Copy the invite link',
     body: 'My academy shows the invite code in large letters, and the full link under the buttons. The link ends with /join?code= and the code. Press Copy. The page says “Link copied.” Send that link, or read out the code. The code is 6 to 8 letters or numbers. Press New code only when you want a new link. The old link then stops working.',
+    image: '/guide/academy-invite.webp',
+    imageAlt: 'The invite code on My academy, with Copy, New code, and the full join link.',
+    imageWidth: 600,
+    imageHeight: 408,
   },
   {
     id: 'join',
     title: 'The student signs in and joins',
-    body: 'The student opens the link on the device they will use. The page says they have been invited to join an academy. They enter an email and open the sign-in link. There is no password. The site then asks “Join {academy name}?”. They press Join. A pill labeled Student appears with their name. Their lessons are covered by the academy.',
+    body: 'The student opens the link on the device they will use. They enter an email and open the sign-in link. There is no password. The page is titled Join an academy and names the academy. They press Join this academy, or Not now. A pill labeled Student appears with their name. Their lessons are covered by the academy.',
+    image: '/guide/academy-join.webp',
+    imageAlt: 'Join an academy, with Join this academy and Not now.',
+    ...SHOT,
   },
   {
     id: 'progress',
     title: 'Open a student',
     body: 'My academy lists each student, how many tests they have done, and their average score. Three cards show how many students have joined, tests this week, and the academy average. A pilot academy does not show a student cap. Press a name to open Student detail.',
+    image: '/guide/academy-students.webp',
+    imageAlt: 'The student count, tests this week, the academy average, and one student row.',
+    imageWidth: 600,
+    imageHeight: 546,
   },
   {
     id: 'pdf',
     title: 'Download the PDF',
     body: `On Student detail, press Download PDF. The student can press the same button on My progress. Saved lessons keeps that person’s latest ${SAVED_LESSON_LIMIT} reading and listening lessons and latest ${SAVED_LESSON_LIMIT} grammar sets. Opening one does not use a lesson. The academy cannot see saved lessons.`,
+    image: '/guide/academy-pdf.webp',
+    imageAlt: 'Student detail, with Download PDF above the reading, listening, and grammar results.',
+    ...SHOT,
   },
 ];
 
 const ES_STEPS: readonly HelpStep[] = [
   {
+    id: 'signin',
+    title: 'Entrar',
+    body: 'En la página de inicio, pulsa «Academy owners». El mismo elemento está en el menú. Escribe tu correo y pulsa «Send academy link». Abre el enlace del correo. No hay contraseña. Una academia nueva no necesita invitación.',
+    image: '/guide/academy-signin.webp',
+    imageAlt: 'La página Academy owners, con el correo y el botón Send academy link.',
+    ...SHOT,
+  },
+  {
     id: 'create',
     title: 'Crea tu academia',
-    body: 'Abre «My academy» (Mi academia) en el menú. Escribe un nombre y pulsa «Create academy» (Crear academia). Solo una cuenta de academia puede crear una. Una invitación privada de piloto convierte tu cuenta en una al pulsar «Activate» (Activar). Después le pones el nombre aquí.',
+    body: 'Después de entrar, si esta cuenta todavía no es una academia, la página dice «Make this account an academy.» (Haz de esta cuenta una academia). Tus lecciones, resultados, vocabulario e insignias se quedan en esta cuenta. Pulsa «Open my academy» (Abrir mi academia). En «My academy» (Mi academia) escribe un nombre y pulsa «Create academy» (Crear academia). La página muestra ese nombre. Una invitación privada de piloto convierte la cuenta en una academia al pulsar «Activate academy» (Activar academia). Después le pones el nombre aquí.',
+    image: '/guide/academy-create.webp',
+    imageAlt: 'Sesión iniciada en Academy owners, con el botón Open my academy.',
+    ...SHOT,
   },
   {
     id: 'invite',
     title: 'Copia el enlace de invitación',
     body: '«My academy» muestra el código de invitación en letras grandes y el enlace completo debajo de los botones. El enlace termina en /join?code= seguido del código. Pulsa «Copy» (Copiar). La página dice «Link copied.» (Enlace copiado). Envía ese enlace o lee el código en voz alta. El código tiene de 6 a 8 letras o números. Pulsa «New code» (Código nuevo) solo cuando quieras un enlace nuevo. El enlace anterior deja de funcionar.',
+    image: '/guide/academy-invite.webp',
+    imageAlt: 'El código de invitación en My academy, con Copy, New code y el enlace completo.',
+    imageWidth: 600,
+    imageHeight: 408,
   },
   {
     id: 'join',
     title: 'El alumno entra y se une',
-    body: 'El alumno abre el enlace en el dispositivo que va a usar. La página dice que le han invitado a una academia. Escribe un correo y abre el enlace de acceso. No hay contraseña. La web pregunta «Join {academy name}?» (¿Te unes a {nombre de la academia}?). Pulsa «Join» (Unirse). Aparece una pastilla con la etiqueta «Student» (Alumno) y su nombre. Las lecciones las cubre la academia.',
+    body: 'El alumno abre el enlace en el dispositivo que va a usar. Escribe un correo y abre el enlace de acceso. No hay contraseña. La página se titula «Join an academy» (Unirse a una academia) y nombra la academia. Pulsa «Join this academy» (Unirse a esta academia) o «Not now» (Ahora no). Aparece una pastilla con la etiqueta «Student» (Alumno) y su nombre. Las lecciones las cubre la academia.',
+    image: '/guide/academy-join.webp',
+    imageAlt: 'Unirse a una academia, con Join this academy y Not now.',
+    ...SHOT,
   },
   {
     id: 'progress',
     title: 'Abre la ficha de un alumno',
     body: '«My academy» lista a cada alumno, cuántos tests ha hecho y su nota media. Tres tarjetas muestran cuántos alumnos se han unido, los tests de esta semana y la media de la academia. Una academia de piloto no muestra un tope de alumnos. Pulsa un nombre para abrir «Student detail» (Ficha del alumno).',
+    image: '/guide/academy-students.webp',
+    imageAlt: 'El número de alumnos, los tests de esta semana, la media de la academia y la fila de un alumno.',
+    imageWidth: 600,
+    imageHeight: 546,
   },
   {
     id: 'pdf',
     title: 'Descarga el PDF',
     body: `En «Student detail», pulsa «Download PDF» (Descargar PDF). El alumno puede pulsar el mismo botón en «My progress» (Mi progreso). «Saved lessons» (Lecciones guardadas) conserva las ${SAVED_LESSON_LIMIT} últimas lecciones de lectura y audio y los ${SAVED_LESSON_LIMIT} últimos conjuntos de gramática de esa persona. Abrir una no gasta una lección. La academia no puede ver las lecciones guardadas.`,
+    image: '/guide/academy-pdf.webp',
+    imageAlt: 'La ficha del alumno, con Download PDF encima de los resultados de reading, listening y grammar.',
+    ...SHOT,
   },
 ];
 
@@ -176,11 +232,11 @@ const EN_FAQ: readonly HelpFaq[] = [
       },
       {
         type: 'p',
-        text: 'Sign-in is an email link. There is no password. The form says “We\'ll email you a sign-in link.” After they open it, the page is titled Join an academy and asks “Join {academy name}?”. They press Join, or Not now.',
+        text: 'Sign-in is an email link. There is no password. The form says “We\'ll email you a sign-in link.” After they open it, the page is titled Join an academy. It says the account stays an individual learner, and it names the academy. They press Join this academy, or Not now.',
       },
       {
         type: 'p',
-        text: 'If they are already signed in, the invite link opens Join an academy straight away. They can also paste the code into Invite code on Profile and press Join.',
+        text: 'If they are already signed in, the invite link opens Join an academy straight away.',
       },
       {
         type: 'p',
@@ -440,11 +496,11 @@ const ES_FAQ: readonly HelpFaq[] = [
       },
       {
         type: 'p',
-        text: 'El acceso es un enlace que llega por correo. No hay contraseña. El formulario dice «We\'ll email you a sign-in link.» (Te enviaremos un enlace para entrar). Al abrirlo, la página se titula «Join an academy» (Unirse a una academia) y pregunta «Join {academy name}?» (¿Te unes a {nombre de la academia}?). Pulsa «Join» (Unirse) o «Not now» (Ahora no).',
+        text: 'El acceso es un enlace que llega por correo. No hay contraseña. El formulario dice «We\'ll email you a sign-in link.» (Te enviaremos un enlace para entrar). Al abrirlo, la página se titula «Join an academy» (Unirse a una academia). Dice que la cuenta sigue siendo de un alumno individual y nombra la academia. Pulsa «Join this academy» (Unirse a esta academia) o «Not now» (Ahora no).',
       },
       {
         type: 'p',
-        text: 'Si ya ha entrado, el enlace abre «Join an academy» directamente. También puede pegar el código en «Invite code», dentro de «Profile», y pulsar «Join».',
+        text: 'Si ya ha entrado, el enlace abre «Join an academy» directamente.',
       },
       {
         type: 'p',

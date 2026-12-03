@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { helpPageFromPath } from '../helpContent.ts';
 import { LEARNER_HELP_PATH, learnerHelpCopy, learnerHelpPageFromPath } from '../learnerHelp.ts';
 
@@ -30,7 +30,7 @@ test('learner guide covers the live individual menu and makes no sales claims', 
   const text = en.steps.map((step) => `${step.title}. ${step.body}`).join('\n');
   for (const label of [
     'Send link', 'Profile', 'Retro 95', 'Light', 'Dark', 'System', 'Reading / Listening',
-    'Generate Exercise', 'Text', 'Dialogue', 'Grammar', 'Fill in the blanks', 'Phrasal verbs',
+    'Start Learning', 'Generate Exercise', 'Text', 'Dialogue', 'Grammar', 'Fill in the blanks', 'Phrasal verbs',
     'Put in order', 'Save word', 'Vocabulary builder', 'Flashcards', 'Quiz', 'Saved lessons',
     'Tasks', 'Task packs', 'Daily challenge', 'Scoreboard', 'Today', 'Yesterday', 'Most exercises',
     'Highest %', 'Retro Legends', 'Share', 'WhatsApp', 'My progress', 'Download PDF',
@@ -42,6 +42,26 @@ test('learner guide covers the live individual menu and makes no sales claims', 
   assert.equal(FORBIDDEN.test(text), false);
   assert.equal(FORBIDDEN.test(es.steps.map((step) => step.body).join(' ')), false);
   assert.equal(FORBIDDEN.test(en.intro), false);
+});
+
+test('every learner step has a real screenshot in both languages', () => {
+  const en = learnerHelpCopy('en');
+  const es = learnerHelpCopy('es');
+  assert.deepEqual(en.steps.map((step) => step.image), es.steps.map((step) => step.image));
+  for (const step of en.steps) {
+    assert.match(step.image, /^\/guide\/learner-[a-z]+\.webp$/);
+    const file = new URL(`../public${step.image}`, import.meta.url);
+    assert.equal(existsSync(file), true, step.image);
+    const bytes = readFileSync(file);
+    assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP');
+    assert.equal(bytes.subarray(12, 16).toString('ascii'), 'VP8 ');
+    assert.equal(step.imageWidth, bytes.readUInt16LE(26) & 0x3fff);
+    assert.equal(step.imageHeight, bytes.readUInt16LE(28) & 0x3fff);
+    assert.ok(step.imageAlt.length > 12);
+  }
+  for (let index = 0; index < en.steps.length; index += 1) {
+    assert.notEqual(en.steps[index].imageAlt, es.steps[index].imageAlt);
+  }
 });
 
 test('individuals open the learner guide and academy owners keep theirs', () => {

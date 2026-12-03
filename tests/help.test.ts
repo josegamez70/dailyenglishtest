@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { formatEuro, PUBLIC_PLANS, VAT_PERCENT } from '../billingPlans.ts';
 import {
   HELP_CONTACT,
@@ -23,8 +24,8 @@ test('help path matches /help and ignores other routes', () => {
 });
 
 test('how-to is a short numbered guide', () => {
-  assert.ok(HELP_STEPS.length >= 3 && HELP_STEPS.length <= 5);
-  assert.deepEqual(HELP_STEPS.map((step) => step.id), ['create', 'invite', 'join', 'progress', 'pdf']);
+  assert.equal(HELP_STEPS.length, 6);
+  assert.deepEqual(HELP_STEPS.map((step) => step.id), ['signin', 'create', 'invite', 'join', 'progress', 'pdf']);
 });
 
 test('help text follows the live academy behaviour', () => {
@@ -33,7 +34,11 @@ test('help text follows the live academy behaviour', () => {
   assert.match(text, /\/join\?code=/);
   assert.match(text, /Link copied\./);
   assert.match(text, /6 to 8 letters or numbers/);
-  assert.match(text, /Join \{academy name\}\?/);
+  assert.match(text, /Academy owners/);
+  assert.match(text, /Send academy link/);
+  assert.match(text, /Open my academy/);
+  assert.match(text, /Join this academy/);
+  assert.equal(text.includes('Join {academy name}?'), false);
   assert.match(text, /labeled Student/);
   assert.match(text, /Download PDF/);
   assert.match(text, /My progress/);
@@ -110,6 +115,27 @@ test('spanish help keeps the same outline and the English control names', () => 
   assert.equal(text.toLowerCase().includes('pilot_admin'), false);
   for (const plan of PUBLIC_PLANS) {
     assert.ok(text.includes(formatEuro(plan.amountCents)), plan.key);
+  }
+});
+
+test('every academy step has a real screenshot in both languages', () => {
+  const en = helpCopy('en');
+  const es = helpCopy('es');
+  assert.deepEqual(en.steps.map((step) => step.image), es.steps.map((step) => step.image));
+  for (const step of en.steps) {
+    assert.match(step.image, /^\/guide\/academy-[a-z]+\.webp$/);
+    const file = new URL(`../public${step.image}`, import.meta.url);
+    assert.equal(existsSync(file), true, step.image);
+    const bytes = readFileSync(file);
+    assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF');
+    assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP');
+    assert.equal(bytes.subarray(12, 16).toString('ascii'), 'VP8 ');
+    assert.equal(step.imageWidth, bytes.readUInt16LE(26) & 0x3fff);
+    assert.equal(step.imageHeight, bytes.readUInt16LE(28) & 0x3fff);
+    assert.ok(step.imageAlt.length > 12);
+  }
+  for (let index = 0; index < en.steps.length; index += 1) {
+    assert.notEqual(en.steps[index].imageAlt, es.steps[index].imageAlt);
   }
 });
 
