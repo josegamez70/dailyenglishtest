@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { loadChallengeBoard, loadChallengePack, startChallenge, submitChallenge, type ChallengePack, type ChallengeQuiz } from '../dailyChallengeClient';
-import { challengeRank, formatDuration, type ChallengeEntry, type ChallengeLevel, type ChallengeReportItem } from '../dailyChallenge';
+import { challengeRank, formatDuration, gradeGrammarItems, type ChallengeEntry, type ChallengeLevel, type ChallengeReportItem } from '../dailyChallenge';
 import { weightedPercent } from '../scoreboard';
 import { recordScoredLesson } from '../legendsRecord';
-import { gradeGrammarItems, grammarShownAnswer, presentChunks, type GrammarItem } from '../grammarSet';
+import { grammarShownAnswer, presentChunks, type GrammarItem } from '../grammarSet';
 import { BackButton } from './BackButton';
 import { LevelRuleNote } from './LevelRuleNote';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks';
