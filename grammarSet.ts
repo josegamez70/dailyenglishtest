@@ -1716,7 +1716,7 @@ function formatGuide(request: GrammarRequest, seed: number, count: number): stri
   const plan = grammarFormatPlan(request.exercise, seed, count);
   const used = [...new Set(plan)];
   const lines = [
-    'Mix the formats. Write the items in this order:',
+    'Mix the formats. Keep every sentence under 16 words. Write the items in this order:',
     plan.map((format, index) => `${index + 1}. ${format}`).join('\n'),
     'Each item includes "format" with that name.',
   ];

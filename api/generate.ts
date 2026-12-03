@@ -1026,7 +1026,9 @@ export async function produceGrammar(
     return normalizeGrammarSet(grammarModelPayload(parseModelJson(raw)), request, { kept: prior });
   };
 
-  let normalized = await ask(buildGrammarPrompt(request), GRAMMAR_GENERATION_COUNT, []);
+  // Six items match a finished set. Nine long mixed items were timing out the live call.
+  const firstCount = GRAMMAR_ITEM_COUNT;
+  let normalized = await ask(buildGrammarPrompt(request, undefined, { count: firstCount }), firstCount, []);
   kept = normalized.items;
   if (!normalized.ok) problems = normalized.problems;
 
