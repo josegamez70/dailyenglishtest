@@ -4,7 +4,7 @@ import { profileHandle } from '../profileHandle';
 import { encodeShare, type ShareCard } from '../shareChallenge';
 import { publishShareLink } from '../shareStore';
 
-export type ShareLink = { line: string; url: string } | { line: string; card: ShareCard };
+export type ShareLink = { line: string; url?: string; card?: ShareCard };
 
 /** Share stays closed until the learner has a saved unique @. Nothing is sent by this site. */
 export function ShareMenu({
@@ -45,7 +45,7 @@ export function ShareMenu({
     void run().finally(() => setPrepared(true));
   }, [open, saved]);
   const offer = open && saved && prepared ? linkFor(saved) : null;
-  const offerKey = !offer ? '' : 'url' in offer ? offer.url : encodeShare(offer.card);
+  const offerKey = !offer ? '' : offer.card ? encodeShare(offer.card) : (offer.url ?? '');
   const offerRef = useRef(offer);
   offerRef.current = offer;
   const [ready, setReady] = useState<{ line: string; url: string } | null>(null);

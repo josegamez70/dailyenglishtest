@@ -323,13 +323,30 @@ export function decodeShare(token: string): ShareCard | null {
 }
 
 const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SHARE_CODE = /^[abcdefghjkmnpqrstuvwxyz23456789]{7}$/;
 
 export function shareIdFromPath(path: string): string {
-  const match = path.replace(/\/+$/, '').match(/^\/s\/([0-9a-f-]{36})$/i);
-  return match && SHARE_ID.test(match[1]) ? match[1] : '';
+  const match = path.replace(/\/+$/, '').match(/^\/s\/([^/]+)$/);
+  if (!match) return '';
+  if (SHARE_ID.test(match[1])) return match[1];
+  const code = match[1].toLowerCase();
+  return SHARE_CODE.test(code) ? code : '';
 }
 
-/** A hash link, or the card alone when that link would be too long for a URL. */
+/** Prefer a 7-character /s/<code>. Keep the hash link when that save fails, and the older uuid link for a card that cannot fit in a URL. */
+export function resolvePublishedShare(input: {
+  line: string;
+  shortUrl?: string | null;
+  fallbackUrl?: string;
+  legacyUrl?: string | null;
+}): { line: string; url: string } | null {
+  if (input.shortUrl) return { line: input.line, url: input.shortUrl };
+  if (input.fallbackUrl) return { line: input.line, url: input.fallbackUrl };
+  if (input.legacyUrl) return { line: input.line, url: input.legacyUrl };
+  return null;
+}
+
+/** The hash link is the fallback. The card is stored as /s/<code> when that save succeeds. A card that cannot fit in a URL has no hash. */
 export function buildShareLink(origin: string, input: {
   mode: ShareMode;
   title: string;
@@ -339,7 +356,7 @@ export function buildShareLink(origin: string, input: {
   senderTotal?: number | null;
   senderSeconds?: number | null;
   lesson: Record<string, unknown>;
-}): { line: string; url: string } | null {
+}): { line: string; card: ShareCard; url?: string } | null {
   const lesson = publicLesson(input.mode, input.lesson);
   if (!lesson) return null;
   const handle = profileHandle(input.handle);
@@ -365,9 +382,9 @@ export function buildShareLink(origin: string, input: {
     : known
       ? counted
       : challengeLine(percent, handle);
-  if (token.length > MAX_LINK) return { line, card };
   const base = origin.replace(/\/+$/, '');
-  return { line, url: `${base}/share#${token}` };
+  if (token.length > MAX_LINK) return { line, card };
+  return { line, card, url: `${base}/share#${token}` };
 }
 
 /** Correct answers already stored on a saved lesson. A finished listening stores shareResult, including the time. */
