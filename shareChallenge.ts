@@ -311,7 +311,7 @@ export function shareIdFromPath(path: string): string {
   return match && SHARE_ID.test(match[1]) ? match[1] : '';
 }
 
-/** A link another person can open. Null when the exercise cannot fit in a link. */
+/** A hash link, or the card alone when that link would be too long for a URL. */
 export function buildShareLink(origin: string, input: {
   mode: ShareMode;
   title: string;
@@ -341,14 +341,14 @@ export function buildShareLink(origin: string, input: {
     lesson,
   };
   const token = encodeShare(card);
-  if (token.length > MAX_LINK) return null;
-  const base = origin.replace(/\/+$/, '');
   const counted = senderResultLine({ handle, correct: card.senderCorrect, total: card.senderTotal, seconds: card.senderSeconds });
   const line = input.mode === 'challenge'
     ? challengeSenderNote({ handle, correct: card.senderCorrect, total: card.senderTotal, seconds: card.senderSeconds, percent })
     : known
       ? counted
       : challengeLine(percent, handle);
+  if (token.length > MAX_LINK) return { line, card };
+  const base = origin.replace(/\/+$/, '');
   return { line, url: `${base}/share#${token}` };
 }
 

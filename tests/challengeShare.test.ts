@@ -79,6 +79,51 @@ test('a shared daily challenge keeps the day and level and expires at midnight i
   assert.equal(challengeShareOpen(String(old?.lesson.day), new Date('2026-03-28T12:00:00Z')), false);
 });
 
+test('a daily challenge that cannot fit in a URL is still shared as a card', () => {
+  const sentence = 'The committee reviewed the proposal before the evening meeting. ';
+  const huge = {
+    ...lesson,
+    reading: { ...lesson.reading, story: sentence.repeat(120) },
+    listening: {
+      ...lesson.listening,
+      story: sentence.repeat(120),
+      dialogue: Array.from({ length: 30 }, (_, index) => ({
+        speaker: 'Ana',
+        line: `Turn ${index}. ${sentence.repeat(4)}`,
+      })),
+    },
+  };
+  const share = buildShareLink('https://dailyenglishtest.es', {
+    mode: 'challenge',
+    title: 'Daily challenge',
+    handle: 'DetestShare',
+    percent: 60,
+    senderCorrect: 9,
+    senderTotal: 15,
+    senderSeconds: 640,
+    lesson: huge,
+  });
+  assert.ok(share);
+  assert.equal('url' in share, false);
+  if (!share || !('card' in share)) return;
+  assert.equal(share.line, '@DetestShare got 9/15 in 10:40 (60%) — can you beat it?');
+  assert.equal(share.card.mode, 'challenge');
+  assert.equal(share.card.lesson.level, 'B2');
+  assert.equal(share.card.senderCorrect, 9);
+  assert.equal(String(share.card.lesson.day), '2026-03-28');
+  const short = buildShareLink('https://dailyenglishtest.es', {
+    mode: 'reading',
+    title: 'The late train',
+    handle: 'DetestShare',
+    percent: 100,
+    lesson: {
+      story: 'The train left late.',
+      quiz: lesson.reading.quiz,
+    },
+  });
+  assert.match(short && 'url' in short ? short.url : '', /^https:\/\/dailyenglishtest\.es\/share#/);
+});
+
 test('the share screen is on the result, and a shared play is not a second official attempt', () => {
   const page = readFileSync(new URL('../components/DailyChallengePage.tsx', import.meta.url), 'utf8');
   const resultAt = page.indexOf('aria-label="Challenge result"');
