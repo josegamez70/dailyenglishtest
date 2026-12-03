@@ -160,6 +160,14 @@ export function Landing() {
     <main className="w-full max-w-2xl md:max-w-3xl">
       <style>{motionCss}</style>
       <section className="px-1 pt-5 text-center sm:pt-8">
+        <img
+          src="/logo-det-512.webp"
+          alt="Daily English Test"
+          width={512}
+          height={512}
+          decoding="async"
+          className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
+        />
         <h1 className="text-4xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
           Your English at your own pace.
         </h1>
