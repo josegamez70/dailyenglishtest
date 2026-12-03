@@ -13,9 +13,11 @@ import {
   savedMatchKeys,
   lessonWordSaved,
   matchedSavedTerm,
+  readCachedVocabSpanish,
   shuffleItems,
   termKey,
   vocabSpanishGaps,
+  writeCachedVocabSpanish,
   VOCAB_QUIZ_MIN,
   type SavedWord,
 } from '../vocabulary.ts';
@@ -231,4 +233,29 @@ test('a saved word keeps popup Spanish and translates only the missing lines onc
   assert.ok(practiceStart < hintAt);
   assert.match(css, /html\[data-theme="retro95"\] \.vocab-practice > button\.quiz-advance \{[^}]*margin-top:\s*0 !important/);
   assert.match(css, /html\[data-theme="retro95"\] \.vocab-card,\s*html\[data-theme="retro95"\] \.phase2-lift \{[^}]*background-color:\s*#fff !important;[^}]*color:\s*#000 !important/);
+});
+
+test('a flashcard definition can show a cached Spanish line without asking again', () => {
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value); },
+  };
+  assert.equal(readCachedVocabSpanish(storage, 'market', 'A place to buy food.'), '');
+  writeCachedVocabSpanish(storage, 'market', 'A place to buy food.', 'Un lugar donde se compra comida.');
+  assert.equal(readCachedVocabSpanish(storage, 'Market', 'A place to buy food.'), 'Un lugar donde se compra comida.');
+  assert.equal(readCachedVocabSpanish(storage, 'market', 'A different meaning.'), '');
+  const page = readFileSync(new URL('../components/VocabularyPage.tsx', import.meta.url), 'utf8');
+  const cards = page.slice(page.indexOf('function Flashcards'), page.indexOf('function Quiz'));
+  assert.match(cards, /Ver en español/);
+  assert.match(cards, /Hide Spanish/);
+  assert.match(cards, /readCachedVocabSpanish/);
+  assert.match(cards, /writeCachedVocabSpanish/);
+  assert.match(cards, /Translating\.\.\./);
+  assert.match(cards, /I knew it/);
+  assert.match(cards, /Again/);
+  const generate = readFileSync(new URL('../api/generate.ts', import.meta.url), 'utf8');
+  const translateAt = generate.indexOf("defineRequest && 'translate' in defineRequest");
+  const lessonAt = generate.indexOf('if (grammarRequest || params?.stage === \'story\')');
+  assert.ok(translateAt > 0 && translateAt < lessonAt);
 });

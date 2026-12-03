@@ -83,6 +83,45 @@ export function termKey(raw: string): string {
   return normalizeTerm(raw).toLowerCase();
 }
 
+const VOCAB_SPANISH_CACHE_KEY = 'vocab-spanish-definitions';
+
+/** Same definition keeps one Spanish line. A changed meaning is a different cache entry. */
+export function vocabSpanishCacheKey(term: string, meaning: string): string {
+  return `${termKey(term)}|${meaning.replace(/\s+/g, ' ').trim().slice(0, 180).toLowerCase()}`;
+}
+
+export function readCachedVocabSpanish(
+  storage: Pick<Storage, 'getItem'>,
+  term: string,
+  meaning: string,
+): string {
+  try {
+    const raw = JSON.parse(storage.getItem(VOCAB_SPANISH_CACHE_KEY) || '{}') as Record<string, unknown>;
+    const value = raw[vocabSpanishCacheKey(term, meaning)];
+    return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 400) : '';
+  } catch {
+    return '';
+  }
+}
+
+export function writeCachedVocabSpanish(
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  term: string,
+  meaning: string,
+  spanish: string,
+): void {
+  const line = spanish.replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (!termKey(term) || !meaning.trim() || !line) return;
+  let raw: Record<string, unknown> = {};
+  try {
+    raw = JSON.parse(storage.getItem(VOCAB_SPANISH_CACHE_KEY) || '{}') as Record<string, unknown>;
+  } catch {
+    raw = {};
+  }
+  raw[vocabSpanishCacheKey(term, meaning)] = line;
+  storage.setItem(VOCAB_SPANISH_CACHE_KEY, JSON.stringify(raw));
+}
+
 /** Spellings that count as the same saved word: the word itself and its base forms. */
 export function vocabMatchKeys(raw: string): string[] {
   const tokens = normalizeTerm(raw).toLowerCase().split(' ').filter(Boolean);
