@@ -1,20 +1,24 @@
 import type { Config } from '@netlify/edge-functions';
 import { escapeInviteHtml, isInviteCrawler } from '../../invitePreview.ts';
+import { shareOpenGraph } from '../../sharePreview.ts';
 
-const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CODE = /^[abcdefghjkmnpqrstuvwxyz23456789]{7}$/;
 
 export default async (req: Request) => {
   if (!isInviteCrawler(req.headers.get('user-agent') || '')) return;
   const url = new URL(req.url);
-  const id = url.pathname.replace(/\/+$/, '').split('/').pop() ?? '';
-  if (!ID.test(id)) return;
+  const raw = url.pathname.replace(/\/+$/, '').split('/').pop() ?? '';
+  const uuid = UUID.test(raw) ? raw : '';
+  const code = CODE.test(raw.toLowerCase()) ? raw.toLowerCase() : '';
+  if (!uuid && !code) return;
   const supabaseUrl = Netlify.env.get('SUPABASE_URL') || Netlify.env.get('VITE_SUPABASE_URL');
   const key = Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY') || Netlify.env.get('VITE_SUPABASE_ANON_KEY');
   if (!supabaseUrl || !key) return;
-  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/read_shared_exercise`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/${uuid ? 'read_shared_exercise' : 'read_share_code'}`, {
     method: 'POST',
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_id: id }),
+    body: JSON.stringify(uuid ? { p_id: uuid } : { p_code: code }),
   });
   if (!response.ok) return;
   const row = await response.json() as {
@@ -23,22 +27,20 @@ export default async (req: Request) => {
     sender_correct?: number | null;
     sender_total?: number | null;
     sender_seconds?: number | null;
-    payload?: { title?: string };
+    payload?: { title?: string; lesson?: { title?: string; level?: string } };
   } | null;
-  const title = String(row?.payload?.title ?? 'Daily English Test').slice(0, 80);
-  const handle = String(row?.handle ?? '').replace(/^@/, '');
-  const who = handle ? `@${handle}` : '';
-  const hasCount = typeof row?.sender_correct === 'number' && typeof row?.sender_total === 'number' && row.sender_total > 0;
-  const clock = typeof row?.sender_seconds === 'number'
-    ? ` in ${Math.floor(row.sender_seconds / 60)}:${String(row.sender_seconds % 60).padStart(2, '0')}`
-    : '';
-  const description = hasCount
-    ? `${who || 'The sender'} got ${row?.sender_correct}/${row?.sender_total}${clock} — can you beat it?`
-    : row?.score == null
-      ? (who ? `Can you try this exercise? — ${who}` : 'Can you try this exercise?')
-      : (who ? `I scored ${row.score}% — can you beat it? — ${who}` : `I scored ${row.score}% — can you beat it?`);
-  const safeTitle = escapeInviteHtml(title);
-  const safeDescription = escapeInviteHtml(description);
+  const lesson = row?.payload?.lesson;
+  const copy = shareOpenGraph({
+    title: row?.payload?.title || lesson?.title,
+    level: lesson?.level,
+    handle: row?.handle,
+    score: row?.score ?? null,
+    senderCorrect: row?.sender_correct ?? null,
+    senderTotal: row?.sender_total ?? null,
+    senderSeconds: row?.sender_seconds ?? null,
+  });
+  const safeTitle = escapeInviteHtml(copy.title);
+  const safeDescription = escapeInviteHtml(copy.description);
   const safeUrl = escapeInviteHtml(url.href);
   return new Response(`<!DOCTYPE html>
 <html lang="en">
