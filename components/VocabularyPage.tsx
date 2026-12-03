@@ -18,7 +18,9 @@ import {
   buildVocabQuiz,
   fillVocabSpanish,
   filterVocabulary,
+  readCachedVocabSpanish,
   shuffleItems,
+  writeCachedVocabSpanish,
   sourceLabel,
   termKey,
   vocabSpanishGaps,
@@ -132,6 +134,7 @@ function Flashcards({
   persistGrades,
   onFinished,
   accent,
+  onSpanish,
 }: {
   rows: SavedWord[];
   onExit: () => void;
@@ -139,11 +142,28 @@ function Flashcards({
   persistGrades: boolean;
   onFinished?: () => void;
   accent: PronunciationAccent;
+  onSpanish?: (term: string, spanish: VocabSpanishText) => void;
 }) {
   const [order, setOrder] = useState(() => shuffleItems(rows));
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [spanishOpen, setSpanishOpen] = useState(false);
+  const [spanishText, setSpanishText] = useState('');
+  const [spanishBusy, setSpanishBusy] = useState(false);
+  const [spanishFailed, setSpanishFailed] = useState(false);
+  const spanishRequest = useRef(0);
   const card = order[index];
+  useEffect(() => {
+    setSpanishOpen(false);
+    setSpanishBusy(false);
+    setSpanishFailed(false);
+    if (!card) {
+      setSpanishText('');
+      return;
+    }
+    const stored = card.spanishMeaning.trim() || readCachedVocabSpanish(localStorage, card.term, card.meaning);
+    setSpanishText(stored);
+  }, [index, card?.term, card?.meaning, card?.spanishMeaning]);
   const finished = !card && order.length > 0;
   const told = useRef(false);
   useEffect(() => {
@@ -180,6 +200,29 @@ function Flashcards({
     setIndex((current) => current + 1);
   };
 
+  const revealSpanish = async () => {
+    if (spanishOpen) {
+      setSpanishOpen(false);
+      return;
+    }
+    setSpanishOpen(true);
+    if (spanishText.trim() || !card.meaning.trim()) return;
+    const ticket = spanishRequest.current + 1;
+    spanishRequest.current = ticket;
+    setSpanishBusy(true);
+    setSpanishFailed(false);
+    const line = await translateToSpanish(card.meaning);
+    if (spanishRequest.current !== ticket) return;
+    setSpanishBusy(false);
+    if (!line) {
+      setSpanishFailed(true);
+      return;
+    }
+    setSpanishText(line);
+    try { writeCachedVocabSpanish(localStorage, card.term, card.meaning, line); } catch { /* storage can be blocked */ }
+    onSpanish?.(card.term, { term: card.spanishTerm, meaning: line, example: card.spanishExample });
+  };
+
   return (
     <div className="mt-4">
       <p className="text-base font-semibold">{index < rows.length ? `Card ${index + 1} of ${rows.length}` : 'Review again'}</p>
@@ -200,6 +243,24 @@ function Flashcards({
             <>
               <SavedMeaning text={card.meaning} prominent />
               {card.example && <p className="mt-3 text-base">Example: {card.example}</p>}
+              <button
+                type="button"
+                aria-expanded={spanishOpen}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void revealSpanish();
+                }}
+                className="mt-4 w-full rounded-lg border-2 border-slate-900 py-2 text-base font-bold dark:border-slate-100"
+              >
+                {spanishOpen ? 'Hide Spanish' : 'Ver en español'}
+              </button>
+              {spanishOpen && spanishBusy && <p className="mt-3 text-base">Translating...</p>}
+              {spanishOpen && spanishFailed && !spanishBusy && (
+                <p className="mt-3 text-base" role="alert">The Spanish definition could not be loaded.</p>
+              )}
+              {spanishOpen && spanishText && !spanishBusy && (
+                <p className="mt-3 text-xl font-bold" lang="es">{spanishText}</p>
+              )}
             </>
           ) : (
             <p className="text-3xl font-bold capitalize">{card.term}</p>
@@ -804,7 +865,25 @@ export function VocabularyPage({
         </div>
       )}
       {mode === 'cards' && !practiceBlocked && (
-        <Flashcards rows={rows} onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')} exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'} persistGrades={!fixture && Boolean(userId)} onFinished={onFinished} accent={voice} />
+        <Flashcards
+          rows={rows}
+          onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')}
+          exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'}
+          persistGrades={!fixture && Boolean(userId)}
+          onFinished={onFinished}
+          accent={voice}
+          onSpanish={(term, spanish) => {
+            if (fixture) {
+              setLocalRows((current) => current.map((item) => (
+                termKey(item.term) === termKey(term)
+                  ? { ...item, spanishTerm: spanish.term, spanishMeaning: spanish.meaning, spanishExample: spanish.example }
+                  : item
+              )));
+              return;
+            }
+            void saveVocabularySpanish(term, spanish);
+          }}
+        />
       )}
       {mode === 'quiz' && !practiceBlocked && (
         <Quiz rows={rows} onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')} exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'} persistGrades={!fixture && Boolean(userId)} onFinished={onFinished} handle={handle} onHandle={onHandle} />
