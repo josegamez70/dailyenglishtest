@@ -1,14 +1,25 @@
 import type { Config } from '@netlify/edge-functions';
-import { escapeInviteHtml, isInviteCrawler } from '../../invitePreview.ts';
-import { shareOpenGraph } from '../../sharePreview.ts';
+import { isInviteCrawler } from '../../invitePreview.ts';
+import { shareOpenGraph, sharePreviewHtml } from '../../sharePreview.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CODE = /^[abcdefghjkmnpqrstuvwxyz23456789]{7}$/;
 
+function html(pageUrl: string, copy: { title: string; description: string }): Response {
+  const imageUrl = new URL('/og-image.png', pageUrl).href;
+  return new Response(sharePreviewHtml({ pageUrl, imageUrl, title: copy.title, description: copy.description }), {
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' },
+  });
+}
+
 export default async (req: Request) => {
   if (!isInviteCrawler(req.headers.get('user-agent') || '')) return;
   const url = new URL(req.url);
-  const raw = url.pathname.replace(/\/+$/, '').split('/').pop() ?? '';
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/share') {
+    return html(url.href, shareOpenGraph({ title: 'Daily English Test' }));
+  }
+  const raw = path.split('/').pop() ?? '';
   const uuid = UUID.test(raw) ? raw : '';
   const code = CODE.test(raw.toLowerCase()) ? raw.toLowerCase() : '';
   if (!uuid && !code) return;
@@ -27,40 +38,22 @@ export default async (req: Request) => {
     sender_correct?: number | null;
     sender_total?: number | null;
     sender_seconds?: number | null;
-    payload?: { title?: string; lesson?: { title?: string; level?: string } };
+    payload?: { title?: string; lesson?: { title?: string; level?: string; levelLabel?: string } };
   } | null;
   const lesson = row?.payload?.lesson;
   const copy = shareOpenGraph({
     title: row?.payload?.title || lesson?.title,
-    level: lesson?.level,
+    level: lesson?.level || lesson?.levelLabel,
     handle: row?.handle,
     score: row?.score ?? null,
     senderCorrect: row?.sender_correct ?? null,
     senderTotal: row?.sender_total ?? null,
     senderSeconds: row?.sender_seconds ?? null,
   });
-  const safeTitle = escapeInviteHtml(copy.title);
-  const safeDescription = escapeInviteHtml(copy.description);
-  const safeUrl = escapeInviteHtml(url.href);
-  return new Response(`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>${safeTitle}</title>
-<meta name="description" content="${safeDescription}" />
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="Daily English Test" />
-<meta property="og:title" content="${safeTitle}" />
-<meta property="og:description" content="${safeDescription}" />
-<meta property="og:url" content="${safeUrl}" />
-</head>
-<body><p>${safeTitle}</p><p>${safeDescription}</p></body>
-</html>`, {
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' },
-  });
+  return html(url.href, copy);
 };
 
 export const config: Config = {
-  path: '/s/*',
+  path: ['/s/*', '/share', '/share/'],
   onError: 'bypass',
 };

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildShareLink, decodeShare, formatShareTime, resolvePublishedShare, resultComparison, savedChallengePercent, savedSenderResult, senderResultLine, shareIdFromPath } from '../shareChallenge.ts';
-import { shareOpenGraph } from '../sharePreview.ts';
+import { shareLevelLabel, shareOpenGraph, sharePreviewHtml } from '../sharePreview.ts';
 
 const lesson = {
   mode: 'reading',
@@ -103,6 +103,36 @@ test('a share link carries the exercise, the score, and the @, and nothing priva
     senderTotal: 5,
     senderSeconds: 61,
   }).title, 'Can you beat 5/5 in 1:01? – Science C1');
+  assert.equal(shareOpenGraph({
+    title: 'Culture & Food',
+    level: 'intermediate',
+    senderCorrect: 0,
+    senderTotal: 5,
+    senderSeconds: 0,
+  }).title, 'Can you beat 0/5 in 0:00? – Culture & Food B2');
+  assert.equal(shareLevelLabel('Beginner'), 'B1');
+  assert.equal(shareLevelLabel('Advanced'), 'C1');
+  assert.equal(shareLevelLabel('Upper intermediate'), 'Upper intermediate');
+  const longTitle = shareOpenGraph({
+    title: 'A very long exercise title that should not push the level off the end of the preview',
+    level: 'B2',
+    senderCorrect: 0,
+    senderTotal: 5,
+    senderSeconds: 0,
+  }).title;
+  assert.ok(longTitle.length <= 65);
+  assert.match(longTitle, /… B2$/);
+  const previewCard = sharePreviewHtml({
+    pageUrl: 'https://dailyenglishtest.es/s/78az234',
+    imageUrl: 'https://dailyenglishtest.es/og-image.png',
+    title: 'Can you beat 0/5 in 0:00? – Culture & Food B2',
+    description: '@DetestShare got 0/5 in 0:00 — can you beat it?',
+  });
+  assert.match(previewCard, /property="og:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png"/);
+  assert.match(previewCard, /property="og:image:width" content="1200"/);
+  assert.match(previewCard, /property="og:image:height" content="630"/);
+  assert.match(previewCard, /name="twitter:card" content="summary_large_image"/);
+  assert.match(previewCard, /name="twitter:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png"/);
   assert.equal(senderResultLine({ handle: '@DetestShare', correct: 4, total: 5, seconds: 92 }), '@DetestShare got 4/5 in 1:32 — can you beat it?');
   assert.equal(senderResultLine({ handle: '@DetestShare', correct: null, total: null, seconds: null }), 'Can you try this exercise? — @DetestShare');
   assert.equal(formatShareTime(92), '1:32');
@@ -194,5 +224,8 @@ test('a share link carries the exercise, the score, and the @, and nothing priva
   const preview = readFileSync(new URL('../netlify/edge-functions/share-preview.ts', import.meta.url), 'utf8');
   assert.match(preview, /read_share_code/);
   assert.match(preview, /shareOpenGraph/);
+  assert.match(preview, /sharePreviewHtml/);
   assert.match(preview, /read_shared_exercise/);
+  assert.match(preview, /\/share/);
+  assert.match(preview, /\/og-image\.png/);
 });
