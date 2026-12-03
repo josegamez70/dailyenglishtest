@@ -124,6 +124,26 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
+function parseRewrite(raw: Record<string, unknown>): GrammarItem | null {
+  if (raw.kind !== 'rewrite') return null;
+  const prompt = asText(raw.prompt);
+  const keyword = asText(raw.keyword);
+  const correctAnswer = asText(raw.correctAnswer);
+  const explanation = asText(raw.explanation);
+  if (!prompt || !keyword || !correctAnswer || !explanation) return null;
+  return { kind: 'rewrite', format: 'transform', prompt, keyword, correctAnswer, explanation };
+}
+
+function parseMatch(raw: Record<string, unknown>): GrammarItem | null {
+  if (raw.kind !== 'match') return null;
+  const prompt = asText(raw.prompt) || 'Match the halves.';
+  const explanation = asText(raw.explanation);
+  const left = Array.isArray(raw.left) ? raw.left.map(asText).filter(Boolean) : [];
+  const right = Array.isArray(raw.right) ? raw.right.map(asText).filter(Boolean) : [];
+  if (!explanation || left.length !== 4 || right.length !== 4) return null;
+  return { kind: 'match', format: 'match', prompt, left, right, explanation };
+}
+
 function parseChoice(raw: Record<string, unknown>): GrammarItem | null {
   if (raw.kind !== 'choice') return null;
   const prompt = asText(raw.prompt);
@@ -133,7 +153,8 @@ function parseChoice(raw: Record<string, unknown>): GrammarItem | null {
   if (!prompt || !explanation || options.length !== 4) return null;
   if (new Set(options.map((option) => option.toLowerCase())).size !== 4) return null;
   if (!options.includes(correctAnswer)) return null;
-  return { kind: 'choice', prompt, options, correctAnswer, explanation };
+  const format = raw.format === 'correct' || raw.format === 'error' || raw.format === 'gap' ? raw.format : undefined;
+  return { kind: 'choice', ...(format && format !== 'gap' ? { format } : {}), prompt, options, correctAnswer, explanation };
 }
 
 function parseOrder(raw: Record<string, unknown>): GrammarItem | null {
@@ -173,22 +194,44 @@ export function grammarLessonRecord(input: {
   task?: boolean;
 }): Record<string, unknown> {
   const title = input.title.trim() || grammarTitle(input.exercise);
-  const items = input.items.map((item) => (
-    item.kind === 'choice'
-      ? {
-        kind: 'choice' as const,
+  const items = input.items.map((item) => {
+    if (item.kind === 'rewrite') {
+      return {
+        kind: 'rewrite' as const,
+        format: 'transform' as const,
         prompt: item.prompt,
-        options: item.options,
+        keyword: item.keyword,
         correctAnswer: item.correctAnswer,
         explanation: item.explanation,
-      }
-      : {
+      };
+    }
+    if (item.kind === 'match') {
+      return {
+        kind: 'match' as const,
+        format: 'match' as const,
+        prompt: item.prompt,
+        left: item.left,
+        right: item.right,
+        explanation: item.explanation,
+      };
+    }
+    if (item.kind === 'order') {
+      return {
         kind: 'order' as const,
         prompt: item.prompt,
         chunks: item.chunks,
         explanation: item.explanation,
-      }
-  ));
+      };
+    }
+    return {
+      kind: 'choice' as const,
+      ...(item.format === 'correct' || item.format === 'error' ? { format: item.format } : {}),
+      prompt: item.prompt,
+      options: item.options,
+      correctAnswer: item.correctAnswer,
+      explanation: item.explanation,
+    };
+  });
   const lesson: Record<string, unknown> = {
     mode: 'grammar',
     level: input.level,
@@ -217,7 +260,13 @@ export function parseSavedGrammarLesson(lesson: Record<string, unknown>): SavedG
   for (const entry of lesson.items) {
     const raw = asRecord(entry);
     if (!raw) return null;
-    const item = exercise === 'order' ? parseOrder(raw) : parseChoice(raw);
+    const item = raw.kind === 'order'
+      ? parseOrder(raw)
+      : raw.kind === 'match'
+        ? parseMatch(raw)
+        : raw.kind === 'rewrite'
+          ? parseRewrite(raw)
+          : parseChoice(raw);
     if (!item) return null;
     items.push(item);
   }

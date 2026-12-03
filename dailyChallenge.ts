@@ -1,4 +1,4 @@
-import { gradeChoice, gradeOrder, type GrammarItem } from './grammarSet.ts';
+import { gradeGrammarItem, grammarShownAnswer, type GrammarItem } from './grammarSet.ts';
 import { weightedPercent } from './scoreboard.ts';
 import { madridDayKey } from './tasks.ts';
 
@@ -168,13 +168,10 @@ export function buildChallengeReport(input: {
   });
   input.grammar.forEach((item, index) => {
     const answer = input.grammarAnswers[index];
-    const userAnswer = item.kind === 'order'
-      ? (Array.isArray(answer) ? answer.map((part) => String(part)).join(' ') : '')
-      : (Array.isArray(answer) ? String(answer[0] ?? '') : String(answer ?? '')).trim();
-    const correctAnswer = item.kind === 'order' ? item.chunks.join(' ') : item.correctAnswer;
-    const correct = item.kind === 'order'
-      ? gradeOrder(item, Array.isArray(answer) ? answer.map((part) => String(part)) : []).correct
-      : gradeChoice(item, Array.isArray(answer) ? String(answer[0] ?? '') : String(answer ?? '')).correct;
+    const grade = gradeGrammarItem(item, Array.isArray(answer) ? answer.map((part) => String(part)) : String(answer ?? ''));
+    const userAnswer = grade.userAnswer === '—' ? '' : grade.userAnswer;
+    const correctAnswer = grammarShownAnswer(item);
+    const correct = grade.correct;
     rows.push({
       part: 'grammar',
       question: item.prompt,
@@ -258,15 +255,9 @@ export function gradeQuestions(questions: readonly { correctAnswer: string }[], 
 }
 
 export function gradeGrammarItems(items: readonly GrammarItem[], answers: readonly (string | string[])[]): number {
-  return items.reduce((sum, item, index) => {
-    const answer = answers[index];
-    if (item.kind === 'order') {
-      const chosen = Array.isArray(answer) ? answer.map((part) => String(part)) : [];
-      return sum + (gradeOrder(item, chosen).correct ? 1 : 0);
-    }
-    const selected = Array.isArray(answer) ? String(answer[0] ?? '') : String(answer ?? '');
-    return sum + (gradeChoice(item, selected).correct ? 1 : 0);
-  }, 0);
+  return items.reduce((sum, item, index) => (
+    sum + (gradeGrammarItem(item, answers[index] ?? '').correct ? 1 : 0)
+  ), 0);
 }
 
 export function challengeDedupeParts(kind: ChallengeKind, questions: readonly { question?: string; prompt?: string; correctAnswer: string }[]): string[] {

@@ -135,11 +135,12 @@ function grammarOf(row: BankRow) {
   return {
     title: set.title,
     exercise: set.exercise,
-    items: items.map((item, index) => (
-      item.kind === 'choice'
-        ? { ...item, options: presentOptions(item.options, `${item.prompt}|${index}`) }
-        : { ...item, shown: presentChunks(item.chunks, `${item.chunks.join('|')}|${index}`) }
-    )),
+    items: items.map((item, index) => {
+      if (item.kind === 'choice') return { ...item, options: presentOptions(item.options, `${item.prompt}|${index}`) };
+      if (item.kind === 'order') return { ...item, shown: presentChunks(item.chunks, `${item.chunks.join('|')}|${index}`) };
+      if (item.kind === 'match') return { ...item, shown: presentChunks(item.right, `${item.left.join('|')}|${index}`) };
+      return item;
+    }),
   };
 }
 

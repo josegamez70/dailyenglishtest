@@ -4,7 +4,7 @@ import { recordScoredLesson } from '../legendsRecord';
 import { ChallengeSharePlay } from './ChallengeSharePlay';
 import { decodeShare, resultComparison, senderResultLine, type ShareCard } from '../shareChallenge';
 import { loadSharedExercise } from '../shareStore';
-import { presentChunks, presentOptions } from '../grammarSet';
+import { normalizeTypedAnswer, presentChunks, presentOptions } from '../grammarSet';
 import { saveLesson, saveTestResult } from '../studyStore';
 
 type Step = {
@@ -13,7 +13,15 @@ type Step = {
   answer: string;
   explanation: string;
   order: boolean;
+  typed?: boolean;
+  keyword?: string;
+  matchLeft?: string[];
 };
+
+function shareAnswerMatches(step: Step, given: string): boolean {
+  if (step.typed) return normalizeTypedAnswer(given) === normalizeTypedAnswer(step.answer);
+  return given === step.answer;
+}
 
 function stepsFrom(card: ShareCard): Step[] {
   const lesson = card.lesson;
@@ -36,6 +44,37 @@ function stepsFrom(card: ShareCard): Step[] {
           answer: chunks.join(' '),
           explanation: String(item.explanation ?? ''),
           order: true,
+        };
+      }
+      if (item.kind === 'rewrite') {
+        return {
+          prompt: String(item.prompt ?? ''),
+          options: [],
+          answer: String(item.correctAnswer ?? ''),
+          explanation: String(item.explanation ?? ''),
+          order: false,
+          typed: true,
+          keyword: String(item.keyword ?? ''),
+        };
+      }
+      if (item.kind === 'match' && Array.isArray(item.left) && Array.isArray(item.right)) {
+        const right = item.right as string[];
+        return {
+          prompt: String(item.prompt ?? 'Match the halves.'),
+          options: presentChunks(right, (item.left as string[]).join('|')),
+          answer: right.join('\n'),
+          explanation: String(item.explanation ?? ''),
+          order: true,
+          matchLeft: item.left as string[],
+        };
+      }
+      if (!Array.isArray(item.options)) {
+        return {
+          prompt: String(item.prompt ?? ''),
+          options: [],
+          answer: '',
+          explanation: String(item.explanation ?? ''),
+          order: false,
         };
       }
       return {
@@ -140,10 +179,10 @@ export function SharePage({ id = '' }: { id?: string }) {
       : null;
     if (!scoredMode || steps.length === 0) return;
     recorded.current = true;
-    const score = steps.filter((step, place) => answers[place] === step.answer).length;
+    const score = steps.filter((step, place) => shareAnswerMatches(step, answers[place] ?? '')).length;
     const total = steps.length;
     const wrongAnswers = steps.flatMap((step, place) => (
-      answers[place] === step.answer ? [] : [{ question: step.prompt, userAnswer: answers[place] || '', correctAnswer: step.answer }]
+      shareAnswerMatches(step, answers[place] ?? '') ? [] : [{ question: step.prompt, userAnswer: answers[place] || '', correctAnswer: step.answer }]
     ));
     const parts = steps.map((step) => `${step.prompt}\n${step.answer}`);
     const level = String(card.lesson.level ?? '');
@@ -195,7 +234,7 @@ export function SharePage({ id = '' }: { id?: string }) {
     if (attemptStart.current == null) attemptStart.current = Date.now();
   };
   if (!showPassage) beginAttempt();
-  const score = steps.filter((item, place) => answers[place] === item.answer).length;
+  const score = steps.filter((item, place) => shareAnswerMatches(item, answers[place] ?? '')).length;
   const yours = steps.length ? Math.round((score / steps.length) * 100) : 0;
 
   const choose = (option: string) => {
@@ -209,7 +248,7 @@ export function SharePage({ id = '' }: { id?: string }) {
 
   const commitOrder = () => {
     if (draft.length !== step.options.length) return;
-    setAnswers((current) => [...current, draft.join(' ')]);
+    setAnswers((current) => [...current, step.matchLeft ? draft.join('\n') : draft.join(' ')]);
   };
 
   return (
@@ -244,7 +283,26 @@ export function SharePage({ id = '' }: { id?: string }) {
         <section className="mt-4">
           <p className="text-base font-semibold">Question {index + 1} of {steps.length}</p>
           <h2 className="mt-2 text-xl font-bold">{step.prompt}</h2>
-          {step.order && <p className="mt-2 text-base">Tap the parts in the right order.</p>}
+          {step.keyword && <p className="mt-2 text-base">Use this word: <span className="font-bold">{step.keyword}</span></p>}
+          {step.matchLeft && (
+            <ol className="mt-2 space-y-1 text-base">
+              {step.matchLeft.map((part, partIndex) => <li key={part}>{partIndex + 1}. {part}</li>)}
+            </ol>
+          )}
+          {step.typed && (
+            <textarea
+              value={draft.join('')}
+              rows={3}
+              onChange={(event) => setDraft([event.target.value])}
+              className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50"
+            />
+          )}
+          {step.typed && (
+            <button type="button" onClick={() => { if (!locked && draft[0]?.trim()) setAnswers((current) => [...current, draft[0]]); }} disabled={locked || !draft[0]?.trim()} className="mt-3 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white disabled:opacity-50">
+              Check
+            </button>
+          )}
+          {step.order && <p className="mt-2 text-base">{step.matchLeft ? 'Tap the endings in the same order.' : 'Tap the parts in the right order.'}</p>}
           {step.order && draft.length > 0 && <p className="mt-2 text-lg">{draft.join(' ')}</p>}
           <div className="mt-3 flex flex-col gap-2">
             {step.options.map((option) => {
@@ -280,7 +338,7 @@ export function SharePage({ id = '' }: { id?: string }) {
           )}
           {locked && (
             <div className="mt-4 rounded-lg border-2 border-slate-400 p-4" role="status">
-              <p className="font-bold">{answers[index] === step.answer ? 'Correct.' : `Incorrect. The answer is ${step.answer}.`}</p>
+              <p className="font-bold">{shareAnswerMatches(step, answers[index] ?? '') ? 'Correct.' : `Incorrect. The answer is ${step.answer}.`}</p>
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
               <button
                 type="button"
@@ -333,7 +391,7 @@ export function SharePage({ id = '' }: { id?: string }) {
           <ol className="mt-2 flex flex-col gap-3">
             {steps.map((item, place) => {
               const chosen = answers[place] || '';
-              const right = chosen === item.answer;
+              const right = shareAnswerMatches(item, chosen);
               return (
                 <li key={`${item.prompt}-${place}`} className={`rounded-lg border-2 p-3 ${right ? 'border-green-700 bg-green-100 text-slate-900' : 'border-red-700 bg-red-100 text-slate-900'}`}>
                   <p className="font-semibold">{place + 1}. {item.prompt}</p>

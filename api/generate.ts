@@ -212,51 +212,40 @@ const LESSON_SCHEMA: ResponseSchema = {
 };
 
 function grammarSchema(exercise: GrammarExerciseType, count: number, level?: GrammarRequest['level']): ResponseSchema {
-  const choice = exercise !== 'order';
-  const c1Order = !choice && level === 'C1';
+  const c1Order = exercise === 'order' && level === 'C1';
   return {
     type: SchemaType.OBJECT,
     properties: {
       items: {
         type: SchemaType.ARRAY,
-        description: choice
-          ? `${count} grammar items. Each sentence has one gap and four options.`
-          : `${count} order items. chunks are already in the correct order.`,
+        description: `${count} grammar items. Follow the format order in the prompt. Formats are gap, correct, error, transform, order, and match.`,
         minItems: 1,
         maxItems: count,
-        items: choice
-          ? {
-            type: SchemaType.OBJECT,
-            properties: {
-              prompt: { type: SchemaType.STRING, description: 'One sentence with the gap written as _____.' },
-              options: {
-                type: SchemaType.ARRAY,
-                minItems: 4,
-                maxItems: 4,
-                items: { type: SchemaType.STRING },
-              },
-              correctAnswer: { type: SchemaType.STRING, description: 'The correct option, copied exactly from options. Not a letter. It may be any of the four options, not always the first.' },
-              explanation: { type: SchemaType.STRING, description: 'One short sentence in simple English.' },
+        items: {
+          type: SchemaType.OBJECT,
+          properties: {
+            format: { type: SchemaType.STRING, description: 'gap, correct, error, transform, order, or match.' },
+            prompt: { type: SchemaType.STRING, description: 'The sentence or the instruction. A gap item has one _____.' },
+            options: {
+              type: SchemaType.ARRAY,
+              description: 'Exactly 4 options for gap, correct, and error. Omit for transform, order, and match.',
+              items: { type: SchemaType.STRING },
             },
-            required: ['prompt', 'options', 'correctAnswer', 'explanation'],
-          }
-          : {
-            type: SchemaType.OBJECT,
-            properties: {
-              prompt: { type: SchemaType.STRING, description: 'A short instruction, such as Put these parts in order.' },
-              chunks: {
-                type: SchemaType.ARRAY,
-                description: c1Order
-                  ? '5 or 6 parts of one 20 to 28 word sentence, already in the only correct order.'
-                  : '4 to 6 parts in the correct order.',
-                minItems: c1Order ? 5 : 4,
-                maxItems: 6,
-                items: { type: SchemaType.STRING },
-              },
-              explanation: { type: SchemaType.STRING, description: 'One short sentence in simple English.' },
+            correctAnswer: { type: SchemaType.STRING, description: 'The correct option or the rewritten sentence, copied exactly. Not a letter. Omit for order and match.' },
+            keyword: { type: SchemaType.STRING, description: 'transform only. One word, or two or three words, in capitals.' },
+            chunks: {
+              type: SchemaType.ARRAY,
+              description: c1Order
+                ? 'order only. 5 or 6 parts of one 20 to 28 word sentence, already in the only correct order.'
+                : 'order only. 4 to 6 parts already in the only correct order.',
+              items: { type: SchemaType.STRING },
             },
-            required: ['prompt', 'chunks', 'explanation'],
+            left: { type: SchemaType.ARRAY, description: 'match only. 4 sentence starts.', items: { type: SchemaType.STRING } },
+            right: { type: SchemaType.ARRAY, description: 'match only. 4 endings, in the same order as left.', items: { type: SchemaType.STRING } },
+            explanation: { type: SchemaType.STRING, description: 'One short sentence in simple English.' },
           },
+          required: ['format', 'prompt', 'explanation'],
+        },
       },
     },
     required: ['items'],

@@ -11,22 +11,27 @@ import { recordScoredLesson } from '../legendsRecord';
 import {
   exerciseLabel,
   grammarAdvanceLabel,
+  grammarFormatLabel,
   grammarTopicLine,
   GRAMMAR_ITEM_COUNT,
-  gradeChoice,
+  gradeGrammarItem,
   gradeOrder,
   grammarTitle,
   placeChunk,
   placedTexts,
-  resetOrder,
+  presentChunks,
   presentOptions,
   presentOrderChunks,
+  resetOrder,
   undoChunk,
   type GrammarChunk,
   type GrammarChoice,
   type GrammarExerciseType,
+  type GrammarItem,
   type GrammarLevel,
+  type GrammarMatch,
   type GrammarOrder,
+  type GrammarRewrite,
   type ItemGrade,
 } from '../grammarSet';
 import { grammarLessonRecord, type GrammarLaunch } from '../savedLessonMeta';
@@ -43,13 +48,41 @@ import { BackButton } from './BackButton';
 import { buildShareLink } from '../shareChallenge';
 
 type PlayOrder = GrammarOrder & { shuffled: GrammarChunk[] };
-type PlayItem = GrammarChoice | PlayOrder;
+type PlayMatch = GrammarMatch & { shuffled: string[] };
+type PlayItem = GrammarChoice | PlayOrder | GrammarRewrite | PlayMatch;
+
+function asPlayItem(item: GrammarItem): PlayItem {
+  if (item.kind === 'order') return { ...item, shuffled: presentOrderChunks(item.chunks, item.chunks.join('|')) };
+  if (item.kind === 'match') return { ...item, shuffled: presentChunks(item.right, item.left.join('|')) };
+  if (item.kind === 'choice') return { ...item, options: presentOptions(item.options, item.prompt) };
+  return item;
+}
+
+function storedItem(item: PlayItem): GrammarItem {
+  if (item.kind === 'order') return { kind: 'order', prompt: item.prompt, chunks: item.chunks, explanation: item.explanation };
+  if (item.kind === 'match') return { kind: 'match', format: 'match', prompt: item.prompt, left: item.left, right: item.right, explanation: item.explanation };
+  if (item.kind === 'rewrite') return item;
+  return {
+    kind: 'choice',
+    ...(item.format === 'correct' || item.format === 'error' ? { format: item.format } : {}),
+    prompt: item.prompt,
+    options: item.options,
+    correctAnswer: item.correctAnswer,
+    explanation: item.explanation,
+  };
+}
+
+function playedGrade(item: PlayItem, choice: string, placedIds: string[]): ItemGrade {
+  if (item.kind === 'order') return gradeOrder(item, placedTexts(placedIds, item.shuffled));
+  if (item.kind === 'match') return gradeGrammarItem(item, placedIds);
+  return gradeGrammarItem(item, choice);
+}
 
 const LEVELS: GrammarLevel[] = ['B1', 'B2', 'C1'];
 const EXERCISES: { id: GrammarExerciseType; label: string; hint: string }[] = [
-  { id: 'blanks', label: 'Fill in the blanks', hint: 'Choose the word that completes the sentence.' },
-  { id: 'phrasal', label: 'Phrasal verbs', hint: 'Choose the phrasal verb that fits the sentence.' },
-  { id: 'order', label: 'Put in order', hint: 'Tap the parts in the right order.' },
+  { id: 'blanks', label: 'Fill in the blanks', hint: 'A set mixes gaps, a correct sentence, a mistake to fix, a rewrite, and matching halves.' },
+  { id: 'phrasal', label: 'Phrasal verbs', hint: 'A set mixes the phrasal verb, a mistake to fix, a rewrite, and matching halves.' },
+  { id: 'order', label: 'Put in order', hint: 'A set mixes word order with matching halves and a sentence to choose or fix.' },
 ];
 
 const GAP = '_____';
@@ -176,9 +209,7 @@ export function GrammarPage({
     setTopic(launch.topic);
     setSavedTopic(launch.topic);
     setTitle(launch.title);
-    const play = launch.items.map((item) => (
-      item.kind === 'order' ? { ...item, shuffled: presentOrderChunks(item.chunks, item.chunks.join('|')) } : { ...item, options: presentOptions(item.options, item.prompt) }
-    ));
+    const play = launch.items.map(asPlayItem);
     setItems(play);
     setChoices(play.map(() => ''));
     setPlaced(play.map(() => []));
@@ -215,9 +246,7 @@ export function GrammarPage({
         topic: topic.trim(),
       }, controller.signal);
       if (controller.signal.aborted) return;
-      const play = set.items.map((item) => (
-        item.kind === 'order' ? { ...item, shuffled: presentOrderChunks(item.chunks, item.chunks.join('|')) } : { ...item, options: presentOptions(item.options, item.prompt) }
-      ));
+      const play = set.items.map(asPlayItem);
       setItems(play);
       setTitle(set.title || grammarTitle(exercise));
       setSavedTopic(set.topic);
@@ -260,18 +289,11 @@ export function GrammarPage({
 
   const finish = () => {
     primeAudio();
-    const nextGrades = items.map((item, itemIndex) => {
-      if (item.kind === 'order') return gradeOrder(item, placedTexts(placed[itemIndex] ?? [], item.shuffled));
-      return gradeChoice(item, choices[itemIndex] ?? '');
-    });
+    const nextGrades = items.map((item, itemIndex) => playedGrade(item, choices[itemIndex] ?? '', placed[itemIndex] ?? []));
     setGrades(nextGrades);
     setCelebrate(true);
     setPhase('results');
-    const sourceItems = items.map((item) => (
-      item.kind === 'order'
-        ? { kind: 'order' as const, prompt: item.prompt, chunks: item.chunks, explanation: item.explanation }
-        : { kind: 'choice' as const, prompt: item.prompt, options: item.options, correctAnswer: item.correctAnswer, explanation: item.explanation }
-    ));
+    const sourceItems = items.map(storedItem);
     const record = grammarLessonRecord({
       level,
       exercise,
@@ -318,9 +340,7 @@ export function GrammarPage({
   };
 
   const retrySet = () => {
-    setItems((current) => current.map((item) => (
-      item.kind === 'order' ? { ...item, shuffled: presentOrderChunks(item.chunks, item.chunks.join('|')) } : { ...item, options: presentOptions(item.options, item.prompt) }
-    )));
+    setItems((current) => current.map((item) => asPlayItem(storedItem(item))));
     setChoices(items.map(() => ''));
     setPlaced(items.map(() => []));
     setIndex(0);
@@ -331,11 +351,7 @@ export function GrammarPage({
   const goNext = () => {
     if (!checked) {
       const item = items[index];
-      const right = item
-        ? item.kind === 'order'
-          ? gradeOrder(item, placedTexts(placed[index] ?? [], item.shuffled)).correct
-          : (choices[index] ?? '') === item.correctAnswer
-        : false;
+      const right = item ? playedGrade(item, choices[index] ?? '', placed[index] ?? []).correct : false;
       primeAudio();
       playEffect(right ? 'correct' : 'wrong', retro);
       setChecked(true);
@@ -400,11 +416,7 @@ export function GrammarPage({
                   level,
                   exercise,
                   topic: savedTopic,
-                  items: items.map((item) => (
-                    item.kind === 'choice'
-                      ? { kind: 'choice', prompt: item.prompt, options: item.options, correctAnswer: item.correctAnswer, explanation: item.explanation }
-                      : { kind: 'order', prompt: item.prompt, chunks: item.chunks.map((chunk) => chunk.text), explanation: item.explanation }
-                  )),
+                  items: items.map(storedItem),
                 },
               }),
             }}
@@ -473,13 +485,18 @@ export function GrammarPage({
   }
 
   if (phase === 'play' && current) {
-    const answered = current.kind === 'choice'
-      ? Boolean(choices[index])
-      : (placed[index]?.length ?? 0) === current.chunks.length;
+    const placedNow = placed[index] ?? [];
+    const answered = current.kind === 'choice' || current.kind === 'rewrite'
+      ? Boolean(choices[index]?.trim())
+      : current.kind === 'match'
+        ? placedNow.length === current.left.length
+        : placedNow.length === current.chunks.length;
     const orderState = current.kind === 'order'
-      ? { placed: placed[index] ?? [], pool: current.shuffled.filter((chunk) => !(placed[index] ?? []).includes(chunk.id)) }
+      ? { placed: placedNow, pool: current.shuffled.filter((chunk) => !placedNow.includes(chunk.id)) }
       : null;
     const chosen = current.kind === 'order' && orderState ? placedTexts(orderState.placed, current.shuffled) : [];
+    const matchPool = current.kind === 'match' ? current.shuffled.filter((text) => !placedNow.includes(text)) : [];
+    const checkedGrade = checked ? playedGrade(current, choices[index] ?? '', placedNow) : null;
     return (
       <div className="phase2-enter mx-auto w-full max-w-2xl">
         {onBack && <BackButton onClick={leaveGrammar} label={grammarBackLabel} />}
@@ -492,9 +509,10 @@ export function GrammarPage({
           <div className="mt-1 h-2.5 w-full rounded-full bg-slate-300 dark:bg-slate-600">
             <div className="h-2.5 rounded-full bg-blue-700" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
           </div>
+          <p className="mt-4 text-sm font-bold uppercase tracking-wide text-blue-800 dark:text-blue-200">{grammarFormatLabel(current)}</p>
           {current.kind === 'choice' ? (
             <>
-              <h2 className={`grammar-prompt mb-6 mt-6 font-semibold ${fontClass}`}><LookupText text={current.prompt} /></h2>
+              <h2 className={`grammar-prompt mb-6 mt-3 font-semibold ${fontClass}`}><LookupText text={current.prompt} /></h2>
               <div className="space-y-3">
                 {current.options.map((option, optionIndex) => {
                   const selectedOption = choices[index] === option;
@@ -520,9 +538,70 @@ export function GrammarPage({
                 })}
               </div>
             </>
+          ) : current.kind === 'rewrite' ? (
+            <>
+              <h2 className={`grammar-prompt mb-4 mt-3 font-semibold ${fontClass}`}><LookupText text={current.prompt} /></h2>
+              <p className="text-base">Use this word: <span className="font-bold">{current.keyword}</span></p>
+              <label className="mt-3 block text-sm font-semibold" htmlFor="grammar-rewrite">Type the new sentence</label>
+              <textarea
+                id="grammar-rewrite"
+                value={choices[index] ?? ''}
+                disabled={checked}
+                rows={3}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setChoices((currentChoices) => currentChoices.map((value, choiceIndex) => choiceIndex === index ? next : value));
+                }}
+                className={`mt-1 w-full rounded-lg border-2 border-slate-500 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-300 dark:bg-slate-900 dark:text-slate-50 ${fontClass}`}
+              />
+            </>
+          ) : current.kind === 'match' ? (
+            <>
+              <h2 className={`grammar-prompt mb-4 mt-3 font-semibold ${fontClass}`}><LookupText text={current.prompt} /></h2>
+              <p className="text-base">Tap an ending for each start, in order.</p>
+              <ol className="mt-3 space-y-2">
+                {current.left.map((part, partIndex) => (
+                  <li key={part} className={`rounded-lg border-2 border-slate-300 px-3 py-2 dark:border-slate-500 ${fontClass}`}>
+                    <span className="font-semibold">{partIndex + 1}.</span> <LookupText text={part} />
+                    <span className="mt-1 block text-slate-700 dark:text-slate-200">{placedNow[partIndex] ? <LookupText text={placedNow[partIndex]} /> : 'Ending…'}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  disabled={checked || placedNow.length === 0}
+                  onClick={() => setPlaced((currentPlaced) => currentPlaced.map((ids, placeIndex) => placeIndex === index ? ids.slice(0, -1) : ids))}
+                  className="rounded-lg border-2 border-slate-700 px-4 py-2 text-base font-semibold disabled:opacity-50 dark:border-slate-200"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  disabled={checked || placedNow.length === 0}
+                  onClick={() => setPlaced((currentPlaced) => currentPlaced.map((ids, placeIndex) => placeIndex === index ? [] : ids))}
+                  className="rounded-lg border-2 border-slate-700 px-4 py-2 text-base font-semibold disabled:opacity-50 dark:border-slate-200"
+                >
+                  Reset
+                </button>
+              </div>
+              <div className="mt-4 space-y-2">
+                {matchPool.map((text) => (
+                  <button
+                    key={text}
+                    type="button"
+                    disabled={checked}
+                    onClick={() => setPlaced((currentPlaced) => currentPlaced.map((ids, placeIndex) => placeIndex === index ? [...ids, text] : ids))}
+                    className={`grammar-option w-full rounded-lg border-2 border-slate-400 bg-white px-4 py-3 text-left font-semibold hover:bg-slate-100 dark:border-slate-400 dark:bg-slate-700 dark:hover:bg-slate-600 ${fontClass}`}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            </>
           ) : (
             <>
-              <h2 className={`grammar-prompt mb-4 mt-6 font-semibold ${fontClass}`}><LookupText text={current.prompt} /></h2>
+              <h2 className={`grammar-prompt mb-4 mt-3 font-semibold ${fontClass}`}><LookupText text={current.prompt} /></h2>
               <p className="text-base">Tap the parts in the right order.</p>
               <div className="mt-3 min-h-16 rounded-lg border-2 border-dashed border-slate-400 p-3 dark:border-slate-500">
                 {chosen.length === 0 && <p className="text-slate-600 dark:text-slate-300">Your order will appear here.</p>}
@@ -587,18 +666,15 @@ export function GrammarPage({
           >
             {grammarAdvanceLabel(checked, index >= items.length - 1)}
           </button>
-          {checked && current.kind === 'choice' && (
+          {checked && checkedGrade && (
             <div className="mt-4 rounded-lg border-2 border-slate-400 p-4 text-base" role="status">
-              <p className="font-bold">{answerStatus(choices[index] === current.correctAnswer, current.correctAnswer)}</p>
+              <p className="font-bold">{current.kind === 'choice'
+                ? answerStatus(checkedGrade.correct, current.correctAnswer)
+                : checkedGrade.correct
+                  ? 'Correct.'
+                  : `Incorrect. ${checkedGrade.correctAnswer}`}</p>
               <p className="mt-2"><span className="font-semibold">Why: </span>{current.explanation}</p>
-              <SpanishWhy text={`${answerStatus(choices[index] === current.correctAnswer, current.correctAnswer)} ${current.explanation}`} />
-            </div>
-          )}
-          {checked && current.kind === 'order' && (
-            <div className="mt-4 rounded-lg border-2 border-slate-400 p-4 text-base" role="status">
-              <p className="font-bold">{gradeOrder(current, chosen).correct ? 'Correct.' : 'Incorrect. Read the parts in the order below.'}</p>
-              <p className="mt-2"><span className="font-semibold">Why: </span>{current.explanation}</p>
-              <SpanishWhy text={`${gradeOrder(current, chosen).correct ? 'Correct.' : 'Incorrect. Read the parts in the order below.'} ${current.explanation}`} />
+              <SpanishWhy text={`${checkedGrade.correct ? 'Correct.' : 'Incorrect.'} ${current.explanation}`} />
             </div>
           )}
         </div>
