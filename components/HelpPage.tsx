@@ -311,6 +311,15 @@ export function HelpPage({ audience = 'academy' }: { audience?: 'academy' | 'lea
                   <p className="mt-2 text-base leading-relaxed text-slate-700 dark:text-slate-200">
                     <HelpText value={step.body} />
                   </p>
+                  <img
+                    src={step.image}
+                    alt={step.imageAlt}
+                    width={step.imageWidth}
+                    height={step.imageHeight}
+                    loading="lazy"
+                    decoding="async"
+                    className="mt-4 h-auto w-full rounded-xl border border-slate-300 dark:border-slate-500"
+                  />
                 </div>
               </div>
             </li>
