@@ -805,10 +805,14 @@ function readPromptObject(bodyText: string | null | undefined): Record<string, u
 function readGrammarRequest(bodyText: string | null | undefined): GrammarRequest | null {
   const raw = readPromptObject(bodyText);
   if (!raw || raw.mode !== 'grammar') return null;
+  const targets = Array.isArray(raw.targets)
+    ? raw.targets.filter((item): item is string => typeof item === 'string').map((item) => item.replace(/[\n\r"]/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, 12)
+    : [];
   return {
     level: grammarLevel(raw.level),
     exercise: grammarExercise(raw.exercise),
     topic: String(raw.topic ?? '').replace(/[\n\r"]/g, ' ').trim().slice(0, 80),
+    ...(targets.length ? { targets } : {}),
   };
 }
 
