@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { claimUsername } from '../usernameClaim';
 import { profileHandle } from '../profileHandle';
+import { encodeShare, type ShareCard } from '../shareChallenge';
 import { publishShareLink } from '../shareStore';
 
-export type ShareLink = { line: string; url: string };
+export type ShareLink = { line: string; url: string } | { line: string; card: ShareCard };
 
 /** Share stays closed until the learner has a saved unique @. Nothing is sent by this site. */
 export function ShareMenu({
@@ -43,20 +44,29 @@ export function ShareMenu({
     setPrepared(false);
     void run().finally(() => setPrepared(true));
   }, [open, saved]);
-  const local = open && saved && prepared ? linkFor(saved) : null;
-  const [ready, setReady] = useState<ShareLink | null>(null);
+  const offer = open && saved && prepared ? linkFor(saved) : null;
+  const offerKey = !offer ? '' : 'url' in offer ? offer.url : encodeShare(offer.card);
+  const offerRef = useRef(offer);
+  offerRef.current = offer;
+  const [ready, setReady] = useState<{ line: string; url: string } | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!local) {
+    const current = offerRef.current;
+    if (!current) {
       setReady(null);
+      setFailed(false);
       return undefined;
     }
     let ignore = false;
     setReady(null);
-    void publishShareLink(local).then((next) => {
-      if (!ignore) setReady(next);
+    setFailed(false);
+    void publishShareLink(current).then((next) => {
+      if (ignore) return;
+      if (next) setReady(next);
+      else setFailed(true);
     });
     return () => { ignore = true; };
-  }, [local?.url]);
+  }, [offerKey]);
   const whatsApp = ready ? `https://wa.me/?text=${encodeURIComponent(`${ready.line}\n${ready.url}`)}` : '';
   const email = ready ? `mailto:?subject=${encodeURIComponent('Can you beat my English score?')}&body=${encodeURIComponent(`${ready.line}\n\n${ready.url}`)}` : '';
   const native = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -105,11 +115,13 @@ export function ShareMenu({
         </form>
       )}
       {open && saved && !prepared && <p className="mt-2 text-base">Preparing the audio...</p>}
-      {open && saved && prepared && !local && <p className="mt-2 text-base">This exercise is too long to share as a link.</p>}
-      {open && saved && prepared && local && !ready && <p className="mt-2 text-base">Making the link...</p>}
+      {open && saved && prepared && !offer && <p className="mt-2 text-base">This exercise is too long to share as a link.</p>}
+      {open && saved && prepared && offer && !ready && !failed && <p className="mt-2 text-base">Making the link...</p>}
+      {failed && <p className="mt-2 text-base" role="alert">The link could not be saved. Try again.</p>}
       {open && ready && (
         <div className="mt-2 flex flex-col gap-2">
           <p className="text-base">{ready.line}</p>
+          <a href={ready.url} className="break-all text-base underline">{ready.url}</a>
           {native && (
             <button
               type="button"

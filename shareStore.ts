@@ -4,12 +4,9 @@ import { decodeShare, publicLesson, type ShareCard } from './shareChallenge';
 
 const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Store the exercise and return /s/<id>. The hash link remains if the table is missing. */
-export async function publishShareLink(link: { line: string; url: string }): Promise<{ line: string; url: string }> {
-  const token = link.url.split('#')[1] ?? '';
-  const card = decodeShare(token);
+async function storeSharedCard(line: string, card: ShareCard): Promise<{ line: string; url: string } | null> {
   const supabase = getSupabase();
-  if (!card || !supabase) return link;
+  if (!supabase || typeof window === 'undefined') return null;
   const { data, error } = await supabase.rpc('create_shared_exercise', {
     p_handle: card.handle.replace(/^@/, ''),
     p_score: card.percent,
@@ -18,7 +15,27 @@ export async function publishShareLink(link: { line: string; url: string }): Pro
     p_sender_total: card.senderTotal,
     p_sender_seconds: card.senderSeconds,
   });
-  if (error || typeof data !== 'string' || !SHARE_ID.test(data)) return link;
+  if (error || typeof data !== 'string' || !SHARE_ID.test(data)) return null;
+  return { line, url: `${window.location.origin.replace(/\/+$/, '')}/s/${data}` };
+}
+
+/** Store the exercise and return /s/<id>. A short hash link remains if the table is missing. A card that cannot fit in a URL needs the table. */
+export async function publishShareLink(link: { line: string; url?: string; card?: ShareCard }): Promise<{ line: string; url: string } | null> {
+  if (link.card && !link.url) return storeSharedCard(link.line, link.card);
+  if (!link.url) return null;
+  const token = link.url.split('#')[1] ?? '';
+  const card = decodeShare(token);
+  const supabase = getSupabase();
+  if (!card || !supabase) return { line: link.line, url: link.url };
+  const { data, error } = await supabase.rpc('create_shared_exercise', {
+    p_handle: card.handle.replace(/^@/, ''),
+    p_score: card.percent,
+    p_payload: card,
+    p_sender_correct: card.senderCorrect,
+    p_sender_total: card.senderTotal,
+    p_sender_seconds: card.senderSeconds,
+  });
+  if (error || typeof data !== 'string' || !SHARE_ID.test(data)) return { line: link.line, url: link.url };
   const base = link.url.slice(0, link.url.indexOf('/share#'));
   return { line: link.line, url: `${base}/s/${data}` };
 }
