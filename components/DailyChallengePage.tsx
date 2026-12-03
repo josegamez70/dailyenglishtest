@@ -12,6 +12,7 @@ import { ShareMenu } from './ShareMenu';
 import { buildShareLink } from '../shareChallenge';
 import { termKey } from '../vocabulary';
 import { getVocabularyState, loadVocabulary, savedTermSet, saveVocabularyWord, subscribeVocabulary } from '../vocabularyStore';
+import { holdScroll } from '../holdScroll';
 
 type PartId = 'reading' | 'listening' | 'grammar';
 
@@ -116,7 +117,7 @@ function ChoiceList({
     <div className="mt-2 flex flex-col gap-2">
       {options.map((option) => (
         <label key={option} className="flex min-h-11 items-start gap-2 border-2 border-slate-900 bg-white px-3 py-2 text-base text-slate-900">
-          <input type="radio" name={name} checked={value === option} onChange={() => onChange(option)} />
+          <input type="radio" name={name} checked={value === option} onMouseDown={(event) => event.preventDefault()} onChange={() => holdScroll(() => onChange(option))} />
           <span>{option}</span>
         </label>
       ))}
