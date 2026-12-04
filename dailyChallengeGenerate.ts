@@ -10,6 +10,20 @@ import { readingCatalogTopics, type ReadingBankPiece } from './exerciseBank.ts';
 
 export type GeneratedReading = FreshReading;
 
+export type ReadingAttempt = {
+  attempt: number;
+  ok: boolean;
+  problems: string[];
+};
+
+function modelProblem(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  if (/deadline/i.test(message)) return 'deadline';
+  if (/too long|CLIENT_TIMEOUT|504/i.test(message)) return 'timeout';
+  if (/busy|429|503/i.test(message)) return 'busy';
+  return 'model';
+}
+
 function labelFor(value: string): string {
   return readingCatalogTopics().find((topic) => topic.value === value)?.label ?? value;
 }
@@ -35,8 +49,9 @@ export async function generateDailyReading(input: {
   avoidTopics: readonly string[];
   complete: (prompt: string) => Promise<string>;
   attempts?: number;
-}): Promise<{ ok: true; reading: GeneratedReading } | { ok: false; problems: string[] }> {
+}): Promise<{ ok: true; reading: GeneratedReading; attempts: ReadingAttempt[] } | { ok: false; problems: string[]; attempts: ReadingAttempt[] }> {
   const attempts = input.attempts ?? CHALLENGE_FRESH_ATTEMPTS;
+  const tried: ReadingAttempt[] = [];
   let problems: string[] = [];
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     let raw = '';
@@ -47,23 +62,37 @@ export async function generateDailyReading(input: {
         avoidTitles: input.avoidTitles,
         problems,
       }));
-    } catch {
-      problems = ['model'];
+    } catch (error) {
+      problems = [modelProblem(error)];
+      tried.push({ attempt: attempt + 1, ok: false, problems });
+      console.log(JSON.stringify({ dailyChallenge: 'attempt', level: input.level, attempt: attempt + 1, ok: false, problems }));
       continue;
     }
     const piece = parseFreshReading(raw, input.level, input.topic);
     if (!piece) {
       problems = ['json'];
+      tried.push({ attempt: attempt + 1, ok: false, problems });
+      console.log(JSON.stringify({ dailyChallenge: 'attempt', level: input.level, attempt: attempt + 1, ok: false, problems }));
       continue;
     }
     problems = challengeReadingProblems(piece, { titles: input.avoidTitles, topics: input.avoidTopics });
-    if (problems.length) continue;
+    if (problems.length) {
+      const listed = problems.slice(0, 8);
+      tried.push({ attempt: attempt + 1, ok: false, problems: listed });
+      console.log(JSON.stringify({ dailyChallenge: 'attempt', level: input.level, attempt: attempt + 1, ok: false, problems: listed }));
+      problems = listed;
+      continue;
+    }
     const reading = publish(piece);
     if (!reading) {
       problems = ['two paragraphs'];
+      tried.push({ attempt: attempt + 1, ok: false, problems });
+      console.log(JSON.stringify({ dailyChallenge: 'attempt', level: input.level, attempt: attempt + 1, ok: false, problems }));
       continue;
     }
-    return { ok: true, reading };
+    tried.push({ attempt: attempt + 1, ok: true, problems: [] });
+    console.log(JSON.stringify({ dailyChallenge: 'attempt', level: input.level, attempt: attempt + 1, ok: true, problems: [] }));
+    return { ok: true, reading, attempts: tried };
   }
-  return { ok: false, problems };
+  return { ok: false, problems, attempts: tried };
 }

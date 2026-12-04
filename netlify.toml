@@ -250,3 +250,11 @@
 # The Monday exercise-bank refill generates many grammar sets. This file is a background function.
 [functions."exercise-bank-refill-background"]
   timeout = 900
+
+# Three readings, each with retries. A background function, so the caller gets 202.
+[functions."daily-challenge-generate-background"]
+  timeout = 900
+
+# One reading, returned in the response. Stays under the synchronous limit.
+[functions."daily-challenge-dry-run"]
+  timeout = 26

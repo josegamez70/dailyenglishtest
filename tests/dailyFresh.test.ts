@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { challengeReadingProblems, freshTopic, freshWindow } from '../challengeFresh.ts';
+import { challengeReadingProblems, freshReadingPrompt, freshTopic, freshWindow, parseFreshReading } from '../challengeFresh.ts';
 import { generateDailyReading } from '../dailyChallengeGenerate.ts';
 import { CHALLENGE_DEDUP_AFTER } from '../challengePick.ts';
 import type { ReadingBankPiece } from '../exerciseBank.ts';
@@ -89,5 +89,60 @@ test('the topic avoids ones used in the last 60 days, and 4 December stays on th
     if (!generated.ok) return;
     assert.equal(generated.reading.title, piece.title);
     assert.match(generated.reading.story, /shopkeeper counted 1 winter heaters/);
+    assert.equal(generated.attempts.length, 1);
+    assert.equal(generated.attempts[0].ok, true);
   }
+});
+
+test('a supporting sentence without its period still matches the story', () => {
+  const piece = samplePiece();
+  const raw = JSON.stringify({
+    title: piece.title,
+    story: piece.story,
+    vocabulary: piece.vocabulary,
+    quiz: piece.quiz.map((item) => ({ ...item, supportingSentence: item.supportingSentence.replace(/\.$/, '') })),
+  });
+  const parsed = parseFreshReading(raw, 'B1', { value: 'economy_finance', label: 'Economy / Finance' });
+  assert.ok(parsed);
+  if (!parsed) return;
+  assert.equal(parsed.quiz[0].supportingSentence.endsWith('.'), true);
+  assert.deepEqual(challengeReadingProblems(parsed, { titles: [], topics: [] }), []);
+});
+
+test('a rejected draft is logged by its problem names and the next draft can pass', async () => {
+  const piece = samplePiece();
+  const good = JSON.stringify({ title: piece.title, story: piece.story, vocabulary: piece.vocabulary, quiz: piece.quiz });
+  let calls = 0;
+  const generated = await generateDailyReading({
+    level: 'B1',
+    topic: { value: 'economy_finance', label: 'Economy / Finance' },
+    avoidTitles: [],
+    avoidTopics: [],
+    attempts: 2,
+    complete: async () => {
+      calls += 1;
+      return calls === 1 ? '{' : good;
+    },
+  });
+  assert.equal(generated.ok, true);
+  assert.equal(generated.attempts[0].ok, false);
+  assert.deepEqual(generated.attempts[0].problems, ['json']);
+  assert.equal(generated.attempts[1].ok, true);
+});
+
+test('the dry-run endpoint returns the reading and does not write a row', () => {
+  const prompt = freshReadingPrompt({ level: 'C1', topic: { value: 'science', label: 'Science' }, avoidTitles: [] });
+  assert.match(prompt, /exactly two paragraphs/);
+  assert.match(prompt, /18 sentences/);
+  assert.match(prompt, /400 to 450 words/);
+  const dry = readFileSync(new URL('../api/daily-challenge-dry-run.ts', import.meta.url), 'utf8');
+  const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
+  assert.match(dry, /wrote: false/);
+  assert.match(dry, /x-daily-challenge-secret/);
+  assert.equal(dry.includes('daily_challenges'), false);
+  assert.match(toml, /\[functions\."daily-challenge-dry-run"\]\n  timeout = 26/);
+  assert.match(toml, /\[functions\."daily-challenge-generate-background"\]\n  timeout = 900/);
+  const background = readFileSync(new URL('../api/daily-challenge-generate-background.ts', import.meta.url), 'utf8');
+  assert.match(background, /dailyChallenge: 'dry-run'/);
+  assert.match(background, /wrote: false/);
 });

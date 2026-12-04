@@ -68,6 +68,62 @@ function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
+function plain(value: string): string {
+  return value.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\u00a0/g, ' ');
+}
+
+function tidyStory(story: string): string {
+  const clean = plain(story).replace(/\r\n/g, '\n').trim();
+  const parts = clean
+    .split(/\n\s*\n/)
+    .map((part) => part.replace(/[ \t]+/g, ' ').replace(/ *\n */g, ' ').trim())
+    .filter(Boolean);
+  return parts.join('\n\n');
+}
+
+function looseSentence(value: string): string {
+  return value.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/g, '').toLowerCase();
+}
+
+/** Pull supporting sentences and answers onto the story so a near miss still counts. */
+export function fitFreshPiece(piece: ReadingBankPiece): ReadingBankPiece {
+  const story = tidyStory(piece.story);
+  const sentences = story.split(/(?<=[.!?])\s+/).map((item) => item.trim()).filter(Boolean);
+  const quiz = piece.quiz.map((item) => {
+    const options = item.options.map((option) => option.replace(/\s+/g, ' ').trim());
+    let correct = item.correctAnswer.replace(/\s+/g, ' ').trim();
+    const same = options.find((option) => option.toLowerCase() === correct.toLowerCase());
+    if (same) correct = same;
+    let support = plain(item.supportingSentence).replace(/\s+/g, ' ').trim();
+    if (!sentences.includes(support)) {
+      const key = looseSentence(support);
+      const found = key ? sentences.find((sentence) => looseSentence(sentence) === key) : undefined;
+      if (found) support = found;
+    }
+    return {
+      ...item,
+      options,
+      correctAnswer: correct,
+      supportingSentence: support,
+      question: item.question.replace(/\s+/g, ' ').trim(),
+      explanation: item.explanation.replace(/\s+/g, ' ').trim(),
+    };
+  });
+  const storyLower = story.toLowerCase();
+  const vocabulary = piece.vocabulary
+    .map((item) => ({
+      word: item.word.replace(/\s+/g, ' ').trim(),
+      definition: item.definition.replace(/\s+/g, ' ').trim(),
+    }))
+    .filter((item) => item.word && storyLower.includes(item.word.toLowerCase()));
+  return {
+    ...piece,
+    story,
+    quiz,
+    vocabulary: vocabulary.length >= 6 ? vocabulary.slice(0, 6) : piece.vocabulary,
+  };
+}
+
 export function parseFreshReading(raw: string, level: 'B1' | 'B2' | 'C1', topic: { value: string; label: string }): ReadingBankPiece | null {
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
@@ -100,12 +156,12 @@ export function parseFreshReading(raw: string, level: 'B1' | 'B2' | 'C1', topic:
     return [{
       question: text(row.question, 240),
       options,
-      correctAnswer: text(row.correctAnswer, 160),
-      explanation: text(row.explanation, 400),
-      supportingSentence: text(row.supportingSentence, 400),
+      correctAnswer: text(row.correctAnswer ?? row.correct_answer ?? row.answer, 160),
+      explanation: text(row.explanation, 240),
+      supportingSentence: text(row.supportingSentence ?? row.supporting_sentence, 400),
     }];
   });
-  return { level, topic: topic.value, title, story, vocabulary, quiz };
+  return fitFreshPiece({ level, topic: topic.value, title, story, vocabulary, quiz });
 }
 
 export function freshReadingPrompt(input: {
@@ -115,17 +171,22 @@ export function freshReadingPrompt(input: {
   problems?: readonly string[];
 }): string {
   const [low, high] = WORDS[input.level];
+  const sentences = input.level === 'B1' ? 10 : input.level === 'B2' ? 14 : 18;
   const avoided = input.avoidTitles.map(freshKey).filter(Boolean).slice(0, 40).join('; ');
-  const fix = input.problems?.length ? `\nFix these problems: ${input.problems.slice(0, 8).join('; ')}.` : '';
+  const fix = input.problems?.length ? `Fix these problems from the previous draft: ${input.problems.slice(0, 8).join('; ')}.` : '';
   return [
     `Write one new English reading for Daily English Test.`,
     `Level: ${lessonBandName(input.level)} (${input.level}).`,
     `Topic: ${input.topic.label}.`,
-    `The story must be ${low} to ${high} words and exactly two paragraphs, separated by one blank line.`,
-    `Then write exactly 5 multiple-choice questions.`,
-    `Each supportingSentence must be one complete sentence copied from the story, ending with a period, and all 5 sentences must come from those two paragraphs.`,
-    `Each question has exactly 4 different options, and correctAnswer is one of them.`,
-    `Include 6 vocabulary items whose word appears in the story.`,
+    `The story is exactly two paragraphs, separated by one blank line, and no other blank line.`,
+    `Write ${sentences} sentences in all, about ${Math.round((low + high) / 2 / sentences)} words each, so the total is ${low} to ${high} words.`,
+    `End every sentence with a period. Do not use quotation marks.`,
+    `Then write exactly 5 multiple-choice questions. Each question is at least 12 characters.`,
+    `Each supportingSentence is one complete sentence copied from the story, including the final period. Do not paraphrase. All 5 come from those two paragraphs.`,
+    `Each question has exactly 4 different options. correctAnswer is copied from those options.`,
+    `explanation is one short sentence, under 20 words.`,
+    `Include exactly 6 vocabulary items. Copy each word from the story. Do not change singular or plural.`,
+    `The title is 8 to 80 characters.`,
     avoided ? `Do not reuse these titles: ${avoided}.` : '',
     `Return only JSON with keys title, story, vocabulary, quiz.`,
     `vocabulary items have word and definition. quiz items have question, options, correctAnswer, explanation, supportingSentence.`,

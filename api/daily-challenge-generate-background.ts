@@ -47,20 +47,24 @@ export const handler = async (event: HandlerEvent) => {
       attempts: 2,
       complete: (prompt) => generateLessonJson(apiKey, prompt, Date.now() + 50000),
     });
-    if (!generated.ok) {
-      return { statusCode: 200, body: JSON.stringify({ ok: false, problems: generated.problems, source: 'dry-run' }) };
-    }
-    return {
-      statusCode: 200,
-      body: JSON.stringify({
-        ok: true,
-        source: 'dry-run',
-        level,
-        title: generated.reading.title,
-        topic: generated.reading.topicLabel,
-        start: generated.reading.story.slice(0, 180),
-      }),
+    const report = {
+      ok: generated.ok,
+      wrote: false,
+      source: 'dry-run',
+      level,
+      title: generated.ok ? generated.reading.title : '',
+      topic: generated.ok ? generated.reading.topicLabel : topic.label,
+      story: generated.ok ? generated.reading.story : '',
+      quiz: generated.ok ? generated.reading.quiz.map((item) => ({
+        question: item.question,
+        options: item.options,
+        correctAnswer: item.correctAnswer,
+      })) : [],
+      problems: generated.ok ? [] : generated.problems,
+      attempts: generated.attempts,
     };
+    console.log(JSON.stringify({ dailyChallenge: 'dry-run', ...report }));
+    return { statusCode: 200, body: JSON.stringify(report) };
   }
   const day = todayMadrid();
   if (day <= CHALLENGE_DEDUP_AFTER) {
