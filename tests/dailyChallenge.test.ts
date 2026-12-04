@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bankChallengeIndex, readingChallengeIndex } from '../exerciseBank.ts';
-import { challengeRank, challengeVocabulary, firstChallengeItems, listeningLevelForChallenge, pickChallengeRow, presentChallenge, readingChallengeSlice } from '../dailyChallenge.ts';
+import { pickChallengeRow } from '../challengePick.ts';
+import { challengeRank, challengeVocabulary, firstChallengeItems, listeningLevelForChallenge, presentChallenge, readingChallengeSlice } from '../dailyChallenge.ts';
 import { presentBoard } from '../scoreboard.ts';
 import { shiftMadridDay } from '../tasks.ts';
 

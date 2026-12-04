@@ -11,7 +11,6 @@ import {
   gradeQuestions,
   listeningLevelForChallenge,
   challengeVocabulary,
-  pickChallengeRow,
   readingChallengeSlice,
   todayMadrid,
   type ChallengeLevel,
@@ -19,6 +18,7 @@ import {
 } from '../dailyChallenge.ts';
 import { presentChunks, presentOptions, type GrammarExerciseType, type GrammarLevel } from '../grammarSet.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
+import { pickChallengeRow } from '../challengePick.ts';
 import { levelAccess } from '../levelProgress.ts';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks.ts';
 
