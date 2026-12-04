@@ -688,6 +688,11 @@ function readUpstream(error: unknown, model?: string): UpstreamFailure {
   return { status, message, model };
 }
 
+/** Same model loop, token cap, and thinking settings as a live lesson. */
+export function generateLessonJson(apiKey: string, prompt: string, deadline: number): Promise<string> {
+  return generateRaw(apiKey, prompt, deadline, 8192);
+}
+
 async function generateRaw(
   apiKey: string,
   prompt: string,

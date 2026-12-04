@@ -18,7 +18,9 @@ import {
 } from '../dailyChallenge.ts';
 import { presentChunks, presentOptions, type GrammarExerciseType, type GrammarLevel } from '../grammarSet.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
-import { pickChallengeRow } from '../challengePick.ts';
+import { CHALLENGE_DEDUP_AFTER, pickChallengeRow } from '../challengePick.ts';
+import { freshWindow } from '../challengeFresh.ts';
+import { ensureDailyReading, geminiKey, type StoredReading } from '../dailyChallengeStore.ts';
 import { levelAccess } from '../levelProgress.ts';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks.ts';
 
@@ -145,7 +147,37 @@ function grammarOf(row: BankRow) {
   };
 }
 
-async function piecesFor(admin: SupabaseClient, day: string, level: ChallengeLevel) {
+function bankReading(day: string, level: ChallengeLevel, rows: BankRow[]) {
+  const row = pickChallengeRow({
+    day,
+    level,
+    kind: 'reading',
+    rows,
+    id: (item) => item.content_hash,
+    usable: (item) => readingOf(item) != null,
+  });
+  return row ? readingOf(row) : null;
+}
+
+function recentReadingAvoid(day: string, level: ChallengeLevel, rows: BankRow[]): { titles: string[]; topics: string[] } {
+  const titles: string[] = [];
+  const topics: string[] = [];
+  for (const older of freshWindow(day)) {
+    if (older > CHALLENGE_DEDUP_AFTER) continue;
+    const piece = bankReading(older, level, rows);
+    if (!piece) continue;
+    titles.push(piece.title);
+    topics.push(piece.topic);
+  }
+  return { titles, topics };
+}
+
+export async function piecesFor(
+  admin: SupabaseClient,
+  day: string,
+  level: ChallengeLevel,
+  fresh: { apiKey: string; attempts: number; deadline: number },
+) {
   const [readingRows, listeningRows, grammarRows] = await Promise.all([
     pool(admin, 'reading', level),
     pool(admin, 'listening', listeningLevelForChallenge(level)),
@@ -155,14 +187,20 @@ async function piecesFor(admin: SupabaseClient, day: string, level: ChallengeLev
   // Short practice texts stay out of this pool. The index is then the same as it was
   // when every reading row was a long piece, so today and tomorrow do not move.
   const longReadings = readingRows.filter((row) => readingWordCount(row) >= 200);
-  const readingRow = pickChallengeRow({
+  const fallback = bankReading(day, level, longReadings);
+  const avoid = recentReadingAvoid(day, level, longReadings);
+  const ensured = await ensureDailyReading({
+    admin,
     day,
     level,
-    kind: 'reading',
-    rows: longReadings,
-    id: (row) => row.content_hash,
-    usable: (row) => readingOf(row) != null,
+    apiKey: fresh.apiKey,
+    avoidTitles: avoid.titles,
+    avoidTopics: avoid.topics,
+    bank: fallback as StoredReading | null,
+    attempts: fresh.attempts,
+    deadline: fresh.deadline,
   });
+  const reading = ensured.reading ?? fallback;
   const listeningRow = pickChallengeRow({
     day,
     level,
@@ -183,7 +221,7 @@ async function piecesFor(admin: SupabaseClient, day: string, level: ChallengeLev
     usable: (row) => grammarOf(row) != null,
   });
   return {
-    reading: readingRow ? readingOf(readingRow) : null,
+    reading,
     listening,
     grammar: grammarRow ? grammarOf(grammarRow) : null,
   };
@@ -338,7 +376,11 @@ export default async (req: Request) => {
     });
   }
 
-  const built = await piecesFor(admin, day, level);
+  const built = await piecesFor(admin, day, level, {
+    apiKey: geminiKey(env),
+    attempts: 2,
+    deadline: Date.now() + 18000,
+  });
   if (!built || !built.reading || !built.listening || !built.grammar) {
     return json(200, { ok: false, message: "Today's challenge is not ready yet." });
   }
