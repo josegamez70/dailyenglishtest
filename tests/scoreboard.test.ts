@@ -159,6 +159,7 @@ test('a pending yesterday row keeps the public alias', () => {
   assert.equal(withRemoteAlias(local, 'Learner A3BF').alias, 'Learner A3BF');
   assert.equal(withRemoteAlias(local, 'person@example.com').alias, 'You');
   assert.equal(publicAlias('  Ana  '), 'Ana');
+  assert.equal(publicAlias('@jmgamezBest', true), '@jmgamezBest');
   assert.equal(publicAlias('ana@example.com', true), 'You');
   assert.equal(publicAlias('', false), 'Learner');
   for (const row of [...demoRows('all'), ...demoRows('daily')]) {
@@ -207,7 +208,7 @@ test('the scoreboard page and the unapplied migration stay read-only', () => {
   assert.equal(scoreboardPeriodChoice('challenge'), 'challenge');
   assert.equal(scoreboardViewFromBrowser(), 'daily');
   assert.equal(page.includes('account.email'), false);
-  assert.match(page, /Your display name from Profile is shown/);
+  assert.match(page, /Your username is shown/);
   assert.equal(page.includes('Only a chosen alias is shown'), false);
   assert.match(page, /scoreboard_board_level/);
   const names = readFileSync(new URL('../supabase/migrations/20261203_public_display_name.sql', import.meta.url), 'utf8');
@@ -250,6 +251,7 @@ test('the scoreboard page and the unapplied migration stay read-only', () => {
   assert.equal(sql.includes('test_results'), true);
   assert.equal(/update\s+public\.test_results/i.test(sql), false);
   assert.equal(sql.includes('email'), false);
-  assert.match(app, /displayName=\{account\.displayName\}/);
+  assert.match(app, /displayName=\{publicName\}/);
+  assert.match(app, /const publicName = account.handle/);
   assert.equal(app.includes('ScoreboardPage displayName={account.email}'), false);
 });

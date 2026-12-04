@@ -64,6 +64,7 @@ export function useAccount() {
   const [speed, setSpeed] = useState(1);
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [academyRole, setAcademyRole] = useState<'owner' | 'student' | null>(null);
   const [academyName, setAcademyName] = useState<string | null>(null);
   const [academyChecked, setAcademyChecked] = useState(false);
@@ -129,6 +130,7 @@ export function useAccount() {
       setAcademyName(null);
     }
     setAcademyChecked(true);
+    if (request === profileRequest.current) setProfileLoaded(true);
   }, [userId]);
 
   useEffect(() => {
@@ -143,21 +145,29 @@ export function useAccount() {
       const user = data.session?.user;
       setEmail(user?.email ?? null);
       setUserId(user?.id ?? null);
-      if (user) void refreshProfile(user.id);
+      if (user) {
+        setProfileLoaded(false);
+        void refreshProfile(user.id);
+      } else {
+        setProfileLoaded(true);
+      }
       setReady(true);
     });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       const user = session?.user;
       setEmail(user?.email ?? null);
       setUserId(user?.id ?? null);
-      if (user) void refreshProfile(user.id);
-      else {
+      if (user) {
+        setProfileLoaded(false);
+        void refreshProfile(user.id);
+      } else {
         setPlan(null);
         setLessonsUsed(0);
         setAcademyRole(null);
         setAcademyName(null);
         setAcademyChecked(false);
         setHandle('');
+        setProfileLoaded(true);
       }
     });
     return () => {
@@ -184,6 +194,7 @@ export function useAccount() {
     displayName,
     handle,
     setHandle,
+    profileLoaded,
     academyRole,
     academyName,
     academyChecked,

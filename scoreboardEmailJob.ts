@@ -11,6 +11,7 @@ import {
 import { madridDayKey, shiftMadridDay } from './tasks.ts';
 import { elapsedSeconds, type ChallengeLevel } from './dailyChallenge.ts';
 import { planScoreboardMail, type ChallengeMailPerson, type ScoreboardMailPerson, type ScoreboardMailRecipient } from './scoreboardEmail.ts';
+import { profileHandle } from './profileHandle.ts';
 import { rowFromAttempts, type ScoreAttempt } from './scoreboard.ts';
 
 export function scoreboardEmailsEnabled(env: EnvMap): boolean {
@@ -35,6 +36,7 @@ export type ScoreboardEmailPlan = {
 type ProfileRow = {
   id?: unknown;
   display_name?: unknown;
+  handle?: unknown;
   scoreboard_alias?: unknown;
   scoreboard_email_opt_out?: unknown;
 };
@@ -46,7 +48,9 @@ function adminClient(env: EnvMap): SupabaseClient | null {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-function chosenAlias(alias: string, displayName: string, userId: string): string {
+function chosenAlias(alias: string, displayName: string, userId: string, handle = ''): string {
+  const chosen = profileHandle(handle);
+  if (chosen) return chosen;
   const picked = alias.trim();
   if (picked && !picked.includes('@')) return picked.slice(0, 40);
   const name = displayName.trim();
@@ -62,7 +66,7 @@ export async function planScoreboardEmailJob(env: EnvMap = runtimeEnv()): Promis
   const [academies, members, profiles, results, sends, attempts, lessons, badges] = await Promise.all([
     admin.from('academies').select('id, name, owner_id'),
     admin.from('academy_members').select('academy_id, user_id'),
-    admin.from('profiles').select('id, display_name, scoreboard_alias, scoreboard_email_opt_out'),
+    admin.from('profiles').select('id, display_name, handle, scoreboard_alias, scoreboard_email_opt_out'),
     admin.from('test_results').select('user_id, mode, score, total, created_at'),
     admin.from('scoreboard_email_sends').select('user_id, madrid_day').eq('madrid_day', yesterday),
     admin.from('daily_challenge_attempts').select('user_id, level, correct, total, started_at, submitted_at').eq('madrid_day', yesterday).not('submitted_at', 'is', null),
@@ -131,7 +135,7 @@ export async function planScoreboardEmailJob(env: EnvMap = runtimeEnv()): Promis
   }
   const personFor = (userId: string): ScoreboardMailPerson => {
     const profile = profileById.get(userId);
-    const alias = chosenAlias(String(profile?.scoreboard_alias ?? ''), String(profile?.display_name ?? ''), userId);
+    const alias = chosenAlias(String(profile?.scoreboard_alias ?? ''), String(profile?.display_name ?? ''), userId, String(profile?.handle ?? ''));
     const row = rowFromAttempts(alias, attemptsByUser.get(userId) ?? [], 'yesterday', new Date(), false);
     return {
       userId,

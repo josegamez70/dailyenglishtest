@@ -1,4 +1,5 @@
 import { accessToken, getSupabase } from './auth';
+import { profileHandle } from './profileHandle';
 import { isMissingColumn, isMissingTable, readLessonMode, type LessonMode, type WrongAnswer } from './studyStore';
 
 export type OwnedAcademy = {
@@ -32,6 +33,7 @@ export type AcademyStudent = {
   userId: string;
   email: string;
   displayName: string;
+  handle: string;
   /** Profile default level. Empty when the column is not available yet. */
   profileLevel: string;
   joinedAt: string;
@@ -125,10 +127,13 @@ export async function loadAcademyStudents(academyId: string): Promise<{ students
   if (members.error) return { students: [], missing: isMissingTable(members.error) };
   const ids = (members.data ?? []).map((row) => String(row.user_id));
   if (!ids.length) return { students: [], missing: false };
-  const withLevel = await supabase.from('profiles').select('id, email, display_name, default_level').in('id', ids);
-  const profiles = withLevel.error && isMissingColumn(withLevel.error, 'default_level')
-    ? await supabase.from('profiles').select('id, email, display_name').in('id', ids)
+  const withLevel = await supabase.from('profiles').select('id, email, display_name, handle, default_level').in('id', ids);
+  const withName = withLevel.error && isMissingColumn(withLevel.error, 'handle')
+    ? await supabase.from('profiles').select('id, email, display_name, default_level').in('id', ids)
     : withLevel;
+  const profiles = withName.error && isMissingColumn(withName.error, 'default_level')
+    ? await supabase.from('profiles').select('id, email, display_name').in('id', ids)
+    : withName;
   if (profiles.error) return { students: [], missing: isMissingTable(profiles.error) };
   // Owners can read these rows. RLS hides every other academy.
   const withMode = await supabase
@@ -145,7 +150,7 @@ export async function loadAcademyStudents(academyId: string): Promise<{ students
     : withMode;
   if (tests.error) return { students: [], missing: isMissingTable(tests.error) };
   const profileById = new Map((profiles.data ?? []).map((row) => {
-    const record = row as { id?: unknown; email?: unknown; display_name?: unknown; default_level?: unknown };
+    const record = row as { id?: unknown; email?: unknown; display_name?: unknown; handle?: unknown; default_level?: unknown };
     return [String(record.id), record] as const;
   }));
   const testsByUser = new Map<string, StudentTest[]>();
@@ -171,7 +176,8 @@ export async function loadAcademyStudents(academyId: string): Promise<{ students
     return {
       userId,
       email: String(profile?.email ?? ''),
-      displayName: String(profile?.display_name ?? ''),
+      displayName: profileHandle(String(profile?.handle ?? '')) || String(profile?.display_name ?? ''),
+      handle: profileHandle(String(profile?.handle ?? '')),
       profileLevel: profile?.default_level == null ? '' : String(profile.default_level),
       joinedAt: String(member.joined_at ?? ''),
       tests: testsByUser.get(userId) ?? [],

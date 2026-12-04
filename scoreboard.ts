@@ -1,3 +1,4 @@
+import { profileHandle } from './profileHandle.ts';
 import { madridDayKey, shiftMadridDay } from './tasks.ts';
 
 export const SCOREBOARD_MIN = 3;
@@ -92,9 +93,14 @@ export function withRemoteAlias(local: ScoreRow, remoteAlias: string | undefined
   return { ...local, alias };
 }
 
-/** A public label. An email, or a blank name, never becomes the label. */
+/** A public label. A chosen @ is the name. An email never becomes the label. */
 export function publicAlias(displayName: string, self = false): string {
-  const name = displayName.trim().slice(0, 40);
+  const trimmed = displayName.trim();
+  if (trimmed.startsWith('@')) {
+    const handle = profileHandle(trimmed);
+    if (handle) return handle;
+  }
+  const name = trimmed.slice(0, 40);
   if (name && !name.includes('@')) return name;
   return self ? 'You' : 'Learner';
 }

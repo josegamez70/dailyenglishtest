@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { updateProfileSettings } from '../studyStore';
-import { displayNameError } from '../displayName';
+import { claimUsername, usernameAvailability } from '../usernameClaim';
+import { usernameFormatError, usernameToken } from '../profileHandle';
 import type { CefrLevel } from '../progressStats';
 import { normalizeCefr } from '../progressStats';
 import { AcademyProfileSection } from './AcademyProfileSection';
@@ -39,6 +40,7 @@ export function ProfilePage({
   academyName,
   onTheme,
   onSaved,
+  onUsername,
   onAcademyChanged,
   onBack,
 }: {
@@ -56,23 +58,27 @@ export function ProfilePage({
   academyName: string | null;
   onTheme: (theme: ThemeChoice) => void;
   onSaved: (next: { theme: ThemeChoice; defaultLevel: CefrLevel; speed: number; displayName: string }) => void;
+  onUsername?: (handle: string) => void;
   onAcademyChanged: () => void;
   onBack?: () => void;
 }) {
-  const [name, setName] = useState(displayName);
+  const [name, setName] = useState(username.replace(/^@/, ''));
+  const [nameStatus, setNameStatus] = useState('');
+  const [nameBusy, setNameBusy] = useState(false);
   const [level, setLevel] = useState<CefrLevel>(normalizeCefr(defaultLevel));
   const [rate, setRate] = useState(speed);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState({ name: displayName, level: defaultLevel, rate: speed, theme });
+  const [saved, setSaved] = useState({ name: username.replace(/^@/, ''), level: defaultLevel, rate: speed, theme });
   const [sounds, setSounds] = useState(() => soundEffectsEnabled());
   const touched = useRef({ name: false, level: false, rate: false, theme: false });
 
   useEffect(() => {
     if (touched.current.name) return;
-    setName(displayName);
-    setSaved((current) => (current.name === displayName ? current : { ...current, name: displayName }));
-  }, [displayName]);
+    const token = username.replace(/^@/, '');
+    setName(token);
+    setSaved((current) => (current.name === token ? current : { ...current, name: token }));
+  }, [username]);
   useEffect(() => {
     if (touched.current.level) return;
     setLevel(normalizeCefr(defaultLevel));
@@ -88,24 +94,16 @@ export function ProfilePage({
     setSaved((current) => (current.theme === theme ? current : { ...current, theme }));
   }, [theme]);
 
-  const dirty = name !== saved.name || level !== saved.level || rate !== saved.rate || theme !== saved.theme;
-  const nameError = displayNameError(name);
+  const dirty = level !== saved.level || rate !== saved.rate || theme !== saved.theme;
 
   const persist = async () => {
     if (!userId || !dirty || busy) return;
-    const invalid = displayNameError(name);
-    if (invalid) {
-      setNote(invalid);
-      return;
-    }
     setBusy(true);
     setNote(null);
-    const nextName = name.trim().slice(0, 40);
     const result = await updateProfileSettings(userId, {
       theme,
       default_level: level,
       speed: rate,
-      display_name: nextName,
     });
     setBusy(false);
     if (!result.ok) {
@@ -115,16 +113,63 @@ export function ProfilePage({
       return;
     }
     touched.current = { name: false, level: false, rate: false, theme: false };
-    setName(nextName);
-    setSaved({ name: nextName, level, rate, theme });
-    onSaved({ theme, defaultLevel: level, speed: rate, displayName: nextName });
+    setSaved({ name: saved.name, level, rate, theme });
+    onSaved({ theme, defaultLevel: level, speed: rate, displayName: username.replace(/^@/, '') || displayName });
   };
 
   useEffect(() => {
-    if (!dirty || displayNameError(name)) return undefined;
+    if (!dirty) return undefined;
     const timer = window.setTimeout(() => { void persist(); }, 600);
     return () => window.clearTimeout(timer);
-  }, [dirty, name, level, rate, theme]);
+  }, [dirty, level, rate, theme]);
+
+  useEffect(() => {
+    const current = username.replace(/^@/, '');
+    if (!name.trim() || name === current) {
+      setNameStatus('');
+      return undefined;
+    }
+    if (usernameFormatError(name)) {
+      setNameStatus(usernameFormatError(name) ?? '');
+      return undefined;
+    }
+    setNameStatus('Checking...');
+    let ignore = false;
+    const timer = window.setTimeout(() => {
+      void usernameAvailability(name).then((next) => {
+        if (ignore) return;
+        setNameStatus(next === 'available' ? 'That username is available.' : next === 'taken' ? 'That username is taken.' : next === 'format' ? (usernameFormatError(name) ?? '') : 'We will confirm it when you save.');
+      });
+    }, 400);
+    return () => {
+      ignore = true;
+      window.clearTimeout(timer);
+    };
+  }, [name, username]);
+
+  const saveUsername = async () => {
+    if (!userId || nameBusy) return;
+    const format = usernameFormatError(name);
+    if (format) {
+      setNameStatus(format);
+      return;
+    }
+    if (usernameToken(name) === username.replace(/^@/, '')) return;
+    setNameBusy(true);
+    const result = await claimUsername(name);
+    setNameBusy(false);
+    if (!result.ok) {
+      setNameStatus(result.message);
+      return;
+    }
+    touched.current.name = false;
+    const token = result.handle.replace(/^@/, '');
+    setName(token);
+    setSaved((current) => ({ ...current, name: token }));
+    setNameStatus('Saved.');
+    onUsername?.(result.handle);
+    onSaved({ theme, defaultLevel: level, speed: rate, displayName: token });
+  };
 
   void lessonsLeft;
   const academyStudent = academyRole === 'student';
@@ -140,21 +185,24 @@ export function ProfilePage({
         {planLabel(plan, academyStudent)}
         {!academyStudent && (plan ?? 'free') === 'free' ? ' · Free for now' : ''}
       </p>
-      <label className="block text-sm font-semibold" htmlFor="display-name">
-        Display name (optional)
+      <label className="block text-sm font-semibold" htmlFor="profile-username">
+        Username
       </label>
       <input
-        id="display-name"
-        maxLength={40}
+        id="profile-username"
+        maxLength={24}
         value={name}
+        autoComplete="off"
         onChange={(event) => {
           touched.current.name = true;
-          setName(event.target.value.slice(0, 40));
+          setName(event.target.value.replace(/^@+/, '').slice(0, 24));
         }}
-        aria-invalid={nameError ? true : undefined}
         className="w-full rounded-lg border border-slate-400 px-3 py-2 text-base text-slate-900 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-50"
       />
-      {nameError && <p className="text-base text-red-800 dark:text-red-200" role="alert">{nameError}</p>}
+      {nameStatus && <p className="text-base" role="status">{nameStatus}</p>}
+      <button type="button" onClick={() => { void saveUsername(); }} disabled={nameBusy} className="rounded-lg bg-blue-700 px-4 py-3 text-base font-bold text-white disabled:opacity-60">
+        {nameBusy ? 'Saving...' : 'Save username'}
+      </button>
       <fieldset>
         <legend className="text-sm font-semibold">Theme</legend>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">

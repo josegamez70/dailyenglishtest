@@ -23,6 +23,7 @@ test('a display name allows letters, accents, and simple punctuation', () => {
   assert.match(sql, /name_invalid/);
   assert.equal(sql.toLowerCase().includes('delete from'), false);
   const profile = readFileSync(new URL('../components/ProfilePage.tsx', import.meta.url), 'utf8');
-  assert.match(profile, /displayNameError/);
-  assert.ok(profile.indexOf('if (!result.ok)') < profile.indexOf('setSaved({ name: nextName'));
+  assert.equal(profile.includes('Display name (optional)'), false);
+  assert.match(profile, /Save username/);
+  assert.match(profile, /claimUsername/);
 });

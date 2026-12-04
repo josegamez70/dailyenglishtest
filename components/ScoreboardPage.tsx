@@ -226,7 +226,7 @@ export function ScoreboardPage({
         <p className="arcade-hint">Your academy only, including the owner. A chosen public name is shown.</p>
       )}
       {load?.source === 'live' && !load.inAcademy && (
-        <p className="arcade-hint">Individual learners share one scoreboard. Your display name from Profile is shown (never your email).</p>
+        <p className="arcade-hint">Individual learners share one scoreboard. Your username is shown (never your email).</p>
       )}
       {load?.source === 'owner' && (
         <p className="arcade-hint">Your academy only, including the owner. A chosen public name is shown. This list uses each saved result’s level.</p>
