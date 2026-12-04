@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bankChallengeIndex, readingChallengeIndex } from '../exerciseBank.ts';
-import { challengeRank, challengeVocabulary, firstChallengeItems, listeningLevelForChallenge, presentChallenge, readingChallengeSlice } from '../dailyChallenge.ts';
+import { challengeRank, challengeVocabulary, firstChallengeItems, listeningLevelForChallenge, pickChallengeRow, presentChallenge, readingChallengeSlice } from '../dailyChallenge.ts';
 import { presentBoard } from '../scoreboard.ts';
+import { shiftMadridDay } from '../tasks.ts';
 
 test('the daily challenge uses the same unsigned index as the reading bank', () => {
   assert.equal(readingChallengeIndex('2026-11-18', 'B1', 60), bankChallengeIndex('2026-11-18', 'B1', 'reading', 60));
@@ -61,6 +62,45 @@ test('the daily challenge uses the same unsigned index as the reading bank', () 
   assert.equal(slice.story.includes('Delta'), false);
   assert.equal(slice.quiz.every((item) => slice.story.includes(item.supportingSentence)), true);
   assert.equal(readingChallengeSlice(story, quiz.slice(0, 4).map((item, index) => ({ ...item, supportingSentence: ['Alpha', 'Beta', 'Gamma', 'Delta'][index] + ' fact lives here.' }))), null);
+  const rows = Array.from({ length: 40 }, (_, index) => ({ id: `piece-${index}`, ok: index % 5 !== 0 }));
+  const picked = (day: string) => pickChallengeRow({
+    day,
+    level: 'C1',
+    kind: 'reading',
+    rows,
+    id: (row) => row.id,
+    usable: (row) => row.ok,
+  })?.id ?? '';
+  const start = bankChallengeIndex('2026-12-04', 'C1', 'reading', rows.length);
+  let original = '';
+  for (let step = 0; step < rows.length; step += 1) {
+    const row = rows[(start + step) % rows.length];
+    if (row.ok) {
+      original = row.id;
+      break;
+    }
+  }
+  assert.equal(picked('2026-12-04'), original);
+  const seen = new Set<string>();
+  let cursor = '2026-12-05';
+  for (let count = 0; count < 21; count += 1) {
+    const id = picked(cursor);
+    assert.equal(seen.has(id), false);
+    seen.add(id);
+    cursor = shiftMadridDay(cursor, 1);
+  }
+  const only = [{ id: 'only', ok: true }];
+  assert.equal(pickChallengeRow({
+    day: '2026-12-20',
+    level: 'B1',
+    kind: 'listening',
+    rows: only,
+    id: (row) => row.id,
+    usable: (row) => row.ok,
+  })?.id, 'only');
+  const api = readFileSync(new URL('../api/daily-challenge.ts', import.meta.url), 'utf8');
+  assert.match(api, /pickChallengeRow/);
+  assert.equal(api.includes('takeFirst'), false);
   assert.deepEqual(challengeVocabulary({
     readingStory: 'Alpha kept the spare key.',
     readingVocabulary: [{ word: 'spare', definition: 'extra, not the one in use' }, { word: 'island', definition: 'land with water around it' }],

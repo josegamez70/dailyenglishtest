@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { bankChallengeIndex, bankUnavailable, grammarSetFromBankPayload, listeningLessonFromBankPayload, readingLessonFromBankPayload } from '../exerciseBank.ts';
+import { bankUnavailable, grammarSetFromBankPayload, listeningLessonFromBankPayload, readingLessonFromBankPayload } from '../exerciseBank.ts';
 import { respeakStaleDialogue, signListeningAudio } from '../exerciseBankServer.ts';
 import {
   buildChallengeReport,
@@ -11,6 +11,7 @@ import {
   gradeQuestions,
   listeningLevelForChallenge,
   challengeVocabulary,
+  pickChallengeRow,
   readingChallengeSlice,
   todayMadrid,
   type ChallengeLevel,
@@ -154,32 +155,38 @@ async function piecesFor(admin: SupabaseClient, day: string, level: ChallengeLev
   // Short practice texts stay out of this pool. The index is then the same as it was
   // when every reading row was a long piece, so today and tomorrow do not move.
   const longReadings = readingRows.filter((row) => readingWordCount(row) >= 200);
-  const reading = takeFirst(longReadings, bankChallengeIndex(day, level, 'reading', longReadings.length), readingOf);
-  const listeningIndex = bankChallengeIndex(day, level, 'listening', listeningRows.length);
-  const listeningRow = matchingBankRow(listeningRows, listeningIndex, listeningSlice);
+  const readingRow = pickChallengeRow({
+    day,
+    level,
+    kind: 'reading',
+    rows: longReadings,
+    id: (row) => row.content_hash,
+    usable: (row) => readingOf(row) != null,
+  });
+  const listeningRow = pickChallengeRow({
+    day,
+    level,
+    kind: 'listening',
+    rows: listeningRows,
+    id: (row) => row.content_hash,
+    usable: (row) => listeningSlice(row) != null,
+  });
   if (listeningRow) await respeakStaleDialogue(admin, listeningRow);
   const listeningPiece = listeningRow ? listeningSlice(listeningRow) : null;
   const listening = listeningPiece ? { ...listeningPiece, bankId: listeningRow?.id ?? '' } : null;
-  const grammar = takeFirst(grammarRows, bankChallengeIndex(day, level, 'grammar', grammarRows.length), grammarOf);
-  return { reading, listening, grammar };
-}
-
-function matchingBankRow(rows: BankRow[], start: number, parse: (row: BankRow) => unknown): BankRow | null {
-  if (!rows.length) return null;
-  for (let step = 0; step < rows.length; step += 1) {
-    const row = rows[(start + step) % rows.length];
-    if (parse(row)) return row;
-  }
-  return null;
-}
-
-function takeFirst<T>(rows: BankRow[], start: number, parse: (row: BankRow) => T | null): T | null {
-  if (!rows.length) return null;
-  for (let step = 0; step < rows.length; step += 1) {
-    const parsed = parse(rows[(start + step) % rows.length]);
-    if (parsed) return parsed;
-  }
-  return null;
+  const grammarRow = pickChallengeRow({
+    day,
+    level,
+    kind: 'grammar',
+    rows: grammarRows,
+    id: (row) => row.content_hash,
+    usable: (row) => grammarOf(row) != null,
+  });
+  return {
+    reading: readingRow ? readingOf(readingRow) : null,
+    listening,
+    grammar: grammarRow ? grammarOf(grammarRow) : null,
+  };
 }
 
 type AttemptRow = {
