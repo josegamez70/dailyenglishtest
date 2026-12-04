@@ -18,12 +18,13 @@ async function academyName(code: string): Promise<string | null> {
   let display = '';
   if (academy.owner_id) {
     const profileRes = await fetch(
-      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(academy.owner_id)}&select=display_name`,
+      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(academy.owner_id)}&select=display_name,handle`,
       { headers },
     );
     if (profileRes.ok) {
-      const profiles = await profileRes.json() as { display_name?: string }[];
-      display = String(profiles?.[0]?.display_name ?? '');
+      const profiles = await profileRes.json() as { display_name?: string; handle?: string }[];
+      const handle = String(profiles?.[0]?.handle ?? '');
+      display = /^[A-Za-z0-9_]{3,24}$/.test(handle) ? '' : String(profiles?.[0]?.display_name ?? '');
     }
   }
   return publicAcademyName(display) || publicAcademyName(academy.name);

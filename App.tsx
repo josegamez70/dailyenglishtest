@@ -78,6 +78,7 @@ import { helpPageFromPath } from './helpContent';
 import { learnerHelpPageFromPath } from './learnerHelp';
 import { LegalDocument, SiteFooter, legalPageFromPath } from './components/LegalPages';
 import { AuthLoading, Landing, focusSignIn } from './components/Landing';
+import { UsernameGate } from './components/UsernameGate';
 import { ExpiredPilotNotice, PilotAdminPage, PilotRedeemPage } from './components/PilotPages';
 import Configurator from './components/Configurator';
 import { DefinedText, DictionaryPopup } from './components/DefinedText';
@@ -2479,6 +2480,11 @@ const App: React.FC = () => {
   }
 
   if (!account.signedIn) return signedOutPage;
+  if (!account.profileLoaded) return <AuthLoading />;
+  if (!account.handle) {
+    return <UsernameGate onSaved={(handle) => { account.setHandle(handle); void account.refreshProfile(); }} />;
+  }
+  const publicName = account.handle;
 
   return (
     <AppShell
@@ -2490,7 +2496,7 @@ const App: React.FC = () => {
       showAcademy={account.plan === 'academy'}
       academyName={inAcademy ? (account.academyName ?? '') : null}
       academyRole={inAcademy ? account.academyRole : null}
-      displayName={account.displayName}
+      displayName={publicName}
     >
       {shellItem === 'grammar' && (
         <RetroWindow title="Grammar">
@@ -2551,7 +2557,7 @@ const App: React.FC = () => {
         <RetroWindow title="My progress">
         <ProgressPage
           onCreate={() => go('/')}
-          studentName={account.displayName.trim() || account.email || 'Student'}
+          studentName={publicName}
           profileLevel={account.defaultLevel}
           onBack={() => go('/')}
         />
@@ -2559,7 +2565,7 @@ const App: React.FC = () => {
       )}
       {shellItem === 'scoreboard' && (
         <RetroWindow title="Scoreboard" sober>
-        <ScoreboardPage displayName={account.displayName} profileLevel={account.defaultLevel} onBack={() => go('/')} />
+        <ScoreboardPage displayName={publicName} profileLevel={account.defaultLevel} onBack={() => go('/')} />
         </RetroWindow>
       )}
       {shellItem === 'saved' && (
@@ -2592,7 +2598,7 @@ const App: React.FC = () => {
       )}
       {shellItem === 'academy' && account.plan === 'academy' && (
         <RetroWindow title="My academy" sober>
-          <AcademyPage ownerDisplayName={account.displayName} onBack={() => go('/')} />
+          <AcademyPage ownerDisplayName={publicName} onBack={() => go('/')} />
         </RetroWindow>
       )}
       {shellItem === 'academy' && account.plan !== 'academy' && (
@@ -2640,8 +2646,9 @@ const App: React.FC = () => {
           theme={themeChoice}
           defaultLevel={cefr}
           speed={account.speed}
-          displayName={account.displayName}
+          displayName={publicName}
           username={account.handle}
+          onUsername={(handle) => { account.setHandle(handle); void account.refreshProfile(); }}
           academyRole={account.academyRole}
           academyName={account.academyName}
           onTheme={pickTheme}

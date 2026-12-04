@@ -1,5 +1,6 @@
 import { loadAcademyStudents, loadOwnedAcademy } from './academy.ts';
 import { getSupabase } from './auth.ts';
+import { profileHandle } from './profileHandle.ts';
 import { demoRows, publicAlias, rowFromAttempts, withRemoteAlias, type BoardLevel, type ModeTotals, type ScoreAttempt, type ScorePeriod, type ScoreRow } from './scoreboard.ts';
 import { listTestResults } from './studyStore.ts';
 
@@ -96,7 +97,10 @@ export async function loadScoreboard(displayName: string, period: ScorePeriod, l
       : await supabase.rpc('scoreboard_board', { p_period: periodArg });
     const levelFilter = !levelRpc.error && Array.isArray(levelRpc.data) ? 'live' : 'pending';
     if (!rpc.error && Array.isArray(rpc.data)) {
-      const liveRows = (rpc.data as RpcRow[]).map(fromRpc);
+      const selfHandle = displayName.trim().startsWith('@') ? profileHandle(displayName) : '';
+      const liveRows = (rpc.data as RpcRow[]).map(fromRpc).map((row) => (
+        row.isSelf && selfHandle ? { ...row, alias: selfHandle } : row
+      ));
       const owned = await loadOwnedAcademy();
       const membership = await supabase.from('academy_members').select('academy_id').limit(1);
       const inAcademy = Boolean(owned.academy) || (!membership.error && (membership.data?.length ?? 0) > 0);

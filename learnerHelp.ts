@@ -16,9 +16,9 @@ const EN_STEPS: readonly HelpStep[] = [
   {
     id: 'profile',
     title: 'Set up Profile',
-    body: 'Open Profile. Add a display name if you want one. Dark is the starting theme. Light, Retro 95, and System are there too. Your @username shows here after you choose one.',
+    body: 'Open Profile. Your username is the only public name. Dark is the starting theme. Light, Retro 95, and System are there too.',
     image: '/guide/learner-profile.webp',
-    imageAlt: 'Profile, with the display name and the Light, Dark, System, and Retro 95 themes.',
+    imageAlt: 'Profile, with the username and the Light, Dark, System, and Retro 95 themes.',
     ...SHOT,
   },
   {

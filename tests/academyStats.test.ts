@@ -145,6 +145,7 @@ test('an owner identifies a student by display name and email', () => {
   assert.equal(studentRosterLabel('   ', 'student@example.com'), 'student@example.com');
   assert.equal(studentRosterLabel('Mighty J', ' '), 'Mighty J');
   assert.equal(studentRosterLabel(null, null), 'Student');
+  assert.equal(studentRosterLabel('@jmgamezBest', 'student@example.com'), '@jmgamezBest – student@example.com');
 });
 
 test('a student pill uses their display name, not the academy name', () => {
@@ -155,6 +156,8 @@ test('a student pill uses their display name, not the academy name', () => {
   assert.equal(individualPillName('  MightyG  '), 'MightyG');
   assert.equal(individualPillName('name@example.com'), 'Student');
   assert.equal(individualPillName(''), 'Student');
+  assert.equal(individualPillName('@jmgamezBest'), '@jmgamezBest');
+  assert.equal(studentPillName('@jmgamezBest', 'student@example.com'), '@jmgamezBest');
 });
 
 test('the public academy name is the owner display name, then the record name', () => {

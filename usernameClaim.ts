@@ -23,5 +23,21 @@ export async function claimUsername(input: string): Promise<UsernameClaim> {
   }
   const saved = profileHandle(typeof data === 'string' ? data : token);
   if (!saved) return { ok: false, message: 'Could not save that username. Try again.' };
+  const { data: userData } = await supabase.auth.getUser();
+  const id = userData.user?.id;
+  if (id) await supabase.from('profiles').update({ display_name: token }).eq('id', id);
   return { ok: true, handle: saved };
+}
+
+export type UsernameAvailability = 'format' | 'available' | 'taken' | 'unknown';
+
+/** Live check. A missing database function does not pretend the name is free. */
+export async function usernameAvailability(input: string): Promise<UsernameAvailability> {
+  if (usernameFormatError(input)) return 'format';
+  const token = usernameToken(input);
+  const supabase = getSupabase();
+  if (!supabase || !token) return 'unknown';
+  const { data, error } = await supabase.rpc('username_available', { candidate: token });
+  if (error) return 'unknown';
+  return data === true ? 'available' : 'taken';
 }

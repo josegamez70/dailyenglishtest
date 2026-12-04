@@ -83,7 +83,7 @@ export async function copyInviteText(
 
 /**
  * How an academy owner identifies a student.
- * Display name and email when both exist. Email alone when the profile name is blank.
+ * The @ and email when the student has a username. Email stays so a teacher can tell students apart.
  */
 export function studentRosterLabel(displayName: string | null | undefined, email: string | null | undefined): string {
   const person = String(displayName ?? '').replace(/\s+/g, ' ').trim();
@@ -94,17 +94,20 @@ export function studentRosterLabel(displayName: string | null | undefined, email
   return 'Student';
 }
 
-/** Bold line on an individual learner's header pill. Display name, never the email. */
+/** Bold line on an individual learner's header pill. The @ is the name. An email is never shown. */
 export function individualPillName(displayName: string | null | undefined): string {
   const person = String(displayName ?? '').replace(/\s+/g, ' ').trim();
+  const handle = person.startsWith('@') ? person : '';
+  if (handle && /^@[A-Za-z0-9_]{3,24}$/.test(handle)) return handle.slice(0, 25);
   if (person && !person.includes('@')) return person.slice(0, 40);
   return 'Student';
 }
 
-/** Bold line on a student's pill. Display name, then the part of the email before @, then "Student". */
+/** Bold line on a student's pill. The @ first, then the part of the email before @, then "Student". */
 export function studentPillName(displayName: string | null | undefined, email: string | null | undefined): string {
   const person = String(displayName ?? '').replace(/\s+/g, ' ').trim();
-  if (person) return person;
+  if (person.startsWith('@') && /^@[A-Za-z0-9_]{3,24}$/.test(person)) return person.slice(0, 25);
+  if (person && !person.includes('@')) return person;
   const local = String(email ?? '').split('@')[0]?.trim() ?? '';
   if (local) return local;
   return 'Student';
