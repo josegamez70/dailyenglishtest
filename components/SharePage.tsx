@@ -7,6 +7,7 @@ import { loadSharedExercise } from '../shareStore';
 import { normalizeTypedAnswer, presentChunks, presentOptions } from '../grammarSet';
 import { saveLesson, saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
+import { noteShareKind } from '../signupSource';
 
 type Step = {
   prompt: string;
@@ -126,6 +127,11 @@ export function SharePage({ id = '' }: { id?: string }) {
   const attemptStart = useRef<number | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioNote, setAudioNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!card) return;
+    noteShareKind(id || 'hash', card.mode === 'challenge' ? 'daily_challenge' : 'exercise');
+  }, [card, id]);
 
   useEffect(() => {
     if (!id) return undefined;

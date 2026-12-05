@@ -23,6 +23,8 @@ import { resumeWordIndex, textFromWordIndex } from './speechPosition';
 import { generateStoryAndQuiz, listeningSlowAudio, loadCustomTopicAllowance, refreshListeningAudio, savedListeningAudio, taskListeningAudio } from './services/geminiService';
 import { GrammarPage } from './components/GrammarPage';
 import { FREE_LESSON_LIMIT, getSupabase, planStatusText, signOut, useAccount } from './auth';
+import { captureSignupSource } from './signupSource';
+import { saveSignupSource } from './signupSourceSave';
 import { FreeLimitNotice } from './components/FreeLimitNotice';
 import { freeAccountBlocked } from './freeLessons';
 import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, taskPackIdFromPath } from './returnPath';
@@ -188,7 +190,12 @@ function rememberWelcome(userId: string | null) {
 }
 
 const App: React.FC = () => {
+  captureSignupSource();
   const account = useAccount();
+  useEffect(() => {
+    if (!account.signedIn || !account.profileLoaded) return;
+    void saveSignupSource();
+  }, [account.signedIn, account.profileLoaded]);
   const [view, setView] = useState<AppView>('config');
   const [signInOpen, setSignInOpen] = useState(false);
   const [signInPrompt, setSignInPrompt] = useState(false);
