@@ -6,6 +6,7 @@ import {
   customTopicAllowanceLine,
   customTopicDayKey,
   customTopicLimitMessage,
+  customTopicLimitSentence,
   customTopicRemaining,
 } from '../freeLessons.ts';
 import { madridDayKey } from '../tasks.ts';
@@ -32,6 +33,21 @@ test('the custom topic day matches the Madrid day already used for tasks', () =>
   ];
   for (const now of samples) {
     assert.equal(customTopicDayKey(now), madridDayKey(now));
+  }
+});
+
+test('the guide, terms, and pricing use the same daily custom-topic limit', () => {
+  assert.match(customTopicLimitSentence('en'), new RegExp(`limited to ${CUSTOM_TOPIC_DAILY_LIMIT} a day`));
+  assert.match(customTopicLimitSentence('en'), /Madrid day/);
+  assert.match(customTopicLimitSentence('en'), /saved bank/);
+  assert.match(customTopicLimitSentence('es'), new RegExp(`limitado a ${CUSTOM_TOPIC_DAILY_LIMIT} al día`));
+  assert.match(customTopicLimitSentence('es'), /día de Madrid/);
+  for (const name of ['helpContent.ts', 'components/LegalPages.tsx', 'components/PricingPanel.tsx']) {
+    const source = readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+    assert.match(source, /customTopicLimitSentence/);
+    assert.equal(source.includes('limited to 5 a day'), false);
+    assert.equal(source.includes('limitado a 5 al día'), false);
+    assert.equal(source.includes('Live lessons are limited to 5'), false);
   }
 });
 

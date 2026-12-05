@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { accessToken } from '../auth';
+import { customTopicLimitSentence } from '../freeLessons';
 import { formatEuro, inclusiveVatBreakdown, isHostedStripeUrl, PUBLIC_PLANS, type PlanKey } from '../billingPlans';
 
 type PanelVariant = 'landing' | 'profile' | 'paywall';
@@ -176,7 +177,7 @@ export function PricingPanel({
         </p>
       )}
       <p className="mt-3 text-base text-slate-700 dark:text-slate-200">
-        You do not enter a card. Live lessons are limited to 5 a day. A saved bank lesson does not count. Billing is not on.
+        You do not enter a card. {customTopicLimitSentence('en')} Billing is not on.
       </p>
       {account?.cancelAtPeriodEnd && (
         <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">Your subscription is set to end at the close of this period. Lessons stay available until then.</p>
