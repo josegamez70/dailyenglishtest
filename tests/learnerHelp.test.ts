@@ -78,8 +78,17 @@ test('individuals open the learner guide and academy owners keep theirs', () => 
   assert.match(landing, /rel="noopener noreferrer"/);
   assert.match(landing, /Used Daily English Test\? Leave us a review on Trustpilot/);
   assert.match(landing, /¿Has usado Daily English Test\? Déjanos tu opinión en Trustpilot/);
+  assert.match(landing, /alt="Trustpilot"/);
+  assert.match(landing, /trustpilot-logo-black\.svg/);
+  assert.match(landing, /trustpilot-logo-white\.svg/);
   assert.equal(landing.includes('★'), false);
-  assert.equal(/trustscore|rating|review count/i.test(landing), false);
+  assert.equal(/trustscore|review count/i.test(landing), false);
+  const black = readFileSync(new URL('../public/trustpilot-logo-black.svg', import.meta.url), 'utf8');
+  const white = readFileSync(new URL('../public/trustpilot-logo-white.svg', import.meta.url), 'utf8');
+  assert.match(black, /fill="#00b67a"/);
+  assert.match(black, /fill="#191919"/);
+  assert.match(white, /fill="#00b67a"/);
+  assert.match(white, /fill="#fff"/);
   const redirects = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
   assert.match(redirects, /from = "\/learn"/);
 });

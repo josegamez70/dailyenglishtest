@@ -11,6 +11,7 @@ const reviewCopy: Record<HelpLang, string> = {
 
 function ReviewLink() {
   const [lang, setLang] = useState<HelpLang>('en');
+  const [dark, setDark] = useState(false);
   useEffect(() => {
     let stored: string | null = null;
     try {
@@ -19,16 +20,29 @@ function ReviewLink() {
       stored = null;
     }
     setLang(readHelpLang(window.location.search, stored));
+    const root = document.documentElement;
+    const sync = () => setDark(root.classList.contains('dark'));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
   }, []);
   return (
-    <p className="mt-6 text-center text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+    <p className="mt-6 text-center">
       <a
         href={TRUSTPILOT_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="font-semibold underline decoration-slate-400 underline-offset-2 hover:text-blue-800 dark:hover:text-blue-300"
+        className="inline-flex flex-col items-center gap-3 text-sm font-semibold leading-relaxed text-slate-600 hover:text-blue-800 dark:text-slate-300 dark:hover:text-blue-300"
       >
-        {reviewCopy[lang]}
+        <span className="underline decoration-slate-400 underline-offset-2">{reviewCopy[lang]}</span>
+        <img
+          src={dark ? '/trustpilot-logo-white.svg' : '/trustpilot-logo-black.svg'}
+          alt="Trustpilot"
+          width={1133}
+          height={278}
+          className="h-5 w-auto"
+        />
       </a>
     </p>
   );
