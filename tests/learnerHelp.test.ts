@@ -73,6 +73,13 @@ test('individuals open the learner guide and academy owners keep theirs', () => 
   const landing = readFileSync(new URL('../components/Landing.tsx', import.meta.url), 'utf8');
   assert.match(landing, /href="\/learn">For learners/);
   assert.match(landing, /href="\/help">How academies work/);
+  assert.match(landing, /https:\/\/www\.trustpilot\.com\/review\/dailyenglishtest\.es/);
+  assert.match(landing, /target="_blank"/);
+  assert.match(landing, /rel="noopener noreferrer"/);
+  assert.match(landing, /Used Daily English Test\? Leave us a review on Trustpilot/);
+  assert.match(landing, /¿Has usado Daily English Test\? Déjanos tu opinión en Trustpilot/);
+  assert.equal(landing.includes('★'), false);
+  assert.equal(/trustscore|rating|review count/i.test(landing), false);
   const redirects = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
   assert.match(redirects, /from = "\/learn"/);
 });

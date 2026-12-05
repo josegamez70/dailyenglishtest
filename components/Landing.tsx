@@ -1,5 +1,38 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { HELP_LANG_KEY, readHelpLang, type HelpLang } from '../helpContent';
 import { SignInBox } from './SignInBox';
+
+const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/dailyenglishtest.es';
+
+const reviewCopy: Record<HelpLang, string> = {
+  en: 'Used Daily English Test? Leave us a review on Trustpilot',
+  es: '¿Has usado Daily English Test? Déjanos tu opinión en Trustpilot',
+};
+
+function ReviewLink() {
+  const [lang, setLang] = useState<HelpLang>('en');
+  useEffect(() => {
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(HELP_LANG_KEY);
+    } catch {
+      stored = null;
+    }
+    setLang(readHelpLang(window.location.search, stored));
+  }, []);
+  return (
+    <p className="mt-6 text-center text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+      <a
+        href={TRUSTPILOT_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-semibold underline decoration-slate-400 underline-offset-2 hover:text-blue-800 dark:hover:text-blue-300"
+      >
+        {reviewCopy[lang]}
+      </a>
+    </p>
+  );
+}
 
 const points = [
   {
@@ -240,6 +273,7 @@ export function Landing() {
       <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300">
         Daily English Test is free for now. You do not enter a card. It is not an official exam, and it does not guarantee a result. Task packs group a reading, a listening, and a grammar exercise. My progress can download a PDF of your results. Vocabulary keeps the words you save, as flashcards or a quiz.
       </p>
+      <ReviewLink />
     </main>
   );
 }
