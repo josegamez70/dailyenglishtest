@@ -7,10 +7,15 @@ import { shiftMadridDay } from './tasks.ts';
 export const CHALLENGE_FRESH_DAYS = 60;
 export const CHALLENGE_FRESH_ATTEMPTS = 3;
 
-const WORDS: Record<'B1' | 'B2' | 'C1', [number, number]> = {
-  B1: [200, 250],
-  B2: [300, 350],
-  C1: [400, 450],
+/**
+ * Length of the two paragraphs learners used to read.
+ * Measured from the bank slices served 14 Nov–4 Dec 2026:
+ * B1 159–186, B2 183–258, C1 mostly 213–237.
+ */
+export const CHALLENGE_READING_WORDS: Record<'B1' | 'B2' | 'C1', [number, number]> = {
+  B1: [150, 190],
+  B2: [180, 260],
+  C1: [200, 250],
 };
 
 export type FreshReading = {
@@ -51,7 +56,10 @@ export function challengeReadingProblems(
   piece: ReadingBankPiece,
   recent: { titles: readonly string[]; topics: readonly string[] },
 ): string[] {
-  const problems = readingBankProblems(piece);
+  const problems = readingBankProblems(piece).filter((item) => !item.startsWith('words '));
+  const words = countWords(piece.story);
+  const window = CHALLENGE_READING_WORDS[piece.level === 'B2' || piece.level === 'C1' ? piece.level : 'B1'];
+  if (words < window[0] || words > window[1]) problems.push(`words ${words}`);
   const paragraphs = piece.story.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   if (paragraphs.length !== 2) problems.push('paragraphs');
   const slice = readingChallengeSlice(piece.story, piece.quiz);
@@ -170,8 +178,8 @@ export function freshReadingPrompt(input: {
   avoidTitles: readonly string[];
   problems?: readonly string[];
 }): string {
-  const [low, high] = WORDS[input.level];
-  const sentences = input.level === 'B1' ? 10 : input.level === 'B2' ? 14 : 18;
+  const [low, high] = CHALLENGE_READING_WORDS[input.level];
+  const sentences = input.level === 'B1' ? 8 : 10;
   const avoided = input.avoidTitles.map(freshKey).filter(Boolean).slice(0, 40).join('; ');
   const fix = input.problems?.length ? `Fix these problems from the previous draft: ${input.problems.slice(0, 8).join('; ')}.` : '';
   return [
@@ -182,7 +190,7 @@ export function freshReadingPrompt(input: {
     `Write ${sentences} sentences in all, about ${Math.round((low + high) / 2 / sentences)} words each, so the total is ${low} to ${high} words.`,
     `End every sentence with a period. Do not use quotation marks.`,
     `Then write exactly 5 multiple-choice questions. Each question is at least 12 characters.`,
-    `Each supportingSentence is one complete sentence copied from the story, including the final period. Do not paraphrase. All 5 come from those two paragraphs.`,
+    `Each supportingSentence is one complete sentence copied from the story, including the final period. Do not paraphrase. All 5 questions must be answerable from those two paragraphs alone.`,
     `Each question has exactly 4 different options. correctAnswer is copied from those options.`,
     `explanation is one short sentence, under 20 words.`,
     `Include exactly 6 vocabulary items. Copy each word from the story. Do not change singular or plural.`,
@@ -196,6 +204,6 @@ export function freshReadingPrompt(input: {
 
 export function wordsInRange(level: 'B1' | 'B2' | 'C1', story: string): boolean {
   const words = countWords(story);
-  const [low, high] = WORDS[level];
+  const [low, high] = CHALLENGE_READING_WORDS[level];
   return words >= low && words <= high;
 }

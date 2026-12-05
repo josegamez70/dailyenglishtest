@@ -11,8 +11,8 @@ function sentence(number: number): string {
 }
 
 function samplePiece(): ReadingBankPiece {
-  const first = Array.from({ length: 8 }, (_, index) => sentence(index + 1)).join(' ');
-  const second = Array.from({ length: 8 }, (_, index) => sentence(index + 9)).join(' ');
+  const first = Array.from({ length: 6 }, (_, index) => sentence(index + 1)).join(' ');
+  const second = Array.from({ length: 6 }, (_, index) => sentence(index + 7)).join(' ');
   const story = `${first}\n\n${second}`;
   const quiz = [1, 2, 3, 4, 5].map((number) => ({
     question: `What number of heaters is counted in sentence ${number}?`,
@@ -133,8 +133,13 @@ test('a rejected draft is logged by its problem names and the next draft can pas
 test('the dry-run endpoint returns the reading and does not write a row', () => {
   const prompt = freshReadingPrompt({ level: 'C1', topic: { value: 'science', label: 'Science' }, avoidTitles: [] });
   assert.match(prompt, /exactly two paragraphs/);
-  assert.match(prompt, /18 sentences/);
-  assert.match(prompt, /400 to 450 words/);
+  assert.match(prompt, /10 sentences/);
+  assert.match(prompt, /200 to 250 words/);
+  assert.match(prompt, /exactly two paragraphs/);
+  const long = samplePiece();
+  const extra = Array.from({ length: 4 }, (_, index) => sentence(index + 20)).join(' ');
+  long.story = `${long.story}\n\n${extra}`;
+  assert.ok(challengeReadingProblems(long, { titles: [], topics: [] }).some((item) => item.startsWith('words ')));
   const dry = readFileSync(new URL('../api/daily-challenge-dry-run.ts', import.meta.url), 'utf8');
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
   assert.match(dry, /wrote: false/);
