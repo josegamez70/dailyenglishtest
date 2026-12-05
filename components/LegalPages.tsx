@@ -1,4 +1,5 @@
 import React from 'react';
+import { customTopicLimitSentence } from '../freeLessons';
 import { BackButton } from './BackButton';
 
 export type LegalPageId = 'legal' | 'privacy' | 'terms';
@@ -211,7 +212,7 @@ function TermsOfUse() {
       </Section>
       <Section heading="Free lessons">
         <p>
-          Daily English Test is free for now. You do not enter a card. It is not an official exam, and it does not guarantee a result. A topic you type yourself is limited to 5 a day. A topic from the list, or Any topic, is not.
+          Daily English Test is free for now. You do not enter a card. It is not an official exam, and it does not guarantee a result. {customTopicLimitSentence('en')}
         </p>
       </Section>
       <Section heading="Premium plan">

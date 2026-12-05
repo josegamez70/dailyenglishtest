@@ -41,6 +41,17 @@ export function customTopicLimitMessage(limit = CUSTOM_TOPIC_DAILY_LIMIT): strin
   return `You have used ${used}. Choose a topic from the list, or Any topic. Those lessons come from the saved bank.`;
 }
 
+/** Guide and legal copy. The number is CUSTOM_TOPIC_DAILY_LIMIT, counted on the Madrid day. */
+export function customTopicLimitSentence(lang: 'en' | 'es' = 'en', limit = CUSTOM_TOPIC_DAILY_LIMIT): string {
+  const count = customTopicCap(limit);
+  if (lang === 'es') {
+    const times = count === 1 ? '1 al día' : `${count} al día`;
+    return `Un tema que escribes tú está limitado a ${times}, contado en el día de Madrid. Un tema de la lista, o «Any topic», sale del banco guardado y no entra en ese límite.`;
+  }
+  const times = count === 1 ? '1 a day' : `${count} a day`;
+  return `A topic you type is limited to ${times}, counted on the Madrid day. A topic from the list, or Any topic, comes from the saved bank and is not part of that limit.`;
+}
+
 /** A signed-in free account is not stopped by the old 12-lesson count. */
 export function freeAccountBlocked(input: {
   plan: string | null | undefined;
