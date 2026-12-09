@@ -29,6 +29,15 @@ test('the bank prototype branches, and the other eleven situations wait', () => 
     assert.equal(existsSync(file), true, key);
     assert.ok(readFileSync(file).length > 64, key);
   }
+  const replies = BANK_SCENARIOS.flatMap((scenario) => scenario.nodes.flatMap((node) => (
+    node.options.map((_, index) => replyAudioKey(node.audioKey, index))
+  )));
+  assert.equal(replies.length, 69);
+  for (const key of replies) {
+    const file = new URL(`../public/situations/audio/${key}.mp3`, import.meta.url);
+    assert.equal(existsSync(file), true, key);
+    assert.ok(readFileSync(file).length > 500, key);
+  }
   const player = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   assert.equal(player.includes('Prototype voice'), false);
   assert.match(player, /browserVoice/);
