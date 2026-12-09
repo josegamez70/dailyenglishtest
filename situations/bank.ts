@@ -8,6 +8,14 @@ const scene = {
 
 const modes = { guided: true, writing: false, speaking: false };
 
+const helen = {
+  name: 'Helen Ward',
+  role: 'Bank teller',
+  gender: 'female' as const,
+  portrait: '/situations/helen-ward.jpg',
+  portraitCredit: 'Portrait of Helen Ward generated for this prototype. It is not a stock photo.',
+};
+
 /** B1: exchange 200 euros. Six turns on the successful path, with complications. */
 export const BANK_B1: SituationScenario = {
   id: 'bank-b1',
@@ -15,7 +23,7 @@ export const BANK_B1: SituationScenario = {
   title: 'At the Bank',
   level: 'B1',
   mission: 'Exchange 200 euros for US dollars, ask about the fee, and leave with a receipt.',
-  character: { name: 'Helen Ward', role: 'Bank teller', gender: 'female' },
+  character: helen,
   scene,
   modes,
   start: 'welcome',
@@ -481,7 +489,7 @@ export const BANK_B2: SituationScenario = {
   title: 'At the Bank',
   level: 'B2',
   mission: 'Find out why a 15-euro fee appeared on your account and get the reason in writing.',
-  character: { name: 'Helen Ward', role: 'Bank teller', gender: 'female' },
+  character: helen,
   scene,
   modes,
   start: 'desk',

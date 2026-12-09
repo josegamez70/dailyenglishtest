@@ -37,6 +37,12 @@ export function situationMistakes(turns: readonly SituationTurn[]): SituationTur
   return turns.filter((turn) => turn.quality !== 'correct');
 }
 
+/** The line on screen is the current node, even after its reply is chosen. */
+export function shownTurnNumber(recordedTurns: number, replyChosen: boolean): number {
+  if (recordedTurns < 0) return 1;
+  return replyChosen ? Math.max(1, recordedTurns) : recordedTurns + 1;
+}
+
 /** Every option leads somewhere, every node is reachable from the start, and a success path has at least six turns. */
 export function situationProblems(scenario: SituationScenario): string[] {
   const problems: string[] = [];

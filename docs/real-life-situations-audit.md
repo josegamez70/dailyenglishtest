@@ -171,4 +171,4 @@ The Bank prototype in this PR is hand-written. It spends **no Gemini calls and n
 
 ## Voice on the prototype
 
-`/situations-prototype` uses `speechSynthesis` in `en-US`. It does not call `/api/listening-audio` or the saved-audio routes, because those can write into the private bucket and spend Azure. The UI says so.
+`/situations-prototype` first asks for `/situations/audio/<audioKey>.mp3`. Those files are meant to be Ava, built with the same one-line SSML as a listening story (`buildListeningSsml` with `AZURE_VOICE_FIRST`), committed in the repo, with no Storage write. If a file is missing, the page uses `speechSynthesis` in `en-US` and says so. This agent environment had no `AZURE_SPEECH_KEY`, so the mp3s are not in the repo yet. It does not call `/api/listening-audio` or the saved-audio routes.

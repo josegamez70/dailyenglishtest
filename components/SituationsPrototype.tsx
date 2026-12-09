@@ -7,6 +7,7 @@ import { SITUATION_CARDS } from '../situations/catalog';
 import {
   scenarioEnding,
   scenarioNode,
+  shownTurnNumber,
   situationMistakes,
   situationPercent,
   type SituationTurn,
@@ -16,7 +17,18 @@ import '../situationsPrototype.css';
 
 type Phase = 'pick' | 'talk' | 'done';
 
-function speakLine(text: string, onEnd: () => void): void {
+let lineAudio: HTMLAudioElement | null = null;
+
+function stopLine() {
+  if (lineAudio) {
+    lineAudio.pause();
+    lineAudio.src = '';
+    lineAudio = null;
+  }
+  window.speechSynthesis?.cancel();
+}
+
+function browserVoice(text: string, onEnd: () => void) {
   if (typeof window === 'undefined' || !window.speechSynthesis) {
     onEnd();
     return;
@@ -31,6 +43,31 @@ function speakLine(text: string, onEnd: () => void): void {
   utterance.onend = onEnd;
   utterance.onerror = onEnd;
   window.speechSynthesis.speak(utterance);
+}
+
+/** Prefer a committed Ava mp3. The browser voice runs only if that file is missing. */
+function speakLine(text: string, audioKey: string, onEnd: () => void): void {
+  stopLine();
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    onEnd();
+  };
+  const audio = new Audio(`/situations/audio/${audioKey}.mp3`);
+  lineAudio = audio;
+  audio.onended = () => {
+    if (lineAudio === audio) lineAudio = null;
+    finish();
+  };
+  audio.onerror = () => {
+    if (lineAudio === audio) lineAudio = null;
+    browserVoice(text, finish);
+  };
+  void audio.play().catch(() => {
+    if (lineAudio === audio) lineAudio = null;
+    browserVoice(text, finish);
+  });
 }
 
 function choiceTone(correct: boolean) {
@@ -72,23 +109,23 @@ export function SituationsPrototype() {
     window.speechSynthesis?.addEventListener('voiceschanged', fill);
     return () => {
       window.speechSynthesis?.removeEventListener('voiceschanged', fill);
-      window.speechSynthesis?.cancel();
+      stopLine();
     };
   }, []);
 
   const node = phase === 'talk' ? scenarioNode(scenario, nodeId) : null;
   const ending = endingId ? scenarioEnding(scenario, endingId) : null;
 
-  const play = (text: string) => {
+  const play = (text: string, audioKey: string) => {
     setSpeaking(true);
-    speakLine(text, () => setSpeaking(false));
+    speakLine(text, audioKey, () => setSpeaking(false));
   };
 
   useEffect(() => {
     if (!node) return undefined;
-    play(node.text);
+    play(node.text, node.audioKey);
     return () => {
-      window.speechSynthesis?.cancel();
+      stopLine();
     };
     // Speak only when the interlocutor's line changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -125,7 +162,7 @@ export function SituationsPrototype() {
     if (nextEnding) {
       setEndingId(nextEnding.id);
       setPhase('done');
-      window.speechSynthesis?.cancel();
+      stopLine();
       setSpeaking(false);
       return;
     }
@@ -170,7 +207,7 @@ export function SituationsPrototype() {
             <span aria-hidden="true"><i /><i /><i /></span>
           </div>
           <div className="situation-body">
-            <p className="text-sm">Not linked from the menu. Guided choices only.</p>
+            <p className="situation-badge">Prototype</p>
             {phase === 'pick' && (
               <Selector level={level} onLevel={setLevel} onPlay={openBank} />
             )}
@@ -183,13 +220,13 @@ export function SituationsPrototype() {
                 transcript={transcript}
                 speaking={speaking}
                 sounds={sounds}
-                turn={turns.length + 1}
+                turn={shownTurnNumber(turns.length, selected !== null)}
                 onToggleTranscript={() => setTranscript((value) => !value)}
                 onToggleSounds={() => setSounds((value) => !value)}
-                onReplay={() => play(node.text)}
+                onReplay={() => play(node.text, node.audioKey)}
                 onSelect={commit}
                 onNext={goNext}
-                onLeave={() => { window.speechSynthesis?.cancel(); setPhase('pick'); }}
+                onLeave={() => { stopLine(); setPhase('pick'); }}
               />
             )}
             {phase === 'done' && ending && (
@@ -299,12 +336,18 @@ function Talk({
       <p className="mt-1 text-sm">Mission: {scenario.mission}</p>
       <div className="situation-scene mt-3">
         <img src={scenario.scene.image} alt={scenario.scene.alt} />
+        <figure className="situation-helen">
+          <img src={scenario.character.portrait} alt={`${scenario.character.name}, ${scenario.character.role}`} />
+          <figcaption>
+            <span>{scenario.character.name.split(' ')[0]}</span>
+            <div className={speaking ? 'situation-wave is-on' : 'situation-wave'} aria-hidden="true">
+              <span /><span /><span /><span /><span />
+            </div>
+          </figcaption>
+        </figure>
       </div>
-      <p className="mt-1 text-xs">{scenario.scene.credit}</p>
-      <div className="mt-3 flex items-center gap-3">
-        <div className={speaking ? 'situation-wave is-on' : 'situation-wave'} aria-hidden="true">
-          <span /><span /><span /><span /><span />
-        </div>
+      <p className="mt-1 text-xs">{scenario.scene.credit} {scenario.character.portraitCredit}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" onClick={onReplay} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">Replay</button>
         <button type="button" aria-pressed={transcript} onClick={onToggleTranscript} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">
           {transcript ? 'Hide transcript' : 'Show transcript'}

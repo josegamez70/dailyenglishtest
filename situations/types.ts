@@ -51,6 +51,8 @@ export type SituationScenario = {
     name: string;
     role: string;
     gender: 'female' | 'male';
+    portrait: string;
+    portraitCredit: string;
   };
   scene: {
     image: string;
