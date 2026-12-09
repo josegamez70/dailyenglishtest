@@ -2,12 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSupabase } from '../auth';
 import { recordScoredLesson } from '../legendsRecord';
 import { ChallengeSharePlay } from './ChallengeSharePlay';
+import { ShareGrammarQuestion } from './ShareGrammarQuestion';
 import { decodeShare, resultComparison, senderResultLine, type ShareCard } from '../shareChallenge';
 import { loadSharedExercise } from '../shareStore';
-import { normalizeTypedAnswer, presentChunks, presentOptions } from '../grammarSet';
+import { presentChunks, presentOptions } from '../grammarSet';
+import {
+  answerMatchesShareStep,
+  grammarItemFromShare,
+  shareFeedbackLine,
+  shareStepCorrectAnswer,
+  shareStepUserAnswer,
+} from '../shareGrammar';
 import { saveLesson, saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
 import { noteShareKind } from '../signupSource';
+import type { GrammarItem } from '../grammarSet';
 
 type Step = {
   prompt: string;
@@ -18,11 +27,11 @@ type Step = {
   typed?: boolean;
   keyword?: string;
   matchLeft?: string[];
+  grammar?: GrammarItem;
 };
 
 function shareAnswerMatches(step: Step, given: string): boolean {
-  if (step.typed) return normalizeTypedAnswer(given) === normalizeTypedAnswer(step.answer);
-  return given === step.answer;
+  return answerMatchesShareStep(step, given);
 }
 
 function stepsFrom(card: ShareCard): Step[] {
@@ -38,6 +47,17 @@ function stepsFrom(card: ShareCard): Step[] {
   }
   if (card.mode === 'grammar' && Array.isArray(lesson.items)) {
     return (lesson.items as Record<string, unknown>[]).map((item) => {
+      const grammar = grammarItemFromShare(item);
+      if (grammar) {
+        return {
+          prompt: grammar.prompt,
+          options: [],
+          answer: shareStepCorrectAnswer({ grammar, answer: '' }),
+          explanation: grammar.explanation,
+          order: false,
+          grammar,
+        };
+      }
       if (item.kind === 'order' && Array.isArray(item.chunks)) {
         const chunks = item.chunks as string[];
         return {
@@ -189,7 +209,11 @@ export function SharePage({ id = '' }: { id?: string }) {
     const score = steps.filter((step, place) => shareAnswerMatches(step, answers[place] ?? '')).length;
     const total = steps.length;
     const wrongAnswers = steps.flatMap((step, place) => (
-      shareAnswerMatches(step, answers[place] ?? '') ? [] : [{ question: step.prompt, userAnswer: answers[place] || '', correctAnswer: step.answer }]
+      shareAnswerMatches(step, answers[place] ?? '') ? [] : [{
+        question: step.prompt,
+        userAnswer: shareStepUserAnswer(step, answers[place] || ''),
+        correctAnswer: shareStepCorrectAnswer(step),
+      }]
     ));
     const parts = steps.map((step) => `${step.prompt}\n${step.answer}`);
     const level = String(card.lesson.level ?? '');
@@ -288,6 +312,14 @@ export function SharePage({ id = '' }: { id?: string }) {
       {(started || !showPassage) && !finished && step && (
         <section className="mt-4">
           <p className="text-base font-semibold">Question {index + 1} of {steps.length}</p>
+          {step.grammar ? (
+            <ShareGrammarQuestion
+              item={step.grammar}
+              locked={locked}
+              onCommit={(encoded) => setAnswers((current) => (current.length === index + 1 ? current : [...current, encoded]))}
+            />
+          ) : (
+          <>
           <h2 className="mt-2 text-xl font-bold">{step.prompt}</h2>
           {step.keyword && <p className="mt-2 text-base">Use this word: <span className="font-bold">{step.keyword}</span></p>}
           {step.matchLeft && (
@@ -343,9 +375,11 @@ export function SharePage({ id = '' }: { id?: string }) {
               Check order
             </button>
           )}
+          </>
+          )}
           {locked && (
             <div className="mt-4 rounded-lg border-2 border-slate-400 p-4" role="status">
-              <p className="font-bold">{shareAnswerMatches(step, answers[index] ?? '') ? 'Correct.' : `Incorrect. The answer is ${step.answer}.`}</p>
+              <p className="font-bold">{shareFeedbackLine(step, answers[index] ?? '')}</p>
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
               <button
                 type="button"
@@ -400,11 +434,12 @@ export function SharePage({ id = '' }: { id?: string }) {
             {steps.map((item, place) => {
               const chosen = answers[place] || '';
               const right = shareAnswerMatches(item, chosen);
+              const yoursText = shareStepUserAnswer(item, chosen);
               return (
                 <li key={`${item.prompt}-${place}`} className={`rounded-lg border-2 p-3 ${right ? 'border-green-700 bg-green-100 text-slate-900' : 'border-red-700 bg-red-100 text-slate-900'}`}>
                   <p className="font-semibold">{place + 1}. {item.prompt}</p>
-                  <p className="mt-1">Your answer: {chosen || '—'}</p>
-                  {!right && <p className="mt-1">Correct answer: {item.answer}</p>}
+                  <p className="mt-1">Your answer: {yoursText || '—'}</p>
+                  {!right && <p className="mt-1">Correct answer: {shareStepCorrectAnswer(item)}</p>}
                   {item.explanation && <p className="mt-1">{item.explanation}</p>}
                 </li>
               );
