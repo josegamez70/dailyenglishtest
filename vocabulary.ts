@@ -382,10 +382,17 @@ function sameWords(left: readonly SavedWord[], right: readonly SavedWord[]): boo
   return left.every((item) => keys.has(termKey(item.term)));
 }
 
-/** Flashcards use every saved word. A quiz uses words that have a meaning. The source filter is not applied. */
+/** Flashcards use every word passed in. A quiz uses words that have a meaning. The caller applies the source filter. */
 export function practicePool(items: readonly SavedWord[], kind: 'cards' | 'quiz'): SavedWord[] {
   const pool = kind === 'quiz' ? items.filter((item) => item.meaning.trim()) : [...items];
   return newestFirst(pool);
+}
+
+/** A round is a new shuffle of at most 10 words from the pool. A smaller pool is used whole. */
+export function practiceRound<T>(items: readonly T[], random: () => number = Math.random, limit = VOCAB_QUIZ_COUNT): T[] {
+  if (!items.length) return [];
+  const size = Math.max(0, Math.min(limit, items.length));
+  return shuffleItems(items, random).slice(0, size);
 }
 
 /** Last 10 is the newest min(10, n). Half is the newest ceil(n/2), at least 1. All is the whole pool. */
