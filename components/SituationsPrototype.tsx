@@ -362,7 +362,6 @@ function Talk({
       ) : (
         <p className="mt-1 text-base">Transcript hidden. The voice is still playing.</p>
       )}
-      <p className="mt-3 text-xs">Prototype voice: the browser’s English voice. Ava and Andrew stay on the real listening lessons so this page does not spend Azure or write audio to storage.</p>
       <div className="mt-3 flex flex-col gap-2">
         {options.map((option) => (
           <button

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { SITUATION_CARDS } from '../situations/catalog.ts';
 import { BANK_B1, BANK_B2, BANK_SCENARIOS } from '../situations/bank.ts';
 import { shownTurnNumber, situationProblems } from '../situations/engine.ts';
@@ -20,6 +20,18 @@ test('the bank prototype branches, and the other eleven situations wait', () => 
   assert.equal(shownTurnNumber(1, true), 1);
   assert.equal(shownTurnNumber(1, false), 2);
   assert.equal(BANK_B1.character.portrait.includes('helen-ward'), true);
+  const keys = BANK_SCENARIOS.flatMap((scenario) => scenario.nodes.map((node) => node.audioKey));
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(keys.filter((key) => key.startsWith('bank-b1-')).length, 14);
+  assert.equal(keys.filter((key) => key.startsWith('bank-b2-')).length, 9);
+  for (const key of keys) {
+    const file = new URL(`../public/situations/audio/${key}.mp3`, import.meta.url);
+    assert.equal(existsSync(file), true, key);
+    assert.ok(readFileSync(file).length > 64, key);
+  }
+  const player = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
+  assert.equal(player.includes('Prototype voice'), false);
+  assert.match(player, /browserVoice/);
   assert.equal(BANK_B1.level, 'B1');
   assert.equal(BANK_B2.level, 'B2');
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
