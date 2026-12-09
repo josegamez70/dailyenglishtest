@@ -3,6 +3,7 @@ import { loadChallengeBoard, loadChallengePack, startChallenge, submitChallenge,
 import { challengeRank, formatDuration, gradeGrammarItems, type ChallengeEntry, type ChallengeLevel, type ChallengeReportItem } from '../dailyChallenge';
 import { weightedPercent } from '../scoreboard';
 import { recordScoredLesson } from '../legendsRecord';
+import { noteDailyCoins } from '../coins';
 import { grammarShownAnswer, presentChunks, type GrammarItem } from '../grammarSet';
 import { BackButton } from './BackButton';
 import { LevelRuleNote } from './LevelRuleNote';
@@ -374,6 +375,7 @@ export function DailyChallengePage({
       setMessage(saved.message ?? 'The result could not be saved.');
       return;
     }
+    noteDailyCoins();
     let position = saved.position;
     if (!saved.missing) {
       const board = await loadChallengeBoard(pack.level);

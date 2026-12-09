@@ -1,0 +1,116 @@
+.coin-counter {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.55rem;
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+  background: #c0c0c0;
+  color: #000;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.coin-counter:focus-visible {
+  outline: 2px solid #000080;
+  outline-offset: 2px;
+}
+.coin-mark {
+  display: inline-block;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 2px solid #000;
+  border-radius: 50%;
+  background: #f6d36b;
+}
+.coin-counter.is-framed {
+  outline: 3px solid #c9a227;
+  outline-offset: 1px;
+}
+.coin-shop {
+  background: #c0c0c0;
+  color: #000;
+}
+.coin-shop.is-teal {
+  background: #9fd6cf;
+}
+.coin-shop .coin-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.2rem 0.45rem;
+  background: #000080;
+  color: #fff;
+  font-weight: 700;
+}
+.coin-shop.is-navy .coin-titlebar {
+  background: #1e3a8a;
+}
+.coin-shop .coin-body {
+  padding: 0.75rem;
+}
+.coin-item,
+.cafe-line {
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+  background: #fff;
+  color: #000;
+}
+html.dark .coin-item,
+html.dark .cafe-line {
+  background: #f8fafc;
+  color: #000;
+}
+.cafe-scene {
+  position: relative;
+  height: 9.5rem;
+  border: 2px solid #000;
+  background: #f3e2c4;
+  overflow: hidden;
+}
+html.dark .cafe-scene {
+  background: #3f3428;
+}
+.cafe-counter {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2.4rem;
+  background: #8b5a2b;
+  border-top: 3px solid #5c3b1e;
+}
+.cafe-cup {
+  position: absolute;
+  left: 1.2rem;
+  bottom: 2.1rem;
+  width: 2.4rem;
+  height: 1.8rem;
+  border: 3px solid #1f2937;
+  border-radius: 0 0 0.7rem 0.7rem;
+  background: #fff;
+}
+.cafe-cup::after {
+  content: "";
+  position: absolute;
+  top: 0.35rem;
+  right: -0.7rem;
+  width: 0.7rem;
+  height: 0.75rem;
+  border: 3px solid #1f2937;
+  border-left: 0;
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+.cafe-window {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.8rem;
+  width: 4.5rem;
+  height: 3.2rem;
+  border: 3px solid #1f2937;
+  background: #dbeafe;
+}
+html.dark .cafe-window {
+  background: #1e3a5f;
+}

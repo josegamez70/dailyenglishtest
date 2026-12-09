@@ -8,6 +8,7 @@ import { addExercise } from '../badges';
 import { loadBadgeStats } from '../badgeStats';
 import { publishBadgeProgress } from '../badgeToast';
 import { recordScoredLesson } from '../legendsRecord';
+import { noteExerciseCoins } from '../coins';
 import {
   exerciseLabel,
   grammarAdvanceLabel,
@@ -337,6 +338,10 @@ export function GrammarPage({
       )),
     }).then((saved) => {
       if (!saved.ok) return;
+      void noteExerciseCoins(
+        `grammar:${level}:${title || grammarTitle(exercise)}`,
+        nextGrades.length ? Math.round((score / nextGrades.length) * 100) : 0,
+      );
       void priorResults.then((listed) => {
         if (!listed || !LEVEL_UNLOCKS_ENABLED) return;
         publishLevelUnlocks(levelsOpenedBy(listed.rows, { level, score, total: nextGrades.length, mode: 'grammar' }));

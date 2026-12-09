@@ -85,6 +85,8 @@ import Configurator from './components/Configurator';
 import { DefinedText, DictionaryPopup } from './components/DefinedText';
 import { KeyVocabularyList } from './components/KeyVocabularyList';
 import { VocabularyPage } from './components/VocabularyPage';
+import { CoinsPage } from './components/CoinsPage';
+import { noteExerciseCoins } from './coins';
 import { VocabularyPreview } from './components/VocabularyPreview';
 import Loader from './components/Loader';
 import CheckCircleIcon from './components/icons/CheckCircleIcon';
@@ -742,6 +744,10 @@ const App: React.FC = () => {
       wrongAnswers,
     }).then((saved) => {
       if (!saved.ok) return;
+      void noteExerciseCoins(
+        `${finishedMode}:${finishedLevel}:${session?.title || (storyTopic?.label ?? config.topic)}`,
+        quiz.length ? Math.round((score / quiz.length) * 100) : 0,
+      );
       void priorResults.then((listed) => {
         if (!listed || !LEVEL_UNLOCKS_ENABLED) return;
         publishLevelUnlocks(levelsOpenedBy(listed.rows, { level: finishedLevel, score, total: quiz.length, mode: finishedMode }));
@@ -2319,7 +2325,7 @@ const App: React.FC = () => {
     </div>
   );
 
-  const shellItem: ShellItem = path === '/progress' ? 'progress' : path === '/scoreboard' ? 'scoreboard' : path === '/saved' ? 'saved' : path === '/vocabulary' ? 'vocabulary' : path === '/daily-challenge' ? 'challenge' : path === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : path === '/profile' ? 'profile' : path === '/academy' ? 'academy' : path === '/join' ? 'join' : path === '/grammar' ? 'grammar' : 'lesson';
+  const shellItem: ShellItem = path === '/coins' ? 'coins' : path === '/progress' ? 'progress' : path === '/scoreboard' ? 'scoreboard' : path === '/saved' ? 'saved' : path === '/vocabulary' ? 'vocabulary' : path === '/daily-challenge' ? 'challenge' : path === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : path === '/profile' ? 'profile' : path === '/academy' ? 'academy' : path === '/join' ? 'join' : path === '/grammar' ? 'grammar' : 'lesson';
   const openPack = (id: string) => {
     const next = `/task-packs/${id}`;
     window.history.pushState({ taskPack: id }, '', next);
@@ -2589,6 +2595,9 @@ const App: React.FC = () => {
         <RetroWindow title="Daily challenge">
           <DailyChallengePage onBack={() => go('/')} handle={account.handle} onHandle={account.setHandle} />
         </RetroWindow>
+      )}
+      {shellItem === 'coins' && (
+        <CoinsPage onBack={() => go('/')} />
       )}
       {shellItem === 'vocabulary' && (
         <RetroWindow title="Vocabulary builder">
