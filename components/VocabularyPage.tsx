@@ -18,6 +18,7 @@ import {
   buildVocabQuiz,
   fillVocabSpanish,
   filterVocabulary,
+  uniqueSavedWords,
   practiceOffers,
   practicePool,
   practiceSlice,
@@ -48,10 +49,10 @@ import {
 type Mode = 'list' | 'choose' | 'cards' | 'quiz' | 'stats';
 
 const FILTERS = [
-  ['all', 'All', 'Todas'],
-  ['reading', 'Reading', 'Lectura'],
-  ['listening', 'Listening', 'Escucha'],
-  ['lookup', 'From popup', 'Del recuadro'],
+  ['all', 'All'],
+  ['reading', 'Reading'],
+  ['listening', 'Listening'],
+  ['lookup', 'From popup'],
 ] as const;
 type SourceFilter = 'all' | VocabSource;
 
@@ -682,7 +683,8 @@ export function VocabularyPage({
 
   const rows = fixture ? localRows : live.rows;
   const missing = fixture ? false : live.missing;
-  const visible = filterVocabulary(rows, query, source);
+  const listed = uniqueSavedWords(rows);
+  const visible = filterVocabulary(listed, query, source);
   const quizReady = rows.filter((row) => row.meaning.trim()).length >= 4;
   const withMeaning = rows.filter((row) => row.meaning.trim()).length;
   const practiceBlocked = practice === 'flashcards'
@@ -778,8 +780,8 @@ export function VocabularyPage({
             onChange={(event) => setSource(event.target.value as SourceFilter)}
             className="mt-1 w-full rounded-lg border-2 border-slate-500 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 dark:border-slate-300 dark:bg-slate-900 dark:text-slate-50"
           >
-            {FILTERS.map(([id, label, spanish]) => (
-              <option key={id} value={id}>{label} · {spanish}</option>
+            {FILTERS.map(([id, label]) => (
+              <option key={id} value={id}>{label} ({filterVocabulary(listed, '', id).length})</option>
             ))}
           </select>
           <div className="vocab-practice mt-4 grid grid-cols-2 items-stretch gap-2">

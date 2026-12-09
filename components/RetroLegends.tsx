@@ -109,17 +109,6 @@ function EarnedShelves({ badges, onOpen }: { badges: RetroBadge[]; onOpen: (badg
         </ul>
         {plan.earned.length === 0 && <p className="legend-shelf-note">No badges yet.</p>}
       </div>
-      {plan.shelves.map((slots, index) => (
-        <div className="legend-shelf legend-slot-shelf" key={index}>
-          <ul className="legend-shelf-row" aria-label={`Shelf ${index + 1}`}>
-            {slots.map((badge, slot) => (
-              <li key={badge?.id ?? `empty-${index}-${slot}`}>
-                {badge ? <LegendBadge badge={badge} onOpen={onOpen} compact /> : <EmptySlot />}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
     </>
   );
 }

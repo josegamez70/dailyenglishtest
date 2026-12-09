@@ -24,7 +24,7 @@ test('learner guide covers the live individual menu and makes no sales claims', 
   assert.equal(es.heading, 'Cómo funciona');
   assert.deepEqual(en.steps.map((step) => step.id), es.steps.map((step) => step.id));
   assert.deepEqual(en.steps.map((step) => step.id), [
-    'signin', 'profile', 'level', 'practice', 'grammar', 'vocab', 'saved', 'tasks', 'challenge', 'scoreboard', 'share', 'progress',
+    'signin', 'profile', 'level', 'practice', 'grammar', 'vocab', 'saved', 'tasks', 'challenge', 'scoreboard', 'legends', 'share', 'progress',
   ]);
   assert.equal(en.faq.length, 0);
   const text = en.steps.map((step) => `${step.title}. ${step.body}`).join('\n');
@@ -33,7 +33,7 @@ test('learner guide covers the live individual menu and makes no sales claims', 
     'Start Learning', 'Generate Exercise', 'Text', 'Dialogue', 'Grammar', 'Fill in the blanks', 'Phrasal verbs',
     'Put in order', 'Save word', 'Vocabulary builder', 'Flashcards', 'Quiz', 'Saved lessons',
     'Tasks', 'Task packs', 'Daily challenge', 'Scoreboard', 'Today', 'Yesterday', 'Most exercises',
-    'Highest %', 'Share', 'WhatsApp', 'My progress', 'Download PDF',
+    'Highest %', 'Retro Legends', 'Share', 'WhatsApp', 'My progress', 'Download PDF',
   ]) {
     assert.match(text, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
