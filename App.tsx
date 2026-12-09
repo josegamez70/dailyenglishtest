@@ -47,6 +47,7 @@ import { publishBadgeProgress } from './badgeToast';
 import { LevelUnlockDialog } from './components/LevelUnlockNotice';
 import { ExerciseComplete } from './components/ExerciseComplete';
 import { SharePage } from './components/SharePage';
+import { SituationsPrototype } from './components/SituationsPrototype';
 import { buildShareLink, shareIdFromPath } from './shareChallenge';
 import { SpanishWhy, answerStatus } from './components/SpanishWhy';
 import { presentOptions } from './grammarSet';
@@ -2101,6 +2102,7 @@ const App: React.FC = () => {
     return <TasksPreview scene={scene} />;
   }
   const sharedId = shareIdFromPath(path);
+  if (path === '/situations-prototype') return <SituationsPrototype />;
   if (path === '/share' || sharedId) return <SharePage id={sharedId} />;
   if (!account.ready) return <AuthLoading />;
   if (path === '/academy-sign-in') {
