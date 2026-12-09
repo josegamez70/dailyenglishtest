@@ -86,14 +86,6 @@ const EN_STEPS: readonly HelpStep[] = [
     ...SHOT,
   },
   {
-    id: 'legends',
-    title: 'Retro Legends',
-    body: 'Open Retro Legends. A grey badge is still to earn. A lit badge is earned, on the Earned shelf. Tap a badge to read what it marks.',
-    image: '/guide/learner-legends.webp',
-    imageAlt: 'Retro Legends, with a lit badge on the Earned shelf and grey badges still to earn.',
-    ...SHOT,
-  },
-  {
     id: 'share',
     title: 'Share an exercise',
     body: 'When you finish, press Share. Choose a username if you do not have one yet. Send the link, including on WhatsApp. A friend can try that exercise without an account.',
@@ -190,14 +182,6 @@ const ES_STEPS: readonly HelpStep[] = [
     body: 'Abre «Scoreboard». «Recreativa» se abre en «Today», con «Yesterday» al lado. «Most exercises» es el primer orden. «Highest %» es el otro.',
     image: '/guide/learner-scoreboard.webp',
     imageAlt: 'El marcador Recreativa en Today, con Most exercises y Highest %.',
-    ...SHOT,
-  },
-  {
-    id: 'legends',
-    title: 'Retro Legends',
-    body: 'Abre «Retro Legends». Una insignia gris está por ganar. Una encendida está ganada, en la estantería «Earned». Toca una para leer qué marca.',
-    image: '/guide/learner-legends.webp',
-    imageAlt: 'Retro Legends, con una insignia encendida en Earned y otras grises por ganar.',
     ...SHOT,
   },
   {

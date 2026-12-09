@@ -96,12 +96,16 @@ test('earned shelves show badges in earn order and add a shelf when full', () =>
   assert.equal(full.shelves[2].every((slot) => slot === null), true);
 });
 
-test('the legends page keeps the earned shelf, the filling shelves, and the category rows', () => {
-  const page = readFileSync(new URL('../components/RetroLegends.tsx', import.meta.url), 'utf8');
-  assert.match(page, /legend-top-shelf/);
-  assert.match(page, /legend-slot-shelf/);
-  assert.match(page, /legend-silhouette/);
-  assert.match(page, /RETRO_GROUPS\.map/);
-  assert.match(page, /aria-haspopup="dialog"/);
-  assert.equal(page.includes('LEVEL_UNLOCKS_ENABLED'), false);
+test('the retro legends shelf is not in the menu or the signed-in app', () => {
+  const shell = readFileSync(new URL('../components/AppShell.tsx', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  const help = readFileSync(new URL('../learnerHelp.ts', import.meta.url), 'utf8');
+  assert.equal(shell.includes("label: 'Retro Legends'"), false);
+  assert.equal(shell.includes('/retro-legends'), false);
+  assert.equal(app.includes('<RetroLegendsPanel'), false);
+  assert.match(app, /path !== '\/retro-legends'/);
+  assert.equal(help.includes('Earned shelf'), false);
+  assert.equal(help.includes('estantería'), false);
+  assert.match(app, /recordScoredLesson/);
+  assert.match(app, /LegendsUnlockDialog|legendsRecord/);
 });
