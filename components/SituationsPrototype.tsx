@@ -21,9 +21,13 @@ let lineAudio: HTMLAudioElement | null = null;
 
 function stopLine() {
   if (lineAudio) {
-    lineAudio.pause();
-    lineAudio.src = '';
+    const audio = lineAudio;
     lineAudio = null;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
   }
   window.speechSynthesis?.cancel();
 }
@@ -64,8 +68,14 @@ function speakLine(text: string, audioKey: string, onEnd: () => void): void {
     if (lineAudio === audio) lineAudio = null;
     browserVoice(text, finish);
   };
-  void audio.play().catch(() => {
-    if (lineAudio === audio) lineAudio = null;
+  void audio.play().catch((error: unknown) => {
+    if (lineAudio !== audio) return;
+    const name = error && typeof error === 'object' && 'name' in error ? String((error as { name?: string }).name) : '';
+    if (name === 'NotAllowedError' || name === 'AbortError') {
+      finish();
+      return;
+    }
+    lineAudio = null;
     browserVoice(text, finish);
   });
 }
