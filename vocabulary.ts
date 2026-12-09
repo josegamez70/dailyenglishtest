@@ -20,6 +20,8 @@ export type SavedWord = {
   createdAt: string;
   correctCount: number;
   wrongCount: number;
+  /** ISO time of the latest quiz answer. Empty when the column is null or not migrated yet. */
+  lastTestedAt?: string;
 };
 
 export type VocabSpanishText = {
@@ -295,6 +297,7 @@ export function rowsWithSaved(
     createdAt: existing?.createdAt || '',
     correctCount: existing?.correctCount || 0,
     wrongCount: existing?.wrongCount || 0,
+    lastTestedAt: existing?.lastTestedAt || '',
   }, ...rest];
 }
 
@@ -416,7 +419,7 @@ function testedStorageKey(userId: string): string {
   return `${TESTED_KEY}:${userId}`;
 }
 
-/** Times this browser saw a quiz answer. saved_vocabulary has counts, not a last-tested column. */
+/** Silent fallback while last_tested_at is not on saved_vocabulary yet. */
 export function readVocabTestedAt(store: TestedStore | null, userId: string): Record<string, string> {
   if (!store || !userId) return {};
   try {
@@ -442,18 +445,16 @@ export function rememberVocabTested(store: TestedStore | null, userId: string, t
   }
 }
 
-/** No last-tested column exists. `testedAt` is a term key to an ISO time recorded in this browser. */
-export function sortVocabStats(items: readonly SavedWord[], testedAt: Readonly<Record<string, string>>): SavedWord[] {
-  const rank = (item: SavedWord): number => {
-    if (testedAt[termKey(item.term)]) return 0;
-    if (item.correctCount + item.wrongCount > 0) return 1;
-    return 2;
-  };
+/** Newest last_tested_at first. Words with no time are last, then newest created_at. */
+export function sortVocabStats(items: readonly SavedWord[]): SavedWord[] {
+  const tested = (item: SavedWord) => item.lastTestedAt || '';
   return [...items].sort((left, right) => {
-    const group = rank(left) - rank(right);
-    if (group) return group;
-    if (rank(left) === 0) {
-      return (testedAt[termKey(right.term)] || '').localeCompare(testedAt[termKey(left.term)] || '');
+    const leftTime = tested(left);
+    const rightTime = tested(right);
+    if (leftTime !== rightTime) {
+      if (!leftTime) return 1;
+      if (!rightTime) return -1;
+      return rightTime.localeCompare(leftTime);
     }
     return (right.createdAt || '').localeCompare(left.createdAt || '') || left.term.localeCompare(right.term);
   });

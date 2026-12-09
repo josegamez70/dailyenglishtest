@@ -111,9 +111,15 @@ test('practice size hides duplicate sets and keeps a quiz at four words', () => 
   const tested = sortVocabStats([
     { ...word('new', 'n'), createdAt: '2026-12-02T00:00:00.000Z' },
     { ...word('old-tested', 'o'), createdAt: '2026-01-01T00:00:00.000Z', correctCount: 2 },
-    { ...word('fresh', 'f'), createdAt: '2026-12-03T00:00:00.000Z' },
-  ], { [termKey('fresh')]: '2026-12-09T00:00:00.000Z' });
-  assert.deepEqual(tested.map((item) => item.term), ['fresh', 'old-tested', 'new']);
+    { ...word('fresh', 'f'), createdAt: '2026-12-03T00:00:00.000Z', lastTestedAt: '2026-12-09T00:00:00.000Z' },
+    { ...word('earlier', 'e'), createdAt: '2026-12-04T00:00:00.000Z', lastTestedAt: '2026-12-01T00:00:00.000Z' },
+  ]);
+  assert.deepEqual(tested.map((item) => item.term), ['fresh', 'earlier', 'new', 'old-tested']);
+  const sql = readFileSync(new URL('../supabase/migrations/20261217_saved_vocabulary_last_tested.sql', import.meta.url), 'utf8');
+  assert.match(sql, /ALTER TABLE public\.saved_vocabulary ADD COLUMN IF NOT EXISTS last_tested_at timestamptz NULL;/);
+  const store = readFileSync(new URL('../vocabularyStore.ts', import.meta.url), 'utf8');
+  assert.match(store, /isMissingColumn\(saved\.error, 'last_tested_at'\)/);
+  assert.match(store, /last_tested_at: testedAt/);
 });
 
 test('the quiz is built only from saved words and needs four of them', () => {

@@ -22,7 +22,6 @@ import {
   practicePool,
   practiceSlice,
   readCachedVocabSpanish,
-  readVocabTestedAt,
   shuffleItems,
   sortVocabStats,
   writeCachedVocabSpanish,
@@ -858,27 +857,15 @@ export function VocabularyPage({
       {mode === 'stats' && (userId || fixture) && (
         <>
           <p className="mt-2 text-base">Correct and wrong answers from your vocabulary quiz. This is not a grade. Most recently tested first. Untested words are last.</p>
-          <p className="mt-1 text-sm">There is no last-tested time in the database. A time is kept in this browser after you answer a quiz question.</p>
           {rows.length === 0 && <p className="mt-4 text-base">You have no saved words yet.</p>}
           <ul className="mt-4 space-y-3">
-            {(() => {
-              const testedAt = readVocabTestedAt(typeof localStorage === 'undefined' ? null : localStorage, userId || 'preview');
-              return sortVocabStats(rows, testedAt).map((row) => {
-                const stamp = testedAt[termKey(row.term)];
-                const status = stamp
-                  ? 'Tested in this browser'
-                  : row.correctCount + row.wrongCount > 0
-                    ? 'Tested, time kept only as a count'
-                    : 'Not tested yet';
-                return (
-                  <li key={row.id || row.term} className="rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-600 dark:bg-slate-800">
-                    <p className="text-lg font-bold">{row.term}</p>
-                    <p className="mt-1 text-base">{row.correctCount} correct, {row.wrongCount} wrong</p>
-                    <p className="mt-1 text-sm">{status}</p>
-                  </li>
-                );
-              });
-            })()}
+            {sortVocabStats(rows).map((row) => (
+              <li key={row.id || row.term} className="rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-600 dark:bg-slate-800">
+                <p className="text-lg font-bold">{row.term}</p>
+                <p className="mt-1 text-base">{row.correctCount} correct, {row.wrongCount} wrong</p>
+                <p className="mt-1 text-sm">{row.lastTestedAt ? 'Tested' : 'Not tested yet'}</p>
+              </li>
+            ))}
           </ul>
         </>
       )}
