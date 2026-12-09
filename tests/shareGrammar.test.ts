@@ -121,4 +121,13 @@ test('the shared player shows tappable endings in slots and does not print them 
   assert.match(page, /aria-pressed=\{picked \|\| chosen\}/);
   const kinds: GrammarItem['kind'][] = ['match', 'order', 'choice', 'rewrite'];
   for (const kind of kinds) assert.match(player, new RegExp(`item\\.kind === '${kind}'`));
+  const css = readFileSync(new URL('../phase2.css', import.meta.url), 'utf8');
+  assert.match(css, /button\.share-option\[data-share-choice="selected"\]/);
+  assert.match(css, /background-color: #1d4ed8/);
+  assert.match(css, /html\.dark button\.share-option\[data-share-choice="selected"\][\s\S]*background-color: #2563eb/);
+  assert.match(css, /:not\(\[data-share-choice="selected"\]\):not\(\[aria-pressed="true"\]\)/);
+  assert.match(css, /button\.share-option\[data-share-choice="correct"\]/);
+  assert.match(css, /button\.share-option\[data-share-choice="wrong"\]/);
+  assert.match(player, /aria-pressed=\{option === selected\}/);
+  assert.match(player, /data-share-choice=\{state\}/);
 });
