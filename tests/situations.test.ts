@@ -33,16 +33,18 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.ok(scenarioFor('airport', 'B1'));
   assert.equal(scenarioFor('hotel', 'B1'), null);
   const manifest = JSON.parse(readFileSync(new URL('../docs/situations-audio-manifest.json', import.meta.url), 'utf8'));
-  const needed = [];
+  const fresh = [];
   for (const scenario of SITUATION_SCENARIOS) {
     for (const node of scenario.nodes) {
       const names = [node.audioKey, ...node.options.map((_, index) => replyAudioKey(node.audioKey, index))];
       for (const name of names) {
-        if (!existsSync(new URL(`../public/situations/audio/${name}.mp3`, import.meta.url))) needed.push(`${name}.mp3`);
+        const file = `${name}.mp3`;
+        assert.equal(existsSync(new URL(`../public/situations/audio/${file}`, import.meta.url)), true, file);
+        if (/^(bank-c1|restaurant-b1|airport-b1)/.test(file)) fresh.push(file);
       }
     }
   }
-  assert.deepEqual(manifest.clips.map((clip) => clip.filename).sort(), needed.sort());
+  assert.deepEqual(manifest.clips.map((clip) => clip.filename).sort(), fresh.sort());
   assert.equal(manifest.clips.every((clip) => clip.role === 'interlocutor' ? clip.voice === 'en-US-AvaMultilingualNeural' : clip.voice === 'en-US-AndrewMultilingualNeural'), true);
   const shell = readFileSync(new URL('../components/AppShell.tsx', import.meta.url), 'utf8');
   assert.match(shell, /label: 'Real Life Situations'/);

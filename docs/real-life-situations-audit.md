@@ -1,6 +1,6 @@
 # Real Life Situations — audit
 
-The playable section is `/situations` in the menu (Real Life Situations / Situaciones reales). v1 plays At the Bank B1, B2, and C1, At the Restaurant B1, and At the Airport B1. The other cards say Coming soon. New audio lines are listed in `docs/situations-audio-manifest.json`. Bank B1 and B2 recordings are already in `public/situations/audio/`.
+The playable section is `/situations` in the menu (Real Life Situations / Situaciones reales). v1 plays At the Bank B1, B2, and C1, At the Restaurant B1, and At the Airport B1. The other cards say Coming soon. The new Bank C1, Restaurant B1, and Airport B1 recordings listed in `docs/situations-audio-manifest.json` are committed in `public/situations/audio/`, next to the Bank B1 and B2 files.
 
 This note is only a map. It does not change generation, Stripe, Gemini settings, or environment variables. v1 adds `supabase/migrations/20261218_situation_completions.sql` as a file only. It is not applied.
 
