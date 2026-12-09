@@ -85,6 +85,7 @@ import Configurator from './components/Configurator';
 import { DefinedText, DictionaryPopup } from './components/DefinedText';
 import { KeyVocabularyList } from './components/KeyVocabularyList';
 import { VocabularyPage } from './components/VocabularyPage';
+import { SituationsPage } from './components/SituationsPrototype';
 import { VocabularyPreview } from './components/VocabularyPreview';
 import Loader from './components/Loader';
 import CheckCircleIcon from './components/icons/CheckCircleIcon';
@@ -2319,7 +2320,7 @@ const App: React.FC = () => {
     </div>
   );
 
-  const shellItem: ShellItem = path === '/progress' ? 'progress' : path === '/scoreboard' ? 'scoreboard' : path === '/saved' ? 'saved' : path === '/vocabulary' ? 'vocabulary' : path === '/daily-challenge' ? 'challenge' : path === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : path === '/profile' ? 'profile' : path === '/academy' ? 'academy' : path === '/join' ? 'join' : path === '/grammar' ? 'grammar' : 'lesson';
+  const shellItem: ShellItem = path === '/situations' ? 'situations' : path === '/progress' ? 'progress' : path === '/scoreboard' ? 'scoreboard' : path === '/saved' ? 'saved' : path === '/vocabulary' ? 'vocabulary' : path === '/daily-challenge' ? 'challenge' : path === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : path === '/profile' ? 'profile' : path === '/academy' ? 'academy' : path === '/join' ? 'join' : path === '/grammar' ? 'grammar' : 'lesson';
   const openPack = (id: string) => {
     const next = `/task-packs/${id}`;
     window.history.pushState({ taskPack: id }, '', next);
@@ -2589,6 +2590,9 @@ const App: React.FC = () => {
         <RetroWindow title="Daily challenge">
           <DailyChallengePage onBack={() => go('/')} handle={account.handle} onHandle={account.setHandle} />
         </RetroWindow>
+      )}
+      {shellItem === 'situations' && (
+        <SituationsPage />
       )}
       {shellItem === 'vocabulary' && (
         <RetroWindow title="Vocabulary builder">
