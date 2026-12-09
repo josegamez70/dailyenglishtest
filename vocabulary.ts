@@ -343,11 +343,128 @@ export function vocabQuizWhy(term: string, meaning: string, askMeaning: boolean)
     : `“${sense}” is the meaning of “${term}”.`;
 }
 
-/** Multiple choice from saved words only. Returns null until there are 4 words with a meaning. */
-export function buildVocabQuiz(items: readonly SavedWord[], random: () => number = Math.random): VocabQuizQuestion[] | null {
+export type PracticeSize = 'last10' | 'half' | 'all';
+
+export type PracticeOffer = {
+  id: PracticeSize;
+  label: string;
+  spanish: string;
+  count: number;
+  /** Same words as another offer, so the button is not shown. */
+  hidden: boolean;
+  /** Shown, but a quiz cannot start because the set is under VOCAB_QUIZ_MIN. */
+  disabled: boolean;
+};
+
+function newestFirst(items: readonly SavedWord[]): SavedWord[] {
+  return [...items].sort((left, right) => (right.createdAt || '').localeCompare(left.createdAt || '') || left.term.localeCompare(right.term));
+}
+
+function sameWords(left: readonly SavedWord[], right: readonly SavedWord[]): boolean {
+  if (left.length !== right.length) return false;
+  const keys = new Set(right.map((item) => termKey(item.term)));
+  return left.every((item) => keys.has(termKey(item.term)));
+}
+
+/** Flashcards use every saved word. A quiz uses words that have a meaning. The source filter is not applied. */
+export function practicePool(items: readonly SavedWord[], kind: 'cards' | 'quiz'): SavedWord[] {
+  const pool = kind === 'quiz' ? items.filter((item) => item.meaning.trim()) : [...items];
+  return newestFirst(pool);
+}
+
+/** Last 10 is the newest min(10, n). Half is the newest ceil(n/2), at least 1. All is the whole pool. */
+export function practiceSlice(items: readonly SavedWord[], size: PracticeSize): SavedWord[] {
+  const newest = newestFirst(items);
+  if (!newest.length) return [];
+  if (size === 'all') return newest;
+  if (size === 'half') return newest.slice(0, Math.max(1, Math.ceil(newest.length / 2)));
+  return newest.slice(0, Math.min(10, newest.length));
+}
+
+export function practiceOffers(items: readonly SavedWord[], kind: 'cards' | 'quiz'): PracticeOffer[] {
+  const pool = practicePool(items, kind);
+  const sets = {
+    last10: practiceSlice(pool, 'last10'),
+    half: practiceSlice(pool, 'half'),
+    all: practiceSlice(pool, 'all'),
+  };
+  const count = pool.length;
+  const lastLabel = count < 10 ? `Last ${count} added` : 'Last 10 added';
+  const lastSpanish = count < 10 ? `Las ${count} últimas` : 'Las 10 últimas';
+  const offers: PracticeOffer[] = [
+    { id: 'last10', label: lastLabel, spanish: lastSpanish, count: sets.last10.length, hidden: false, disabled: false },
+    { id: 'half', label: 'Half of my saved words', spanish: 'La mitad de mis palabras', count: sets.half.length, hidden: false, disabled: false },
+    { id: 'all', label: 'All', spanish: 'Todas', count: sets.all.length, hidden: false, disabled: false },
+  ];
+  const rank: Record<PracticeSize, number> = { last10: 0, all: 1, half: 2 };
+  for (const offer of offers) {
+    const words = sets[offer.id];
+    offer.hidden = offers.some((other) => other.id !== offer.id && rank[other.id] < rank[offer.id] && sameWords(words, sets[other.id]));
+    offer.disabled = kind === 'quiz' && words.length < VOCAB_QUIZ_MIN;
+  }
+  return offers;
+}
+
+const TESTED_KEY = 'vocab-tested-at';
+
+type TestedStore = {
+  getItem(key: string): string | null;
+  setItem?(key: string, value: string): void;
+};
+
+function testedStorageKey(userId: string): string {
+  return `${TESTED_KEY}:${userId}`;
+}
+
+/** Times this browser saw a quiz answer. saved_vocabulary has counts, not a last-tested column. */
+export function readVocabTestedAt(store: TestedStore | null, userId: string): Record<string, string> {
+  if (!store || !userId) return {};
+  try {
+    const parsed = JSON.parse(store.getItem(testedStorageKey(userId)) || '{}') as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const times: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'string' && value) times[key] = value;
+    }
+    return times;
+  } catch {
+    return {};
+  }
+}
+
+export function rememberVocabTested(store: TestedStore | null, userId: string, term: string, at = new Date().toISOString()): void {
+  if (!store?.setItem || !userId || !termKey(term)) return;
+  const next = { ...readVocabTestedAt(store, userId), [termKey(term)]: at };
+  try {
+    store.setItem(testedStorageKey(userId), JSON.stringify(next));
+  } catch {
+    /* storage can be blocked */
+  }
+}
+
+/** No last-tested column exists. `testedAt` is a term key to an ISO time recorded in this browser. */
+export function sortVocabStats(items: readonly SavedWord[], testedAt: Readonly<Record<string, string>>): SavedWord[] {
+  const rank = (item: SavedWord): number => {
+    if (testedAt[termKey(item.term)]) return 0;
+    if (item.correctCount + item.wrongCount > 0) return 1;
+    return 2;
+  };
+  return [...items].sort((left, right) => {
+    const group = rank(left) - rank(right);
+    if (group) return group;
+    if (rank(left) === 0) {
+      return (testedAt[termKey(right.term)] || '').localeCompare(testedAt[termKey(left.term)] || '');
+    }
+    return (right.createdAt || '').localeCompare(left.createdAt || '') || left.term.localeCompare(right.term);
+  });
+}
+
+/** Multiple choice from saved words only. Returns null until there are 4 words with a meaning.
+ * `limit` keeps task packs at VOCAB_QUIZ_COUNT. Vocabulary builder passes the chosen set size. */
+export function buildVocabQuiz(items: readonly SavedWord[], random: () => number = Math.random, limit = VOCAB_QUIZ_COUNT): VocabQuizQuestion[] | null {
   const usable = items.filter((item) => termKey(item.term) && item.meaning.trim());
   if (usable.length < VOCAB_QUIZ_MIN) return null;
-  const chosen = shuffleItems(usable, random).slice(0, Math.min(VOCAB_QUIZ_COUNT, usable.length));
+  const chosen = shuffleItems(usable, random).slice(0, Math.max(0, Math.min(limit, usable.length)));
   return chosen.map((item, index) => {
     const askMeaning = index % 2 === 0;
     const meaning = vocabSense(item.meaning);

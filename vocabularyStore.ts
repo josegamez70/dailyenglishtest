@@ -3,6 +3,7 @@ import { isMissingColumn, isMissingTable } from './studyStore';
 import {
   clipVocabSpanish,
   normalizeTerm,
+  rememberVocabTested,
   rowsWithSaved,
   termKey,
   vocabMatchKeys,
@@ -303,6 +304,7 @@ export async function recordVocabAnswer(term: string, correct: boolean): Promise
   };
   const saved = await supabase.from('saved_vocabulary').update(next).eq('id', current.id).eq('user_id', uid);
   if (saved.error) return;
+  rememberVocabTested(typeof localStorage === 'undefined' ? null : localStorage, uid, term);
   publish({
     rows: state.rows.map((row) => (
       row.id === current.id
