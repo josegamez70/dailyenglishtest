@@ -1,4 +1,5 @@
 import { formatEuro, PUBLIC_PLANS, VAT_PERCENT } from './billingPlans.ts';
+import { customTopicLimitSentence } from './freeLessons.ts';
 import { SAVED_LESSON_LIMIT } from './savedLessonMeta.ts';
 
 export const HELP_PATH = '/help';
@@ -385,7 +386,7 @@ const EN_FAQ: readonly HelpFaq[] = [
       },
       {
         type: 'p',
-        text: 'Daily English Test is free for now. You do not enter a card. A topic you type is limited to 5 a day. A topic from the list, or Any topic, comes from the saved bank and is not part of that limit. An active academy covers its owner and the students who have joined.',
+        text: `Daily English Test is free for now. You do not enter a card. ${customTopicLimitSentence('en')} An active academy covers its owner and the students who have joined.`,
       },
     ],
   },
@@ -649,7 +650,7 @@ const ES_FAQ: readonly HelpFaq[] = [
       },
       {
         type: 'p',
-        text: 'Daily English Test es gratis por ahora. No introduces una tarjeta. Un tema que escribes tú está limitado a 5 al día. Un tema de la lista, o «Any topic», sale del banco guardado y no entra en ese límite. Una academia activa cubre al responsable y a los alumnos que se han unido.',
+        text: `Daily English Test es gratis por ahora. No introduces una tarjeta. ${customTopicLimitSentence('es')} Una academia activa cubre al responsable y a los alumnos que se han unido.`,
       },
     ],
   },
