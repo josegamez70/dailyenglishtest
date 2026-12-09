@@ -5,6 +5,7 @@ import { getSupabase } from '../auth';
 import { BANK_SCENARIOS } from '../situations/bank';
 import { SITUATION_CARDS } from '../situations/catalog';
 import {
+  replyAudioKey,
   scenarioEnding,
   scenarioNode,
   shownTurnNumber,
@@ -18,8 +19,12 @@ import '../situationsPrototype.css';
 type Phase = 'pick' | 'talk' | 'done';
 
 let lineAudio: HTMLAudioElement | null = null;
+let speakSerial = 0;
+
+type VoiceRole = 'helen' | 'customer';
 
 function stopLine() {
+  speakSerial += 1;
   if (lineAudio) {
     const audio = lineAudio;
     lineAudio = null;
@@ -32,29 +37,49 @@ function stopLine() {
   window.speechSynthesis?.cancel();
 }
 
-function browserVoice(text: string, onEnd: () => void) {
+function pickBrowserVoice(role: VoiceRole): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const english = voices.filter((item) => item.lang.toLowerCase().startsWith('en'));
+  const female = /female|ava|aria|jenny|zira|susan|samantha|victoria|karen|moira|libby/i;
+  const male = /male|andrew|brian|daniel|david|guy|james|matthew|alex|fred|ryan|eric|tony/i;
+  if (role === 'customer') {
+    return english.find((item) => male.test(item.name) && !female.test(item.name))
+      ?? english.find((item) => !female.test(item.name))
+      ?? english[0];
+  }
+  return english.find((item) => female.test(item.name))
+    ?? english.find((item) => item.lang.toLowerCase().startsWith('en-us'))
+    ?? english[0];
+}
+
+function browserVoice(text: string, role: VoiceRole, onEnd: () => void) {
   if (typeof window === 'undefined' || !window.speechSynthesis) {
     onEnd();
     return;
   }
   window.speechSynthesis.cancel();
+  const voice = pickBrowserVoice(role);
+  if (!voice) {
+    onEnd();
+    return;
+  }
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'en-US';
+  utterance.lang = voice.lang || 'en-US';
   utterance.rate = 0.96;
-  const voices = window.speechSynthesis.getVoices();
-  const voice = voices.find((item) => item.lang === 'en-US') ?? voices.find((item) => item.lang.startsWith('en'));
-  if (voice) utterance.voice = voice;
+  utterance.pitch = role === 'customer' ? 0.8 : 1.05;
+  utterance.voice = voice;
   utterance.onend = onEnd;
   utterance.onerror = onEnd;
   window.speechSynthesis.speak(utterance);
 }
 
-/** Prefer a committed Ava mp3. The browser voice runs only if that file is missing. */
-function speakLine(text: string, audioKey: string, onEnd: () => void): void {
+/** Prefer a committed mp3. The browser voice runs only if that file is missing. */
+function speakLine(text: string, audioKey: string, role: VoiceRole, onEnd: () => void): void {
   stopLine();
+  const serial = ++speakSerial;
   let settled = false;
   const finish = () => {
-    if (settled) return;
+    if (settled || serial !== speakSerial) return;
     settled = true;
     onEnd();
   };
@@ -66,7 +91,7 @@ function speakLine(text: string, audioKey: string, onEnd: () => void): void {
   };
   audio.onerror = () => {
     if (lineAudio === audio) lineAudio = null;
-    browserVoice(text, finish);
+    browserVoice(text, role, finish);
   };
   void audio.play().catch((error: unknown) => {
     if (lineAudio !== audio) return;
@@ -76,7 +101,7 @@ function speakLine(text: string, audioKey: string, onEnd: () => void): void {
       return;
     }
     lineAudio = null;
-    browserVoice(text, finish);
+    browserVoice(text, role, finish);
   });
 }
 
@@ -104,7 +129,8 @@ export function SituationsPrototype() {
   const [turns, setTurns] = useState<SituationTurn[]>([]);
   const [endingId, setEndingId] = useState<string | null>(null);
   const [transcript, setTranscript] = useState(true);
-  const [speaking, setSpeaking] = useState(false);
+  const [speaker, setSpeaker] = useState<VoiceRole | null>(null);
+  const [replyingId, setReplyingId] = useState<string | null>(null);
   const [sounds, setSounds] = useState(false);
   const [savedWords, setSavedWords] = useState<string[]>([]);
   const [saveNote, setSaveNote] = useState<string | null>(null);
@@ -126,14 +152,19 @@ export function SituationsPrototype() {
   const node = phase === 'talk' ? scenarioNode(scenario, nodeId) : null;
   const ending = endingId ? scenarioEnding(scenario, endingId) : null;
 
-  const play = (text: string, audioKey: string) => {
-    setSpeaking(true);
-    speakLine(text, audioKey, () => setSpeaking(false));
+  const playHelen = (text: string, audioKey: string) => {
+    setSpeaker('helen');
+    speakLine(text, audioKey, 'helen', () => setSpeaker((current) => (current === 'helen' ? null : current)));
+  };
+
+  const playReply = (text: string, audioKey: string) => {
+    setSpeaker('customer');
+    speakLine(text, audioKey, 'customer', () => setSpeaker((current) => (current === 'customer' ? null : current)));
   };
 
   useEffect(() => {
     if (!node) return undefined;
-    play(node.text, node.audioKey);
+    playHelen(node.text, node.audioKey);
     return () => {
       stopLine();
     };
@@ -145,14 +176,17 @@ export function SituationsPrototype() {
     const next = BANK_SCENARIOS.find((item) => item.level === level) ?? BANK_SCENARIOS[0];
     setNodeId(next.start);
     setSelected(null);
+    setReplyingId(null);
     setTurns([]);
     setEndingId(null);
     setPhase('talk');
   };
 
   const commit = (option: SituationOption) => {
-    if (!node || selected) return;
-    setSelected(option);
+    if (!node || selected || replyingId) return;
+    const index = node.options.findIndex((item) => item.id === option.id);
+    if (index < 0) return;
+    setReplyingId(option.id);
     if (sounds) choiceTone(option.quality !== 'wrong');
     const turn: SituationTurn = {
       nodeId: node.id,
@@ -162,6 +196,12 @@ export function SituationsPrototype() {
       explanation: option.explanation,
     };
     setTurns((current) => [...current, turn]);
+    setSpeaker('customer');
+    speakLine(option.text, replyAudioKey(node.audioKey, index), 'customer', () => {
+      setSpeaker(null);
+      setSelected(option);
+      setReplyingId(null);
+    });
   };
 
   const goNext = () => {
@@ -169,11 +209,12 @@ export function SituationsPrototype() {
     const target = selected.next;
     const nextEnding = scenarioEnding(scenario, target);
     setSelected(null);
+    setReplyingId(null);
     if (nextEnding) {
       setEndingId(nextEnding.id);
       setPhase('done');
       stopLine();
-      setSpeaking(false);
+      setSpeaker(null);
       return;
     }
     setNodeId(target);
@@ -228,12 +269,17 @@ export function SituationsPrototype() {
                 options={node.options}
                 selected={selected}
                 transcript={transcript}
-                speaking={speaking}
+                speaking={speaker === 'helen'}
                 sounds={sounds}
-                turn={shownTurnNumber(turns.length, selected !== null)}
+                turn={shownTurnNumber(turns.length, selected !== null || replyingId !== null)}
+                replyingId={replyingId}
                 onToggleTranscript={() => setTranscript((value) => !value)}
                 onToggleSounds={() => setSounds((value) => !value)}
-                onReplay={() => play(node.text, node.audioKey)}
+                onReplay={() => playHelen(node.text, node.audioKey)}
+                onReplayReply={selected ? () => {
+                  const index = node.options.findIndex((item) => item.id === selected.id);
+                  if (index >= 0) playReply(selected.text, replyAudioKey(node.audioKey, index));
+                } : null}
                 onSelect={commit}
                 onNext={goNext}
                 onLeave={() => { stopLine(); setPhase('pick'); }}
@@ -318,7 +364,9 @@ function Talk({
   turn,
   onToggleTranscript,
   onToggleSounds,
+  replyingId,
   onReplay,
+  onReplayReply,
   onSelect,
   onNext,
   onLeave,
@@ -331,9 +379,11 @@ function Talk({
   speaking: boolean;
   sounds: boolean;
   turn: number;
+  replyingId: string | null;
   onToggleTranscript: () => void;
   onToggleSounds: () => void;
   onReplay: () => void;
+  onReplayReply: (() => void) | null;
   onSelect: (option: SituationOption) => void;
   onNext: () => void;
   onLeave: () => void;
@@ -358,7 +408,10 @@ function Talk({
       </div>
       <p className="mt-1 text-xs">{scenario.scene.credit} {scenario.character.portraitCredit}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onReplay} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">Replay</button>
+        <button type="button" onClick={onReplay} disabled={Boolean(replyingId)} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold disabled:opacity-60">Replay</button>
+        {onReplayReply && (
+          <button type="button" onClick={onReplayReply} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">Your reply</button>
+        )}
         <button type="button" aria-pressed={transcript} onClick={onToggleTranscript} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">
           {transcript ? 'Hide transcript' : 'Show transcript'}
         </button>
@@ -378,8 +431,8 @@ function Talk({
             key={option.id}
             type="button"
             className="situation-choice border-2 border-slate-900 bg-white px-3 py-3 text-left text-base"
-            aria-pressed={selected?.id === option.id}
-            disabled={Boolean(selected)}
+            aria-pressed={selected?.id === option.id || replyingId === option.id}
+            disabled={Boolean(selected) || Boolean(replyingId)}
             onClick={() => onSelect(option)}
           >
             {option.text}

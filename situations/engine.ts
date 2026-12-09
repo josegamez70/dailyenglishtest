@@ -14,6 +14,11 @@ const POINTS: Record<ReplyQuality, number> = {
   wrong: 0,
 };
 
+/** Reply file for option 1..3 in the node's JSON order: `<audioKey>-opt<N>.mp3`. */
+export function replyAudioKey(audioKey: string, index: number): string {
+  return `${audioKey}-opt${index + 1}`;
+}
+
 export function scenarioNode(scenario: SituationScenario, id: string): SituationNode | null {
   return scenario.nodes.find((node) => node.id === id) ?? null;
 }

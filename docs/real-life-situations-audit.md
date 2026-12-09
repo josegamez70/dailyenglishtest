@@ -165,10 +165,10 @@ Per scenario, TTS of the interlocutor only:
 - 36 scenarios × ~1,600 characters ≈ **60,000 characters** once.
 - A second pace (the app’s 75% slow file) doubles that to ~120,000 if we cache both.
 - Azure neural list price is on the order of **$16 per million characters**, so the full catalog is well under **$2** even with a slow copy. Replays cost nothing if the mp3 is reused.
-- Learner replies are text. They are not spoken by Azure.
+- Learner replies are spoken after Helen, from a separate Andrew recording named `<audioKey>-opt<N>.mp3`. Those files are not in this commit yet.
 
 The Bank prototype in this PR is hand-written. It spends **no Gemini calls and no TTS characters**.
 
 ## Voice on the prototype
 
-`/situations-prototype` plays `/situations/audio/<audioKey>.mp3`. The Bank lines are Ava (`en-US-AvaMultilingualNeural`, `audio-24khz-48kbitrate-mono-mp3`), committed in the repo, with no Storage write. If a file fails to load, the page falls back to `speechSynthesis` with no on-screen note. It does not call `/api/listening-audio` or the saved-audio routes.
+`/situations-prototype` plays `/situations/audio/<audioKey>.mp3`. The Bank lines are Ava (`en-US-AvaMultilingualNeural`, `audio-24khz-48kbitrate-mono-mp3`), committed in the repo, with no Storage write. After the learner picks a reply, the page plays `/situations/audio/<audioKey>-opt<N>.mp3` (N is 1–3 in JSON order) in the customer voice before the feedback appears. Those reply files are not committed yet. If a file fails to load, the page falls back to `speechSynthesis` (a male English voice for the reply, when the browser has one) with no on-screen note. Replay still repeats Helen. "Your reply" repeats the chosen line. It does not call `/api/listening-audio` or the saved-audio routes.

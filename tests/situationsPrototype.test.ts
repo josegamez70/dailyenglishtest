@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { SITUATION_CARDS } from '../situations/catalog.ts';
 import { BANK_B1, BANK_B2, BANK_SCENARIOS } from '../situations/bank.ts';
-import { shownTurnNumber, situationProblems } from '../situations/engine.ts';
+import { replyAudioKey, shownTurnNumber, situationProblems } from '../situations/engine.ts';
 
 test('the bank prototype branches, and the other eleven situations wait', () => {
   assert.equal(SITUATION_CARDS.length, 12);
@@ -32,6 +32,11 @@ test('the bank prototype branches, and the other eleven situations wait', () => 
   const player = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   assert.equal(player.includes('Prototype voice'), false);
   assert.match(player, /browserVoice/);
+  assert.equal(replyAudioKey('bank-b1-welcome', 0), 'bank-b1-welcome-opt1');
+  assert.equal(replyAudioKey('bank-b2-desk', 2), 'bank-b2-desk-opt3');
+  assert.match(player, /replyAudioKey\(node\.audioKey, index\)/);
+  assert.match(player, /Your reply/);
+  assert.match(player, /'customer'/);
   assert.equal(BANK_B1.level, 'B1');
   assert.equal(BANK_B2.level, 'B2');
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
