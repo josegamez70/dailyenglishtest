@@ -942,17 +942,20 @@ function PracticeChooser({
       <p className="mt-2 text-sm">This uses every saved word{kind === 'quiz' ? ' that has a meaning' : ''}. The source filter stays on the list and does not change this set.</p>
       <div className="mt-3 flex flex-col gap-2">
         {offers.filter((offer) => !offer.hidden).map((offer) => (
-          <button
-            key={offer.id}
-            type="button"
-            disabled={offer.disabled}
-            onClick={() => onStart(offer.id)}
-            className="choice-pill rounded-lg border-2 border-slate-900 bg-white px-3 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-100 dark:bg-slate-900"
-          >
-            <span className="block text-lg font-bold">{offer.label} · {offer.count}</span>
-            <span className="block text-sm">{offer.spanish}</span>
-            {offer.disabled && <span className="mt-1 block text-sm">A quiz needs at least {VOCAB_QUIZ_MIN} words. Un quiz necesita al menos {VOCAB_QUIZ_MIN}.</span>}
-          </button>
+          <div key={offer.id}>
+            <button
+              type="button"
+              disabled={offer.disabled}
+              onClick={() => onStart(offer.id)}
+              className="choice-pill w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-100 dark:bg-slate-900"
+            >
+              <span className="block text-lg font-bold">{offer.label} · {offer.count}</span>
+              <span className="block text-sm">{offer.spanish}</span>
+            </button>
+            {offer.disabled && (
+              <p className="mt-1 text-sm">A quiz needs at least {VOCAB_QUIZ_MIN} words. Un quiz necesita al menos {VOCAB_QUIZ_MIN}.</p>
+            )}
+          </div>
         ))}
       </div>
     </div>
