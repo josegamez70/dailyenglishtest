@@ -6,6 +6,7 @@ import {
   vocabQuizWhy,
   fillVocabSpanish,
   filterVocabulary,
+  uniqueSavedWords,
   practiceOffers,
   practiceSlice,
   sortVocabStats,
@@ -67,7 +68,14 @@ test('search and source filters keep the matching words', () => {
   const page = readFileSync(new URL('../components/VocabularyPage.tsx', import.meta.url), 'utf8');
   assert.match(page, /id="vocab-filter"/);
   assert.match(page, /useState<SourceFilter>\('all'\)/);
-  assert.match(page, /\['lookup', 'From popup', 'Del recuadro'\]/);
+  assert.match(page, /\['lookup', 'From popup'\]/);
+  assert.match(page, /uniqueSavedWords\(rows\)/);
+  assert.match(page, /\{label\} \(\{filterVocabulary\(listed, '', id\)\.length\}\)/);
+  const doubled = [word('Market', 'A place.'), word('market', 'Another place.', 'listening'), word('train', 'A vehicle on rails.', 'listening')];
+  assert.equal(uniqueSavedWords(doubled).map((item) => item.term).join(','), 'Market,train');
+  assert.equal(filterVocabulary(uniqueSavedWords(doubled), '', 'all').length, 2);
+  assert.equal(filterVocabulary(uniqueSavedWords(doubled), '', 'listening').length, 1);
+  assert.equal(filterVocabulary(uniqueSavedWords(doubled), '', 'reading').length, 1);
   assert.equal(page.includes('Word lookup'), false);
   assert.match(page, /rows\.length === 0/);
   assert.match(page, /No words match this search or filter\./);

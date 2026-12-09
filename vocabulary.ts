@@ -301,6 +301,19 @@ export function rowsWithSaved(
   }, ...rest];
 }
 
+/** One card per saved term, matching the list. A later copy of the same word is not counted again. */
+export function uniqueSavedWords(items: readonly SavedWord[]): SavedWord[] {
+  const seen = new Set<string>();
+  const kept: SavedWord[] = [];
+  for (const item of items) {
+    const key = termKey(item.term);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(item);
+  }
+  return kept;
+}
+
 export function filterVocabulary(items: readonly SavedWord[], query: string, source: 'all' | VocabSource): SavedWord[] {
   const needle = query.trim().toLowerCase();
   return items.filter((item) => {
