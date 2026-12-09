@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSupabase } from '../auth';
-import { normalizeTypedAnswer } from '../grammarSet';
+import { type GrammarItem } from '../grammarSet';
 import { challengeSenderNote, challengeShareOpen, resultComparison, type ShareCard } from '../shareChallenge';
+import {
+  answerMatchesShareStep,
+  grammarItemFromShare,
+  shareFeedbackLine,
+  shareStepCorrectAnswer,
+  shareStepUserAnswer,
+} from '../shareGrammar';
+import { ShareGrammarQuestion } from './ShareGrammarQuestion';
 import { recordScoredLesson } from '../legendsRecord';
 import { saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
@@ -16,11 +24,11 @@ type Step = {
   typed?: boolean;
   keyword?: string;
   matchLeft?: string[];
+  grammar?: GrammarItem;
 };
 
 function shareAnswerMatches(step: Step, given: string): boolean {
-  if (step.typed) return normalizeTypedAnswer(given) === normalizeTypedAnswer(step.answer);
-  return given === step.answer;
+  return answerMatchesShareStep(step, given);
 }
 
 function moved(chunks: string[]): string[] {
@@ -53,6 +61,19 @@ function stepsFrom(card: ShareCard): Step[] {
   addQuiz('listening', listening?.quiz);
   if (Array.isArray(grammar?.items)) {
     for (const entry of grammar.items as Record<string, unknown>[]) {
+      const grammar = grammarItemFromShare(entry);
+      if (grammar) {
+        steps.push({
+          part: 'grammar',
+          prompt: grammar.prompt,
+          options: [],
+          answer: shareStepCorrectAnswer({ grammar, answer: '' }),
+          explanation: grammar.explanation,
+          order: false,
+          grammar,
+        });
+        continue;
+      }
       if (entry.kind === 'order' && Array.isArray(entry.chunks)) {
         const chunks = entry.chunks.map((chunk) => String(chunk));
         steps.push({
@@ -181,7 +202,11 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
     recorded.current = true;
     const score = steps.filter((step, place) => shareAnswerMatches(step, answers[place] ?? '')).length;
     const wrongAnswers = steps.flatMap((step, place) => (
-      shareAnswerMatches(step, answers[place] ?? '') ? [] : [{ question: step.prompt, userAnswer: answers[place] || '', correctAnswer: step.answer }]
+      shareAnswerMatches(step, answers[place] ?? '') ? [] : [{
+        question: step.prompt,
+        userAnswer: shareStepUserAnswer(step, answers[place] || ''),
+        correctAnswer: shareStepCorrectAnswer(step),
+      }]
     ));
     void saveTestResult({
       level,
@@ -200,7 +225,7 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
       for (const part of ['reading', 'listening', 'grammar'] as const) {
         const group = steps.flatMap((step, place) => (step.part === part ? [{ step, place }] : []));
         if (!group.length) continue;
-        const partScore = group.filter((item) => answers[item.place] === item.step.answer).length;
+        const partScore = group.filter((item) => shareAnswerMatches(item.step, answers[item.place] ?? '')).length;
         void recordScoredLesson(part, group.map((item) => `${item.step.prompt}\n${item.step.answer}`), partScore, group.length);
       }
       setProgressNote('Saved to your progress. This is not your daily attempt.');
@@ -283,6 +308,14 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
               )}
             </>
           )}
+          {step.grammar ? (
+            <ShareGrammarQuestion
+              item={step.grammar}
+              locked={locked}
+              onCommit={(encoded) => setAnswers((current) => (current.length === index + 1 ? current : [...current, encoded]))}
+            />
+          ) : (
+          <>
           <h2 className="mt-3 text-xl font-bold">{step.prompt}</h2>
           {step.keyword && <p className="mt-2 text-base">Use this word: <span className="font-bold">{step.keyword}</span></p>}
           {step.matchLeft && <ol className="mt-2 space-y-1 text-base">{step.matchLeft.map((part, partIndex) => <li key={part}>{partIndex + 1}. {part}</li>)}</ol>}
@@ -327,9 +360,11 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
               Check order
             </button>
           )}
+          </>
+          )}
           {locked && (
             <div className="mt-4 rounded-lg border-2 border-slate-400 p-4" role="status">
-              <p className="font-bold">{shareAnswerMatches(step, answers[index] ?? '') ? 'Correct.' : `Incorrect. The answer is ${step.answer}.`}</p>
+              <p className="font-bold">{shareFeedbackLine(step, answers[index] ?? '')}</p>
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
               <button
                 type="button"
