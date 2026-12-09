@@ -3,6 +3,8 @@ import { isMissingColumn, isMissingTable } from './studyStore';
 import {
   clipVocabSpanish,
   normalizeTerm,
+  readVocabTestedAt,
+  rememberVocabTested,
   rowsWithSaved,
   termKey,
   vocabMatchKeys,
@@ -26,6 +28,10 @@ export type VocabDraft = {
 
 const CORE_SELECT = 'id, term, meaning, example, source_type, lesson_title, topic, level, created_at, correct_count, wrong_count';
 const FULL_SELECT = `${CORE_SELECT}, spanish_term, spanish_meaning, spanish_example`;
+const TESTED_SELECT = `${FULL_SELECT}, last_tested_at`;
+
+/** Null until a read or write learns whether last_tested_at exists. */
+let testedColumn: boolean | null = null;
 
 type VocabState = { rows: SavedWord[]; missing: boolean; notice: string | null };
 
@@ -82,6 +88,7 @@ function rowFrom(row: Record<string, unknown>): SavedWord | null {
     createdAt: String(row.created_at ?? ''),
     correctCount: Number(row.correct_count ?? 0) || 0,
     wrongCount: Number(row.wrong_count ?? 0) || 0,
+    lastTestedAt: row.last_tested_at ? String(row.last_tested_at) : '',
   };
 }
 
@@ -99,28 +106,45 @@ export async function loadVocabulary(): Promise<VocabState> {
     publish({ rows: [], missing: false });
     return state;
   }
-  let result = await supabase
-    .from('saved_vocabulary')
-    .select(FULL_SELECT)
-    .eq('user_id', uid)
-    .order('created_at', { ascending: false });
-  if (result.error && isMissingColumn(result.error, 'spanish_term')) {
-    result = await supabase
-      .from('saved_vocabulary')
-      .select(CORE_SELECT)
-      .eq('user_id', uid)
-      .order('created_at', { ascending: false });
-  }
-  if (result.error) {
-    publish({ rows: [], missing: isMissingTable(result.error) });
+  const loaded = await selectVocabulary(supabase, uid);
+  if (loaded.error) {
+    publish({ rows: [], missing: isMissingTable(loaded.error) });
     return state;
   }
-  const rows = (result.data ?? []).flatMap((row) => {
+  testedColumn = loaded.hasTested;
+  let rows = (loaded.data ?? []).flatMap((row) => {
     const parsed = rowFrom(row as Record<string, unknown>);
     return parsed ? [parsed] : [];
   });
+  if (!loaded.hasTested) rows = applyLocalTested(rows, uid);
   publish({ rows, missing: false });
   return state;
+}
+
+function applyLocalTested(rows: SavedWord[], uid: string): SavedWord[] {
+  const local = readVocabTestedAt(typeof localStorage === 'undefined' ? null : localStorage, uid);
+  if (!Object.keys(local).length) return rows;
+  return rows.map((row) => (
+    row.lastTestedAt ? row : { ...row, lastTestedAt: local[termKey(row.term)] || '' }
+  ));
+}
+
+async function selectVocabulary(supabase: NonNullable<ReturnType<typeof getSupabase>>, uid: string) {
+  const attempts = [TESTED_SELECT, FULL_SELECT, `${CORE_SELECT}, last_tested_at`, CORE_SELECT];
+  let last: { data: unknown[] | null; error: { code?: string; message?: string } | null } = { data: null, error: null };
+  for (const columns of attempts) {
+    const result = await supabase
+      .from('saved_vocabulary')
+      .select(columns)
+      .eq('user_id', uid)
+      .order('created_at', { ascending: false });
+    last = result;
+    if (!result.error) return { ...result, hasTested: columns.includes('last_tested_at') };
+    const missingTested = isMissingColumn(result.error, 'last_tested_at');
+    const missingSpanish = isMissingColumn(result.error, 'spanish_term');
+    if (!missingTested && !missingSpanish) return { ...result, hasTested: false };
+  }
+  return { ...last, hasTested: false };
 }
 
 export function savedTermSet(rows: readonly SavedWord[] = state.rows): Set<string> {
@@ -297,16 +321,29 @@ export async function recordVocabAnswer(term: string, correct: boolean): Promise
   const key = termKey(term);
   const current = state.rows.find((row) => termKey(row.term) === key);
   if (!supabase || !uid || !current?.id) return;
-  const next = {
+  const counts = {
     correct_count: current.correctCount + (correct ? 1 : 0),
     wrong_count: current.wrongCount + (correct ? 0 : 1),
   };
-  const saved = await supabase.from('saved_vocabulary').update(next).eq('id', current.id).eq('user_id', uid);
+  const testedAt = new Date().toISOString();
+  const writeCounts = () => supabase.from('saved_vocabulary').update(counts).eq('id', current.id).eq('user_id', uid);
+  let usedColumn = testedColumn !== false;
+  let saved = usedColumn
+    ? await supabase.from('saved_vocabulary').update({ ...counts, last_tested_at: testedAt }).eq('id', current.id).eq('user_id', uid)
+    : await writeCounts();
+  if (saved.error && usedColumn && isMissingColumn(saved.error, 'last_tested_at')) {
+    testedColumn = false;
+    usedColumn = false;
+    saved = await writeCounts();
+  } else if (!saved.error && usedColumn) {
+    testedColumn = true;
+  }
   if (saved.error) return;
+  if (!usedColumn) rememberVocabTested(typeof localStorage === 'undefined' ? null : localStorage, uid, term, testedAt);
   publish({
     rows: state.rows.map((row) => (
       row.id === current.id
-        ? { ...row, correctCount: next.correct_count, wrongCount: next.wrong_count }
+        ? { ...row, correctCount: counts.correct_count, wrongCount: counts.wrong_count, lastTestedAt: testedAt }
         : row
     )),
     missing: state.missing,

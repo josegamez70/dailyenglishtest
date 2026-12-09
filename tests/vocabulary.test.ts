@@ -6,6 +6,9 @@ import {
   vocabQuizWhy,
   fillVocabSpanish,
   filterVocabulary,
+  practiceOffers,
+  practiceSlice,
+  sortVocabStats,
   normalizeTerm,
   sourceLabel,
   sentenceWith,
@@ -62,7 +65,9 @@ test('search and source filters keep the matching words', () => {
   assert.equal(filterVocabulary(items, 'food', 'listening').length, 0);
   assert.equal(sourceLabel('lookup'), 'From popup');
   const page = readFileSync(new URL('../components/VocabularyPage.tsx', import.meta.url), 'utf8');
-  assert.match(page, /\['lookup', 'From popup'\]/);
+  assert.match(page, /id="vocab-filter"/);
+  assert.match(page, /useState<SourceFilter>\('all'\)/);
+  assert.match(page, /\['lookup', 'From popup', 'Del recuadro'\]/);
   assert.equal(page.includes('Word lookup'), false);
   assert.match(page, /rows\.length === 0/);
   assert.match(page, /No words match this search or filter\./);
@@ -74,6 +79,49 @@ test('search and source filters keep the matching words', () => {
   assert.match(page, /500/);
 });
 
+test('practice size hides duplicate sets and keeps a quiz at four words', () => {
+  const eight = Array.from({ length: 8 }, (_, index) => ({
+    ...word(`w${index}`, 'a meaning'),
+    createdAt: `2026-11-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
+  }));
+  const cards = practiceOffers(eight, 'cards').filter((offer) => !offer.hidden);
+  assert.deepEqual(cards.map((offer) => offer.id), ['last10', 'half']);
+  assert.equal(cards.find((offer) => offer.id === 'last10')?.label, 'Last 8 added');
+  assert.equal(cards.find((offer) => offer.id === 'half')?.count, 4);
+  assert.equal(practiceSlice(eight, 'last10').length, 8);
+  const twenty = Array.from({ length: 20 }, (_, index) => ({
+    ...word(`t${index}`, 'a meaning'),
+    createdAt: `2026-10-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
+  }));
+  const wide = practiceOffers(twenty, 'cards').filter((offer) => !offer.hidden).map((offer) => offer.id);
+  assert.deepEqual(wide, ['last10', 'all']);
+  const fifteen = Array.from({ length: 15 }, (_, index) => ({
+    ...word(`f${index}`, 'a meaning'),
+    createdAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
+  }));
+  const mid = practiceOffers(fifteen, 'cards').filter((offer) => !offer.hidden);
+  assert.deepEqual(mid.map((offer) => [offer.id, offer.count]), [['last10', 10], ['half', 8], ['all', 15]]);
+  const six = eight.slice(0, 6);
+  const quiz = practiceOffers(six, 'quiz');
+  assert.equal(quiz.find((offer) => offer.id === 'half')?.disabled, true);
+  assert.equal(quiz.find((offer) => offer.id === 'all')?.disabled, false);
+  const one = [word('only', 'one')];
+  assert.deepEqual(practiceOffers(one, 'cards').filter((offer) => !offer.hidden).map((offer) => offer.id), ['last10']);
+  assert.equal(practiceOffers(one, 'cards').find((offer) => offer.id === 'last10')?.label, 'Last 1 added');
+  const tested = sortVocabStats([
+    { ...word('new', 'n'), createdAt: '2026-12-02T00:00:00.000Z' },
+    { ...word('old-tested', 'o'), createdAt: '2026-01-01T00:00:00.000Z', correctCount: 2 },
+    { ...word('fresh', 'f'), createdAt: '2026-12-03T00:00:00.000Z', lastTestedAt: '2026-12-09T00:00:00.000Z' },
+    { ...word('earlier', 'e'), createdAt: '2026-12-04T00:00:00.000Z', lastTestedAt: '2026-12-01T00:00:00.000Z' },
+  ]);
+  assert.deepEqual(tested.map((item) => item.term), ['fresh', 'earlier', 'new', 'old-tested']);
+  const sql = readFileSync(new URL('../supabase/migrations/20261217_saved_vocabulary_last_tested.sql', import.meta.url), 'utf8');
+  assert.match(sql, /ALTER TABLE public\.saved_vocabulary ADD COLUMN IF NOT EXISTS last_tested_at timestamptz NULL;/);
+  const store = readFileSync(new URL('../vocabularyStore.ts', import.meta.url), 'utf8');
+  assert.match(store, /isMissingColumn\(saved\.error, 'last_tested_at'\)/);
+  assert.match(store, /last_tested_at: testedAt/);
+});
+
 test('the quiz is built only from saved words and needs four of them', () => {
   const three = [word('a', 'one'), word('b', 'two'), word('c', 'three')];
   assert.equal(buildVocabQuiz(three, () => 0), null);
@@ -81,6 +129,9 @@ test('the quiz is built only from saved words and needs four of them', () => {
   const quiz = buildVocabQuiz(four, () => 0);
   assert.ok(quiz);
   assert.equal(quiz?.length, VOCAB_QUIZ_MIN);
+  const dozen = Array.from({ length: 12 }, (_, index) => word(`q${index}`, `meaning ${index}`));
+  assert.equal(buildVocabQuiz(dozen, () => 0)?.length, 10);
+  assert.equal(buildVocabQuiz(dozen, () => 0, dozen.length)?.length, 12);
   for (const question of quiz ?? []) {
     assert.equal(question.choices.includes(question.answer), true);
     assert.equal(new Set(question.choices).size, question.choices.length);

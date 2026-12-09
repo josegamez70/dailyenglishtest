@@ -18,13 +18,18 @@ import {
   buildVocabQuiz,
   fillVocabSpanish,
   filterVocabulary,
+  practiceOffers,
+  practicePool,
+  practiceSlice,
   readCachedVocabSpanish,
   shuffleItems,
+  sortVocabStats,
   writeCachedVocabSpanish,
   sourceLabel,
   termKey,
   vocabSpanishGaps,
   VOCAB_QUIZ_MIN,
+  type PracticeSize,
   type SavedWord,
   type VocabQuizQuestion,
   type VocabSource,
@@ -40,7 +45,14 @@ import {
   subscribeVocabulary,
 } from '../vocabularyStore';
 
-type Mode = 'list' | 'cards' | 'quiz' | 'stats';
+type Mode = 'list' | 'choose' | 'cards' | 'quiz' | 'stats';
+
+const FILTERS = [
+  ['all', 'All', 'Todas'],
+  ['reading', 'Reading', 'Lectura'],
+  ['listening', 'Listening', 'Escucha'],
+  ['lookup', 'From popup', 'Del recuadro'],
+] as const;
 type SourceFilter = 'all' | VocabSource;
 
 function SearchLookup({
@@ -302,6 +314,7 @@ function Quiz({
   onFinished,
   handle,
   onHandle,
+  questionLimit,
 }: {
   rows: SavedWord[];
   onExit: () => void;
@@ -310,8 +323,9 @@ function Quiz({
   onFinished?: () => void;
   handle: string;
   onHandle: (handle: string) => void;
+  questionLimit?: number;
 }) {
-  const [questions, setQuestions] = useState<VocabQuizQuestion[] | null>(() => buildVocabQuiz(rows));
+  const [questions, setQuestions] = useState<VocabQuizQuestion[] | null>(() => buildVocabQuiz(rows, Math.random, questionLimit));
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [picks, setPicks] = useState<string[]>([]);
@@ -335,7 +349,7 @@ function Quiz({
   }, [done, onFinished]);
 
   const restart = () => {
-    setQuestions(buildVocabQuiz(rows));
+    setQuestions(buildVocabQuiz(rows, Math.random, questionLimit));
     setIndex(0);
     setScore(0);
     setPicks([]);
@@ -651,6 +665,8 @@ export function VocabularyPage({
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<SourceFilter>('all');
   const [mode, setMode] = useState<Mode>(practice === 'flashcards' ? 'cards' : practice === 'quiz' ? 'quiz' : 'list');
+  const [chooseKind, setChooseKind] = useState<'cards' | 'quiz'>('cards');
+  const [deck, setDeck] = useState<SavedWord[]>([]);
   const [ready, setReady] = useState(Boolean(fixture) || !userId);
 
   useEffect(() => {
@@ -755,33 +771,24 @@ export function VocabularyPage({
               });
             }}
           />
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Filter by source">
-            {([
-              ['all', 'All'],
-              ['reading', 'Reading'],
-              ['listening', 'Listening'],
-              ['lookup', 'From popup'],
-            ] as const).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={source === id}
-                onClick={() => setSource(id)}
-                className={source === id
-                  ? 'choice-pill rounded-lg border-2 border-blue-800 bg-blue-700 px-2 py-2 text-sm font-bold text-white'
-                  : 'choice-pill rounded-lg border-2 border-slate-500 bg-white px-2 py-2 text-sm font-semibold dark:border-slate-300 dark:bg-slate-800'}
-              >
-                {label}
-              </button>
+          <label className="mt-4 block text-base font-semibold" htmlFor="vocab-filter">Filter · Filtro</label>
+          <select
+            id="vocab-filter"
+            value={source}
+            onChange={(event) => setSource(event.target.value as SourceFilter)}
+            className="mt-1 w-full rounded-lg border-2 border-slate-500 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 dark:border-slate-300 dark:bg-slate-900 dark:text-slate-50"
+          >
+            {FILTERS.map(([id, label, spanish]) => (
+              <option key={id} value={id}>{label} · {spanish}</option>
             ))}
-          </div>
+          </select>
           <div className="vocab-practice mt-4 grid grid-cols-2 items-stretch gap-2">
-            <button type="button" onClick={() => setMode('cards')} className="choice-pill quiz-advance h-full rounded-lg bg-blue-700 py-3 text-base font-bold text-white hover:bg-blue-800">
+            <button type="button" onClick={() => { setChooseKind('cards'); setMode('choose'); }} disabled={rows.length === 0} className="choice-pill quiz-advance h-full rounded-lg bg-blue-700 py-3 text-base font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700">
               Flashcards
             </button>
             <button
               type="button"
-              onClick={() => { if (quizReady) setMode('quiz'); }}
+              onClick={() => { if (quizReady) { setChooseKind('quiz'); setMode('choose'); } }}
               disabled={!quizReady}
               aria-describedby={quizReady ? undefined : 'vocab-quiz-hint'}
               className={quizReady
@@ -836,15 +843,27 @@ export function VocabularyPage({
           </ul>
         </>
       )}
+      {mode === 'choose' && (userId || fixture) && (
+        <PracticeChooser
+          kind={chooseKind}
+          rows={rows}
+          onStart={(size) => {
+            const slice = shuffleItems(practiceSlice(practicePool(rows, chooseKind), size));
+            setDeck(slice);
+            setMode(chooseKind);
+          }}
+        />
+      )}
       {mode === 'stats' && (userId || fixture) && (
         <>
-          <p className="mt-2 text-base">Correct and wrong answers from your vocabulary quiz. This is not a grade.</p>
+          <p className="mt-2 text-base">Correct and wrong answers from your vocabulary quiz. This is not a grade. Most recently tested first. Untested words are last.</p>
           {rows.length === 0 && <p className="mt-4 text-base">You have no saved words yet.</p>}
           <ul className="mt-4 space-y-3">
-            {rows.map((row) => (
+            {sortVocabStats(rows).map((row) => (
               <li key={row.id || row.term} className="rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-600 dark:bg-slate-800">
                 <p className="text-lg font-bold">{row.term}</p>
                 <p className="mt-1 text-base">{row.correctCount} correct, {row.wrongCount} wrong</p>
+                <p className="mt-1 text-sm">{row.lastTestedAt ? 'Tested' : 'Not tested yet'}</p>
               </li>
             ))}
           </ul>
@@ -866,7 +885,7 @@ export function VocabularyPage({
       )}
       {mode === 'cards' && !practiceBlocked && (
         <Flashcards
-          rows={rows}
+          rows={practice ? rows : deck}
           onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')}
           exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'}
           persistGrades={!fixture && Boolean(userId)}
@@ -886,8 +905,46 @@ export function VocabularyPage({
         />
       )}
       {mode === 'quiz' && !practiceBlocked && (
-        <Quiz rows={rows} onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')} exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'} persistGrades={!fixture && Boolean(userId)} onFinished={onFinished} handle={handle} onHandle={onHandle} />
+        <Quiz rows={practice ? rows : deck} questionLimit={practice ? undefined : deck.length} onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')} exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'} persistGrades={!fixture && Boolean(userId)} onFinished={onFinished} handle={handle} onHandle={onHandle} />
       )}
+    </div>
+  );
+}
+
+function PracticeChooser({
+  kind,
+  rows,
+  onStart,
+}: {
+  kind: 'cards' | 'quiz';
+  rows: SavedWord[];
+  onStart: (size: PracticeSize) => void;
+}) {
+  const offers = practiceOffers(rows, kind);
+  return (
+    <div className="mt-4">
+      <h2 className="text-xl font-bold">{kind === 'cards' ? 'Flashcards' : 'Quiz'}</h2>
+      <p className="mt-2 text-base">How many words? The set is always shuffled.</p>
+      <p className="mt-1 text-sm">¿Cuántas palabras? El orden es siempre aleatorio.</p>
+      <p className="mt-2 text-sm">This uses every saved word{kind === 'quiz' ? ' that has a meaning' : ''}. The source filter stays on the list and does not change this set.</p>
+      <div className="mt-3 flex flex-col gap-2">
+        {offers.filter((offer) => !offer.hidden).map((offer) => (
+          <div key={offer.id}>
+            <button
+              type="button"
+              disabled={offer.disabled}
+              onClick={() => onStart(offer.id)}
+              className="choice-pill w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-100 dark:bg-slate-900"
+            >
+              <span className="block text-lg font-bold">{offer.label} · {offer.count}</span>
+              <span className="block text-sm">{offer.spanish}</span>
+            </button>
+            {offer.disabled && (
+              <p className="mt-1 text-sm">A quiz needs at least {VOCAB_QUIZ_MIN} words. Un quiz necesita al menos {VOCAB_QUIZ_MIN}.</p>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
