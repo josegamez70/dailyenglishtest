@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { drawerCloseReason } from '../menuDrawer';
 import { useRetroTheme } from '../retroTheme';
 import { AcademyBadge } from './AcademyBadge';
+import { CoinCounter } from './CoinCounter';
 import { PixelIcon } from './PixelIcon';
 import { PixelArt } from './PixelArt';
 
-export type ShellItem = 'lesson' | 'grammar' | 'tasks' | 'packs' | 'progress' | 'scoreboard' | 'saved' | 'vocabulary' | 'challenge' | 'academy' | 'profile' | 'join';
+export type ShellItem = 'lesson' | 'grammar' | 'tasks' | 'packs' | 'progress' | 'scoreboard' | 'saved' | 'vocabulary' | 'challenge' | 'academy' | 'profile' | 'join' | 'coins';
 
 const baseItems: { id: ShellItem; label: string; path: string }[] = [
   { id: 'lesson', label: 'Reading / Listening', path: '/' },
@@ -260,9 +261,15 @@ export function AppShell({
               <MenuMark />
             </button>
             <Wordmark variant="header" onHome={() => onNavigate('/')} />
+            {email && <CoinCounter onOpen={() => onNavigate('/coins')} />}
             {headerBadge && <div className="header-badge">{headerBadge}</div>}
           </div>
         </div>
+        {email && (
+          <div className="sticky top-0 z-20 hidden justify-end border-b border-slate-300 bg-slate-100 px-4 py-2 dark:border-slate-600 dark:bg-slate-900 md:flex">
+            <CoinCounter onOpen={() => onNavigate('/coins')} />
+          </div>
+        )}
         <div className="flex flex-1 flex-col px-3 py-4 sm:px-5">{children}</div>
       </div>
       {open && (
