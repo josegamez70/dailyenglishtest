@@ -78,7 +78,7 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.match(page, /browserVoice\(text, role, finish\)/);
 });
 
-test('the four new levels play without audio files and stay ready for a visit quiz', () => {
+test('the four new levels have their recordings and stay ready for a visit quiz', () => {
   const ids = ['restaurant-b2', 'restaurant-c1', 'airport-b2', 'airport-c1'];
   const manifest = JSON.parse(readFileSync(new URL('../docs/situations-audio-manifest.json', import.meta.url), 'utf8'));
   const byFile = new Map(manifest.clips.map((clip) => [clip.filename, clip]));
@@ -108,9 +108,9 @@ test('the four new levels play without audio files and stay ready for a visit qu
         assert.equal(clip?.text, option.text, file);
         assert.equal(clip?.voice, 'en-US-AndrewMultilingualNeural');
         assert.equal(clip?.role, 'learner');
-        assert.equal(existsSync(new URL(`../public/situations/audio/${file}`, import.meta.url)), false, file);
+        assert.equal(existsSync(new URL(`../public/situations/audio/${file}`, import.meta.url)), true, file);
       });
-      assert.equal(existsSync(new URL(`../public/situations/audio/${node.audioKey}.mp3`, import.meta.url)), false, node.audioKey);
+      assert.equal(existsSync(new URL(`../public/situations/audio/${node.audioKey}.mp3`, import.meta.url)), true, node.audioKey);
     }
   }
 });
