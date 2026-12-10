@@ -49,6 +49,8 @@ test('the situations catalog has twelve missions and five playable levels', () =
   const shell = readFileSync(new URL('../components/AppShell.tsx', import.meta.url), 'utf8');
   assert.match(shell, /label: 'Real Life Situations'/);
   assert.equal(shell.includes("labelEs: 'Situaciones reales'"), false);
+  const situations = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
+  assert.equal(situations.includes('Situaciones reales'), false);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /path === '\/situations'/);
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
