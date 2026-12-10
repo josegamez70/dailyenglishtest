@@ -11,7 +11,7 @@ const baseItems: { id: ShellItem; label: string; labelEs?: string; path: string 
   { id: 'lesson', label: 'Reading / Listening', path: '/' },
   { id: 'grammar', label: 'Grammar', path: '/grammar' },
   { id: 'vocabulary', label: 'Vocabulary builder', path: '/vocabulary' },
-  { id: 'situations', label: 'Real Life Situations', labelEs: 'Situaciones reales', path: '/situations' },
+  { id: 'situations', label: 'Real Life Situations', path: '/situations' },
   { id: 'challenge', label: 'Daily challenge', path: '/daily-challenge' },
   { id: 'scoreboard', label: 'Scoreboard', path: '/scoreboard' },
   { id: 'tasks', label: 'Tasks', path: '/tasks' },

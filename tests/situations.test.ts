@@ -48,7 +48,7 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.equal(manifest.clips.every((clip) => clip.role === 'interlocutor' ? clip.voice === 'en-US-AvaMultilingualNeural' : clip.voice === 'en-US-AndrewMultilingualNeural'), true);
   const shell = readFileSync(new URL('../components/AppShell.tsx', import.meta.url), 'utf8');
   assert.match(shell, /label: 'Real Life Situations'/);
-  assert.match(shell, /labelEs: 'Situaciones reales'/);
+  assert.equal(shell.includes("labelEs: 'Situaciones reales'"), false);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /path === '\/situations'/);
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
