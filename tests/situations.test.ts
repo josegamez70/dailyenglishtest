@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { SITUATION_CARDS, SITUATION_SCENARIOS, scenarioFor } from '../situations/catalog.ts';
-import { replyAudioKey, situationProblems } from '../situations/engine.ts';
+import { replyAudioKey, scenarioEnding, scenarioNode, shuffleSituationOptions, situationProblems, situationQuiz, unitRandom, type SituationTurn } from '../situations/engine.ts';
 
 test('the situations catalog has twelve missions and five playable levels', () => {
   assert.equal(SITUATION_CARDS.length, 12);
@@ -62,4 +62,104 @@ test('the situations catalog has twelve missions and five playable levels', () =
   const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   assert.equal(page.includes('noteSituationCoins'), false);
   assert.match(page, /Coming soon/);
+  assert.match(page, /shuffleSituationOptions/);
+  assert.match(page, /situationQuiz/);
+});
+
+function correctPlay(scenarioId: string): SituationTurn[] {
+  const scenario = SITUATION_SCENARIOS.find((item) => item.id === scenarioId);
+  if (!scenario) throw new Error(scenarioId);
+  const turns: SituationTurn[] = [];
+  let id = scenario.start;
+  const seen = new Set<string>();
+  while (!seen.has(id) && turns.length < 12) {
+    const node = scenarioNode(scenario, id);
+    if (!node) break;
+    seen.add(id);
+    const option = node.options.find((item) => item.quality === 'correct');
+    if (!option) break;
+    turns.push({
+      nodeId: node.id,
+      optionId: option.id,
+      text: option.text,
+      quality: option.quality,
+      explanation: option.explanation,
+    });
+    if (scenarioEnding(scenario, option.next)) break;
+    id = option.next;
+  }
+  return turns;
+}
+
+test('shuffled replies keep their audio file, score, and next step', () => {
+  const scenario = SITUATION_SCENARIOS.find((item) => item.id === 'bank-b1');
+  if (!scenario) throw new Error('missing bank');
+  const node = scenario.nodes[0];
+  const once = shuffleSituationOptions(node.options, unitRandom(11));
+  const again = shuffleSituationOptions(node.options, unitRandom(11));
+  assert.deepEqual(again.map((entry) => entry.item.id), once.map((entry) => entry.item.id));
+  assert.deepEqual(node.options.map((option) => option.id), [
+    node.options[0].id,
+    node.options[1].id,
+    node.options[2].id,
+  ]);
+  assert.equal(new Set(once.map((entry) => entry.index)).size, 3);
+  for (const entry of once) {
+    assert.equal(entry.item, node.options[entry.index]);
+    assert.equal(replyAudioKey(node.audioKey, entry.index), `${node.audioKey}-opt${entry.index + 1}`);
+    assert.equal(entry.item.next, node.options[entry.index].next);
+    assert.equal(entry.item.quality, node.options[entry.index].quality);
+  }
+  const orders = new Set<string>();
+  for (let seed = 1; seed <= 40; seed += 1) {
+    orders.add(shuffleSituationOptions(node.options, unitRandom(seed)).map((entry) => entry.index).join(''));
+  }
+  assert.ok(orders.size > 1);
+  assert.ok([...orders].some((order) => order !== '012'));
+  const replySlots = [0, 0, 0];
+  for (let seed = 1; seed <= 240; seed += 1) {
+    const order = shuffleSituationOptions(node.options, unitRandom(seed));
+    const correctAt = order.findIndex((entry) => entry.item.quality === 'correct');
+    replySlots[correctAt] += 1;
+  }
+  assert.ok(replySlots.every((count) => count > 0), replySlots.join(','));
+  assert.ok(replySlots[0] < 240);
+  const quizSlots = [0, 0, 0];
+  for (const scenarioId of ['bank-b1', 'bank-b2', 'bank-c1', 'restaurant-b1', 'airport-b1']) {
+    const level = SITUATION_SCENARIOS.find((item) => item.id === scenarioId);
+    if (!level) throw new Error(scenarioId);
+    for (const question of situationQuiz(level, correctPlay(scenarioId))) {
+      quizSlots[question.choices.findIndex((choice) => choice.correct)] += 1;
+    }
+  }
+  assert.ok(quizSlots.every((count) => count > 0), quizSlots.join(','));
+  assert.ok(quizSlots[0] < quizSlots.reduce((sum, count) => sum + count, 0));
+});
+
+test('every playable situation builds a five-question quiz from the visit', () => {
+  for (const scenarioId of ['bank-b1', 'bank-b2', 'bank-c1', 'restaurant-b1', 'airport-b1']) {
+    const scenario = SITUATION_SCENARIOS.find((item) => item.id === scenarioId);
+    if (!scenario) throw new Error(scenarioId);
+    const turns = correctPlay(scenarioId);
+    assert.ok(turns.length >= 1, scenarioId);
+    const quiz = situationQuiz(scenario, turns);
+    assert.equal(quiz.length, 5, scenarioId);
+    assert.deepEqual(situationQuiz(scenario, turns), quiz);
+    for (const question of quiz) {
+      assert.equal(question.choices.length, 3, question.id);
+      assert.equal(question.choices.filter((choice) => choice.correct).length, 1, question.id);
+      assert.equal(new Set(question.choices.map((choice) => choice.text)).size, 3, question.id);
+      assert.equal(question.prompt.includes('Situaciones'), false);
+      if (question.id.startsWith('reply:')) {
+        const node = scenarioNode(scenario, question.id.slice('reply:'.length));
+        const correct = node?.options.find((option) => option.quality === 'correct');
+        assert.equal(question.choices.find((choice) => choice.correct)?.text, correct?.text);
+      }
+      if (question.id.startsWith('meaning:')) {
+        const word = question.id.slice('meaning:'.length);
+        const item = scenario.vocabulary.find((entry) => entry.word === word);
+        assert.equal(question.choices.find((choice) => choice.correct)?.text, item?.meaning);
+      }
+    }
+  }
 });
