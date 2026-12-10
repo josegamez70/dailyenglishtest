@@ -21,6 +21,7 @@ import {
   uniqueSavedWords,
   practiceOffers,
   practicePool,
+  practiceRound,
   practiceSlice,
   readCachedVocabSpanish,
   shuffleItems,
@@ -29,6 +30,7 @@ import {
   sourceLabel,
   termKey,
   vocabSpanishGaps,
+  VOCAB_QUIZ_COUNT,
   VOCAB_QUIZ_MIN,
   type PracticeSize,
   type SavedWord,
@@ -148,6 +150,7 @@ function Flashcards({
   onFinished,
   accent,
   onSpanish,
+  roundLimit,
 }: {
   rows: SavedWord[];
   onExit: () => void;
@@ -156,8 +159,11 @@ function Flashcards({
   onFinished?: () => void;
   accent: PronunciationAccent;
   onSpanish?: (term: string, spanish: VocabSpanishText) => void;
+  roundLimit?: number;
 }) {
-  const [order, setOrder] = useState(() => shuffleItems(rows));
+  const drawRound = () => (roundLimit ? practiceRound(rows, Math.random, roundLimit) : shuffleItems(rows));
+  const [round, setRound] = useState(drawRound);
+  const [order, setOrder] = useState(round);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [spanishOpen, setSpanishOpen] = useState(false);
@@ -194,10 +200,17 @@ function Flashcards({
         <p className="text-xl font-bold">You finished this set.</p>
         <button
           type="button"
-          onClick={() => { setOrder(shuffleItems(rows)); setIndex(0); setFlipped(false); }}
+          onClick={() => {
+            const next = drawRound();
+            setRound(next);
+            setOrder(next);
+            setIndex(0);
+            setFlipped(false);
+            told.current = false;
+          }}
           className="mt-4 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white hover:bg-blue-800"
         >
-          Shuffle
+          {roundLimit ? 'New round' : 'Shuffle'}
         </button>
         <button type="button" onClick={onExit} className="mt-3 w-full rounded-lg border-2 border-slate-900 py-3 text-lg font-bold dark:border-slate-100">
           {exitLabel}
@@ -238,7 +251,8 @@ function Flashcards({
 
   return (
     <div className="mt-4">
-      <p className="text-base font-semibold">{index < rows.length ? `Card ${index + 1} of ${rows.length}` : 'Review again'}</p>
+      <p className="text-base font-semibold">{index < round.length ? `Card ${index + 1} of ${round.length}` : 'Review again'}</p>
+      {roundLimit ? <p className="text-sm">Round of {round.length} from {rows.length} words</p> : null}
       <div className="relative mt-3">
         <div
           role="button"
@@ -298,7 +312,7 @@ function Flashcards({
       )}
       <button
         type="button"
-        onClick={() => { setOrder(shuffleItems(rows)); setIndex(0); setFlipped(false); }}
+        onClick={() => { setOrder(shuffleItems(round)); setIndex(0); setFlipped(false); }}
         className="mt-3 w-full rounded-lg border-2 border-slate-900 py-3 text-base font-bold dark:border-slate-100"
       >
         Shuffle
@@ -316,6 +330,7 @@ function Quiz({
   handle,
   onHandle,
   questionLimit,
+  poolCount,
 }: {
   rows: SavedWord[];
   onExit: () => void;
@@ -325,6 +340,7 @@ function Quiz({
   handle: string;
   onHandle: (handle: string) => void;
   questionLimit?: number;
+  poolCount?: number;
 }) {
   const [questions, setQuestions] = useState<VocabQuizQuestion[] | null>(() => buildVocabQuiz(rows, Math.random, questionLimit));
   const [index, setIndex] = useState(0);
@@ -470,6 +486,7 @@ function Quiz({
   return (
     <div className="mt-4">
       <p className="text-base font-semibold">Question {index + 1} of {questions.length}</p>
+      {poolCount ? <p className="text-sm">Round of {questions.length} from {poolCount} words</p> : null}
       <h2 className="mt-3 text-xl font-bold">{question.prompt}</h2>
       <div className="mt-4 space-y-2">
         {question.choices.map((choice) => (
@@ -685,7 +702,8 @@ export function VocabularyPage({
   const missing = fixture ? false : live.missing;
   const listed = uniqueSavedWords(rows);
   const visible = filterVocabulary(listed, query, source);
-  const quizReady = rows.filter((row) => row.meaning.trim()).length >= 4;
+  const practiceRows = filterVocabulary(listed, '', source);
+  const quizReady = practiceRows.filter((row) => row.meaning.trim()).length >= 4;
   const withMeaning = rows.filter((row) => row.meaning.trim()).length;
   const practiceBlocked = practice === 'flashcards'
     ? rows.length === 0
@@ -785,7 +803,7 @@ export function VocabularyPage({
             ))}
           </select>
           <div className="vocab-practice mt-4 grid grid-cols-2 items-stretch gap-2">
-            <button type="button" onClick={() => { setChooseKind('cards'); setMode('choose'); }} disabled={rows.length === 0} className="choice-pill quiz-advance h-full rounded-lg bg-blue-700 py-3 text-base font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700">
+            <button type="button" onClick={() => { setChooseKind('cards'); setMode('choose'); }} disabled={practiceRows.length === 0} className="choice-pill quiz-advance h-full rounded-lg bg-blue-700 py-3 text-base font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700">
               Flashcards
             </button>
             <button
@@ -848,10 +866,9 @@ export function VocabularyPage({
       {mode === 'choose' && (userId || fixture) && (
         <PracticeChooser
           kind={chooseKind}
-          rows={rows}
+          rows={practiceRows}
           onStart={(size) => {
-            const slice = shuffleItems(practiceSlice(practicePool(rows, chooseKind), size));
-            setDeck(slice);
+            setDeck(practiceSlice(practicePool(practiceRows, chooseKind), size));
             setMode(chooseKind);
           }}
         />
@@ -888,6 +905,7 @@ export function VocabularyPage({
       {mode === 'cards' && !practiceBlocked && (
         <Flashcards
           rows={practice ? rows : deck}
+          roundLimit={practice ? undefined : VOCAB_QUIZ_COUNT}
           onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')}
           exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'}
           persistGrades={!fixture && Boolean(userId)}
@@ -907,7 +925,7 @@ export function VocabularyPage({
         />
       )}
       {mode === 'quiz' && !practiceBlocked && (
-        <Quiz rows={practice ? rows : deck} questionLimit={practice ? undefined : deck.length} onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')} exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'} persistGrades={!fixture && Boolean(userId)} onFinished={onFinished} handle={handle} onHandle={onHandle} />
+        <Quiz rows={practice ? rows : deck} questionLimit={practice ? undefined : VOCAB_QUIZ_COUNT} poolCount={practice ? undefined : deck.length} onExit={practice ? (onBack ?? (() => setMode('list'))) : () => setMode('list')} exitLabel={practice ? 'Back to Task packs' : 'Back to Vocabulary builder'} persistGrades={!fixture && Boolean(userId)} onFinished={onFinished} handle={handle} onHandle={onHandle} />
       )}
     </div>
   );
@@ -928,7 +946,7 @@ function PracticeChooser({
       <h2 className="text-xl font-bold">{kind === 'cards' ? 'Flashcards' : 'Quiz'}</h2>
       <p className="mt-2 text-base">How many words? The set is always shuffled.</p>
       <p className="mt-1 text-sm">¿Cuántas palabras? El orden es siempre aleatorio.</p>
-      <p className="mt-2 text-sm">This uses every saved word{kind === 'quiz' ? ' that has a meaning' : ''}. The source filter stays on the list and does not change this set.</p>
+      <p className="mt-2 text-sm">This set follows the current filter{kind === 'quiz' ? ' and words that have a meaning' : ''}. Each round uses up to 10 words from it.</p>
       <div className="mt-3 flex flex-col gap-2">
         {offers.filter((offer) => !offer.hidden).map((offer) => (
           <div key={offer.id}>

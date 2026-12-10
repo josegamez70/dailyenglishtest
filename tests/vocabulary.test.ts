@@ -8,6 +8,7 @@ import {
   filterVocabulary,
   uniqueSavedWords,
   practiceOffers,
+  practiceRound,
   practiceSlice,
   sortVocabStats,
   normalizeTerm,
@@ -25,6 +26,14 @@ import {
   VOCAB_QUIZ_MIN,
   type SavedWord,
 } from '../vocabulary.ts';
+
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
+}
 
 function word(term: string, meaning: string, source: SavedWord['sourceType'] = 'reading'): SavedWord {
   return {
@@ -97,6 +106,13 @@ test('practice size hides duplicate sets and keeps a quiz at four words', () => 
   assert.equal(cards.find((offer) => offer.id === 'last10')?.label, 'Last 8 added');
   assert.equal(cards.find((offer) => offer.id === 'half')?.count, 4);
   assert.equal(practiceSlice(eight, 'last10').length, 8);
+  const fifteenWords = Array.from({ length: 15 }, (_, index) => word(`p${index}`, 'a meaning'));
+  const roundA = practiceRound(fifteenWords, seeded(1));
+  const roundB = practiceRound(fifteenWords, seeded(99));
+  assert.equal(roundA.length, 10);
+  assert.equal(roundB.length, 10);
+  assert.notEqual(roundA.map((item) => item.term).join(), roundB.map((item) => item.term).join());
+  assert.equal(practiceRound(eight, seeded(1)).length, 8);
   const twenty = Array.from({ length: 20 }, (_, index) => ({
     ...word(`t${index}`, 'a meaning'),
     createdAt: `2026-10-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
