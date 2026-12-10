@@ -334,6 +334,66 @@ test('a flashcard meaning check uses a short gloss and two other saved words', (
   assert.doesNotMatch(cards, />\s*Shuffle\s*</);
 });
 
+test('a flashcard gloss stops at a natural phrase instead of a dangling word', () => {
+  assert.equal(
+    flashcardGloss('A large body of ice which flows under its own weight.'),
+    'A large body of ice',
+  );
+  assert.equal(
+    flashcardGloss('A case of translucent or transparent material made to hold something.'),
+    'A case of translucent or transparent material',
+  );
+  assert.equal(
+    flashcardGloss('A bag or case with one or two shoulder straps for carrying books.'),
+    'A bag or case',
+  );
+  assert.equal(
+    flashcardGloss('Cheerful students finish homework quietly today outdoors together now.'),
+    'Cheerful students finish homework quietly today outdoors together now',
+  );
+  const dangling = /\b(a|an|the|of|to|for|with|and|or|in|on|at|by|under|which|that|who|one|two|made|used)$/i;
+  for (const meaning of [
+    'A large body of ice which flows under its own weight.',
+    'A case of translucent or transparent material made to hold something.',
+    'A bag or case with one or two shoulder straps for carrying books.',
+  ]) {
+    assert.doesNotMatch(flashcardGloss(meaning), dangling);
+  }
+  const card = word('glacier', 'A large body of ice which flows under its own weight.');
+  const others = [
+    word('case', 'A case of translucent or transparent material made to hold something.'),
+    word('bag', 'A bag or case with one or two shoulder straps for carrying books.'),
+    word('violin', 'A musical instrument with four strings, played with a bow.'),
+  ];
+  const choices = flashcardMeaningChoices(card, others, () => 0);
+  assert.equal(choices.length, 3);
+  assert.equal(choices.find((choice) => choice.correct)?.text, 'A large body of ice');
+  const lengths = choices.map((choice) => choice.text.split(/\s+/).length);
+  assert.ok(Math.max(...lengths) - Math.min(...lengths) <= 2, lengths.join(','));
+  for (const choice of choices) {
+    assert.doesNotMatch(choice.text, dangling);
+    assert.doesNotMatch(choice.text, /which flows|material made|one or two/);
+  }
+  const wide = flashcardMeaningChoices(card, others.slice(0, 2), () => 0);
+  assert.deepEqual(wide.map((choice) => choice.text).sort(), [
+    'A bag or case',
+    'A case of translucent or transparent material',
+    'A large body of ice',
+  ]);
+  const fitted = flashcardMeaningChoices(
+    word('field', 'A field of grass.'),
+    [
+      word('satchel', 'A small bag for carrying books or personal things.'),
+      word('tool', 'A tool.'),
+    ],
+    () => 0,
+  );
+  assert.equal(fitted.find((choice) => choice.correct)?.text, 'A field of grass');
+  assert.ok(fitted.some((choice) => choice.text === 'A small bag'));
+  const fittedLengths = fitted.map((choice) => choice.text.split(/\s+/).length);
+  assert.ok(Math.max(...fittedLengths) - Math.min(...fittedLengths) <= 2, fittedLengths.join(','));
+});
+
 test('a flashcard definition can show a cached Spanish line without asking again', () => {
   const store = new Map<string, string>();
   const storage = {

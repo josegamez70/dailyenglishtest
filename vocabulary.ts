@@ -351,22 +351,123 @@ export function vocabSense(meaning: string): string {
 }
 
 const FLASHCARD_GLOSS_WORDS = 8;
+const FLASHCARD_GLOSS_LONG = 16;
+
+const GLOSS_RELATIVES = new Set(['which', 'that', 'who', 'whom', 'whose']);
+const GLOSS_PREPOSITIONS = new Set([
+  'of', 'to', 'for', 'with', 'in', 'on', 'at', 'by', 'from', 'into', 'over', 'under', 'about',
+  'through', 'without', 'within', 'between', 'among', 'upon', 'onto', 'off', 'across', 'around',
+  'after', 'before', 'during', 'via', 'per', 'like', 'as', 'than', 'against', 'toward', 'towards',
+  'along', 'near', 'inside', 'outside', 'except',
+]);
+const GLOSS_CONJUNCTIONS = new Set(['and', 'or', 'but', 'nor']);
+const GLOSS_ARTICLES = new Set(['a', 'an', 'the']);
+const GLOSS_DANGLING = new Set(['one', 'two', 'three', 'both', 'few', 'several', 'many', 'such']);
+const GLOSS_PARTICIPLES = new Set([
+  'made', 'used', 'designed', 'intended', 'meant', 'called', 'known', 'built', 'worn', 'equipped',
+  'fitted', 'composed', 'consisting', 'containing', 'located', 'based', 'attached', 'filled',
+  'covered', 'related', 'connected', 'considered', 'regarded', 'played', 'formed', 'shaped',
+  'held', 'kept', 'taken', 'given', 'found', 'including', 'having', 'carrying', 'holding',
+  'flowing', 'using', 'making', 'serving', 'providing', 'allowing', 'showing', 'representing',
+]);
+const GLOSS_INTENSIFIERS = new Set(['well', 'very', 'more', 'most', 'so', 'too', 'quite', 'rather', 'really']);
+
+function glossToken(word: string): string {
+  return word.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '');
+}
+
+function glossWordsOf(meaning: string): string[] {
+  const sense = vocabSense(meaning).replace(/[.!?]+$/g, '').replace(/\s+/g, ' ').trim();
+  if (!sense) return [];
+  const clause = (sense.split(/[,;:]/)[0] ?? sense).trim();
+  const words = clause.split(/\s+/).filter(Boolean);
+  return words.length >= 2 ? words : sense.split(/\s+/).filter(Boolean);
+}
+
+function glossDangling(word: string): boolean {
+  const token = glossToken(word);
+  return !token
+    || GLOSS_ARTICLES.has(token)
+    || GLOSS_PREPOSITIONS.has(token)
+    || GLOSS_CONJUNCTIONS.has(token)
+    || GLOSS_RELATIVES.has(token)
+    || GLOSS_DANGLING.has(token)
+    || GLOSS_PARTICIPLES.has(token);
+}
+
+function glossHardStop(word: string): boolean {
+  const token = glossToken(word);
+  return GLOSS_RELATIVES.has(token) || GLOSS_PARTICIPLES.has(token);
+}
+
+function glossSoftBoundary(word: string): boolean {
+  const token = glossToken(word);
+  return GLOSS_PREPOSITIONS.has(token) || GLOSS_CONJUNCTIONS.has(token);
+}
+
+function glossCleanEnd(words: readonly string[], end: number): boolean {
+  return end >= 2 && end <= words.length && !glossDangling(words[end - 1] ?? '');
+}
+
+/** Longest complete prefix of at most `maxWords`, ending at a phrase boundary. */
+function glossPrefix(words: readonly string[], maxWords: number): number {
+  let best = 0;
+  const limit = Math.min(maxWords, words.length);
+  for (let end = 2; end <= limit; end += 1) {
+    const atEnd = end === words.length;
+    const boundary = atEnd || glossSoftBoundary(words[end] ?? '');
+    if (boundary && glossCleanEnd(words, end)) best = end;
+  }
+  return best;
+}
 
 /** A short English gloss cut from the saved definition. It does not add new words. */
 export function flashcardGloss(meaning: string): string {
-  const sense = vocabSense(meaning).replace(/[.!?]+$/g, '').replace(/\s+/g, ' ').trim();
-  if (!sense) return '';
-  const clause = (sense.split(/[,;:]/)[0] ?? sense).trim();
-  const base = clause.split(/\s+/).filter(Boolean).length >= 2 ? clause : sense;
-  const words = base.split(/\s+/).filter(Boolean).slice(0, FLASHCARD_GLOSS_WORDS);
-  while (words.length > 2 && /^(a|an|the|of|to|for|with|and|or|in|on|at|by)$/i.test(words[words.length - 1] ?? '')) {
-    words.pop();
+  const words = glossWordsOf(meaning);
+  if (!words.length) return '';
+  if (words.length === 1) return words[0] ?? '';
+
+  for (let index = 1; index < words.length; index += 1) {
+    if (!glossHardStop(words[index] ?? '')) continue;
+    const previous = glossToken(words[index - 1] ?? '');
+    if (GLOSS_INTENSIFIERS.has(previous) || previous.endsWith('ly')) continue;
+    if (glossCleanEnd(words, index)) return words.slice(0, index).join(' ');
   }
-  return words.join(' ');
+
+  const within = glossPrefix(words, FLASHCARD_GLOSS_WORDS);
+  if (within) return words.slice(0, within).join(' ');
+
+  if (words.length <= FLASHCARD_GLOSS_LONG && glossCleanEnd(words, words.length)) return words.join(' ');
+  const longer = glossPrefix(words, FLASHCARD_GLOSS_LONG);
+  if (longer) return words.slice(0, longer).join(' ');
+
+  let end = Math.min(words.length, FLASHCARD_GLOSS_LONG);
+  while (end > 1 && !glossCleanEnd(words, end)) end -= 1;
+  return words.slice(0, Math.max(end, 1)).join(' ');
 }
 
 function glossWordCount(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** Drop a trailing prepositional phrase when that keeps the three choices a similar length. */
+function glossesOfSimilarLength(texts: readonly string[]): string[] {
+  const counts = texts.map(glossWordCount);
+  const shortest = Math.min(...counts);
+  const high = shortest + 2;
+  if (Math.max(...counts) <= high) return [...texts];
+  return texts.map((text) => {
+    const words = text.split(/\s+/).filter(Boolean);
+    if (words.length <= high) return text;
+    let best = 0;
+    const limit = Math.min(high, words.length);
+    for (let end = 2; end <= limit; end += 1) {
+      const nextIsPreposition = GLOSS_PREPOSITIONS.has(glossToken(words[end] ?? ''));
+      if (nextIsPreposition && glossCleanEnd(words, end)) best = end;
+    }
+    if (best < shortest) return text;
+    return words.slice(0, best).join(' ');
+  });
 }
 
 /** Up to three short meaning choices. Distractors come from the learner's other saved words. */
@@ -390,12 +491,9 @@ export function flashcardMeaningChoices(card: SavedWord, others: readonly SavedW
     || left.localeCompare(right)
   ));
   const picked = ranked.slice(0, 2);
-  const shortest = Math.min(answerWords, ...picked.map(glossWordCount));
-  const cap = shortest + 2 >= answerWords || shortest >= 5 ? shortest : answerWords;
-  const trimmed = [answer, ...picked].map((text) => text.split(/\s+/).filter(Boolean).slice(0, cap).join(' '));
   const unique: { text: string; correct: boolean }[] = [];
   const keys = new Set<string>();
-  trimmed.forEach((text, index) => {
+  glossesOfSimilarLength([answer, ...picked]).forEach((text, index) => {
     const key = text.toLowerCase();
     if (!text || keys.has(key)) return;
     keys.add(key);
