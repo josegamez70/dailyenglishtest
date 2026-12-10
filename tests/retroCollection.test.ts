@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { earnedShelfPlan, presentRetroLegends, type RetroBadge } from '../retroCollection.ts';
 
 const row = (createdAt: string, level: string, score: number, total: number, mode = 'reading') => ({
@@ -42,6 +42,25 @@ test('retro legends use practice results, saved words, and older achievement row
     words: [],
     unlocksEnabled: true,
   });
+  const pixelIcons: Record<string, string> = {
+    exercises_1: '/badges/pixel/exercises_1.png',
+    acc_80_1: '/badges/pixel/accuracy_80_1.png',
+    acc_80_5: '/badges/pixel/accuracy_80_5.png',
+    perfect_1: '/badges/pixel/perfect.png',
+    streak_3: '/badges/pixel/streak_3.png',
+    streak_7: '/badges/pixel/streak_7.png',
+    level_b2: '/badges/pixel/level_b2.png',
+    level_c1: '/badges/pixel/level_c1.png',
+    vocab_1: '/badges/pixel/vocab.png',
+    vocab_10: '/badges/pixel/vocab.png',
+    vocab_50: '/badges/pixel/vocab.png',
+    vocab_100: '/badges/pixel/vocab.png',
+    vocab_500: '/badges/pixel/vocab.png',
+  };
+  for (const [id, icon] of Object.entries(pixelIcons)) {
+    assert.equal(counted.find((badge) => badge.id === id)?.icon, icon);
+    assert.equal(existsSync(new URL(`../public${icon}`, import.meta.url)), true);
+  }
   const opened = counted.find((badge) => badge.id === 'level_b2');
   assert.equal(opened?.current, 1);
   assert.equal(opened?.progress, '1/5');
@@ -60,7 +79,7 @@ function sampleBadge(id: string, unlocked: boolean, earnedAt: string | null): Re
     group: 'exercises',
     label: id,
     rule: 'Finish a practice exercise.',
-    icon: '/badges/pixel/exercises_1.svg',
+    icon: '/badges/pixel/exercises_1.png',
     current: unlocked ? 1 : 0,
     need: 1,
     progress: unlocked ? '1/1' : '0/1',
