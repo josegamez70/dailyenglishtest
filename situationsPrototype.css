@@ -116,6 +116,60 @@ html.dark .situation-window {
 .situation-choice:disabled {
   opacity: 1;
 }
+.situation-choice[data-quiz="correct"],
+html.dark .situation-choice[data-quiz="correct"],
+html[data-theme="retro95"] .situation-choice[data-quiz="correct"] {
+  appearance: none !important;
+  background-color: #15803d !important;
+  background-image: linear-gradient(#15803d, #15803d) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #052e16 !important;
+  border-width: 3px !important;
+}
+.situation-choice[data-quiz="correct"] span:not(.situation-mark),
+html.dark .situation-choice[data-quiz="correct"] span:not(.situation-mark),
+html[data-theme="retro95"] .situation-choice[data-quiz="correct"] span:not(.situation-mark) {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+.situation-choice[data-quiz="wrong"],
+html.dark .situation-choice[data-quiz="wrong"],
+html[data-theme="retro95"] .situation-choice[data-quiz="wrong"] {
+  appearance: none !important;
+  background-color: #b91c1c !important;
+  background-image: linear-gradient(#b91c1c, #b91c1c) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #450a0a !important;
+  border-width: 3px !important;
+}
+.situation-choice[data-quiz="wrong"] span:not(.situation-mark),
+html.dark .situation-choice[data-quiz="wrong"] span:not(.situation-mark),
+html[data-theme="retro95"] .situation-choice[data-quiz="wrong"] span:not(.situation-mark) {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+.situation-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.6rem;
+  border-radius: 999px;
+  background: #fff !important;
+  color: #14532d !important;
+  -webkit-text-fill-color: #14532d !important;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.situation-choice[data-quiz="wrong"] .situation-mark {
+  color: #7f1d1d !important;
+  -webkit-text-fill-color: #7f1d1d !important;
+}
 .situation-wave {
   display: flex;
   align-items: flex-end;

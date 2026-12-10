@@ -19,6 +19,168 @@ export function replyAudioKey(audioKey: string, index: number): string {
   return `${audioKey}-opt${index + 1}`;
 }
 
+export type ShuffledEntry<T> = {
+  item: T;
+  /** Index in the original list. Reply audio stays `-opt${index + 1}`. */
+  index: number;
+};
+
+/** A fresh 0..1 stream from a visit seed. The same seed always plays the same order. */
+export function unitRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = state;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Shuffle for display. Each entry keeps the original index used for audio, score, and branch. */
+export function shuffleSituationOptions<T>(items: readonly T[], random: () => number = Math.random): ShuffledEntry<T>[] {
+  const copy = items.map((item, index) => ({ item, index }));
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const roll = random();
+    const safe = Number.isFinite(roll) ? roll : 0;
+    const swap = Math.min(index, Math.max(0, Math.floor(safe * (index + 1))));
+    const current = copy[index];
+    copy[index] = copy[swap];
+    copy[swap] = current;
+  }
+  return copy;
+}
+
+export type SituationQuizChoice = {
+  id: string;
+  text: string;
+  correct: boolean;
+};
+
+export type SituationQuizQuestion = {
+  id: string;
+  prompt: string;
+  choices: [SituationQuizChoice, SituationQuizChoice, SituationQuizChoice];
+};
+
+const QUIZ_SIZE = 5;
+
+function quizSeed(text: string): number {
+  let hash = 2166136261;
+  for (const char of text) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function questionSentence(text: string): string {
+  const parts = text.split(/(?<=[.!?])\s+/).map((part) => part.trim()).filter(Boolean);
+  return parts.find((part) => part.endsWith('?')) ?? '';
+}
+
+function mentionsWord(text: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${escaped}\\b`, 'i').test(text);
+}
+
+function asThree(choices: SituationQuizChoice[]): [SituationQuizChoice, SituationQuizChoice, SituationQuizChoice] | null {
+  if (choices.length !== 3) return null;
+  if (new Set(choices.map((choice) => choice.text)).size !== 3) return null;
+  if (choices.filter((choice) => choice.correct).length !== 1) return null;
+  const [first, second, third] = shuffleSituationOptions(choices, unitRandom(quizSeed(choices.map((choice) => choice.id).join('|')))).map((entry) => entry.item);
+  if (!first || !second || !third) return null;
+  return [first, second, third];
+}
+
+function replyQuestion(scenario: SituationScenario, node: SituationNode): SituationQuizQuestion | null {
+  if (node.options.filter((option) => option.quality === 'correct').length !== 1) return null;
+  const choices = asThree(node.options.map((option) => ({
+    id: option.id,
+    text: option.text,
+    correct: option.quality === 'correct',
+  })));
+  if (!choices) return null;
+  const name = scenario.character.name.split(' ')[0] || scenario.character.name;
+  return {
+    id: `reply:${node.id}`,
+    prompt: `When ${name} said “${node.text}”, which reply was the most appropriate?`,
+    choices,
+  };
+}
+
+function askQuestion(scenario: SituationScenario, node: SituationNode, nodes: readonly SituationNode[]): SituationQuizQuestion | null {
+  const asked = questionSentence(node.text);
+  if (!asked) return null;
+  const distractors: SituationQuizChoice[] = [];
+  for (const other of nodes) {
+    if (other.id === node.id) continue;
+    const line = questionSentence(other.text);
+    if (!line || line === asked || distractors.some((choice) => choice.text === line)) continue;
+    distractors.push({ id: `ask:${other.id}`, text: line, correct: false });
+    if (distractors.length === 2) break;
+  }
+  if (distractors.length < 2) return null;
+  const choices = asThree([
+    { id: `ask:${node.id}`, text: asked, correct: true },
+    distractors[0],
+    distractors[1],
+  ]);
+  if (!choices) return null;
+  const name = scenario.character.name.split(' ')[0] || scenario.character.name;
+  return {
+    id: `ask:${node.id}`,
+    prompt: `What did ${name} ask you?`,
+    choices,
+  };
+}
+
+function meaningQuestion(scenario: SituationScenario, word: string): SituationQuizQuestion | null {
+  const item = scenario.vocabulary.find((entry) => entry.word.toLowerCase() === word.toLowerCase());
+  if (!item) return null;
+  const distractors = scenario.vocabulary.filter((entry) => entry.word !== item.word && entry.meaning !== item.meaning);
+  if (distractors.length < 2) return null;
+  const choices = asThree([
+    { id: `meaning:${item.word}`, text: item.meaning, correct: true },
+    { id: `meaning:${distractors[0].word}`, text: distractors[0].meaning, correct: false },
+    { id: `meaning:${distractors[1].word}`, text: distractors[1].meaning, correct: false },
+  ]);
+  if (!choices) return null;
+  return {
+    id: `meaning:${item.word}`,
+    prompt: `What does “${item.word}” mean?`,
+    choices,
+  };
+}
+
+/** Five questions from the lines and words in this play. The same turns always build the same quiz. */
+export function situationQuiz(scenario: SituationScenario, turns: readonly SituationTurn[]): SituationQuizQuestion[] {
+  const visited: SituationNode[] = [];
+  for (const turn of turns) {
+    const node = scenarioNode(scenario, turn.nodeId);
+    if (!node || visited.some((item) => item.id === node.id)) continue;
+    visited.push(node);
+  }
+  const heard = visited.flatMap((node) => [node.text, ...node.options.map((option) => option.text)]).join('\n');
+  const questions: SituationQuizQuestion[] = [];
+  const used = new Set<string>();
+  const take = (question: SituationQuizQuestion | null) => {
+    if (!question || used.has(question.id) || questions.length >= QUIZ_SIZE) return;
+    used.add(question.id);
+    questions.push(question);
+  };
+  visited.slice(0, 2).forEach((node) => take(replyQuestion(scenario, node)));
+  visited.forEach((node) => take(askQuestion(scenario, node, scenario.nodes)));
+  scenario.vocabulary
+    .filter((item) => mentionsWord(heard, item.word))
+    .forEach((item) => take(meaningQuestion(scenario, item.word)));
+  visited.forEach((node) => take(replyQuestion(scenario, node)));
+  scenario.vocabulary.forEach((item) => take(meaningQuestion(scenario, item.word)));
+  scenario.nodes.forEach((node) => take(replyQuestion(scenario, node)));
+  scenario.nodes.forEach((node) => take(askQuestion(scenario, node, scenario.nodes)));
+  return questions.slice(0, QUIZ_SIZE);
+}
+
 export function scenarioNode(scenario: SituationScenario, id: string): SituationNode | null {
   return scenario.nodes.find((node) => node.id === id) ?? null;
 }
