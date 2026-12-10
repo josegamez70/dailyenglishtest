@@ -2,7 +2,9 @@ import type { SituationCard, SituationLevel } from './types.ts';
 import { BANK_B1, BANK_B2 } from './bank.ts';
 import { BANK_C1 } from './bankC1.ts';
 import { RESTAURANT_B1 } from './restaurant.ts';
+import { RESTAURANT_B2, RESTAURANT_C1 } from './restaurantLevels.ts';
 import { AIRPORT_B1 } from './airport.ts';
+import { AIRPORT_B2, AIRPORT_C1 } from './airportLevels.ts';
 import type { SituationScenario } from './types.ts';
 
 export const SITUATION_SCENARIOS: SituationScenario[] = [
@@ -10,7 +12,11 @@ export const SITUATION_SCENARIOS: SituationScenario[] = [
   BANK_B2,
   BANK_C1,
   RESTAURANT_B1,
+  RESTAURANT_B2,
+  RESTAURANT_C1,
   AIRPORT_B1,
+  AIRPORT_B2,
+  AIRPORT_C1,
 ];
 
 export const SITUATION_LEVELS: SituationLevel[] = ['B1', 'B2', 'C1'];
