@@ -6,7 +6,9 @@ import {
   vocabQuizWhy,
   fillVocabSpanish,
   filterVocabulary,
+  uniqueSavedWords,
   practiceOffers,
+  practiceRound,
   practiceSlice,
   sortVocabStats,
   normalizeTerm,
@@ -24,6 +26,14 @@ import {
   VOCAB_QUIZ_MIN,
   type SavedWord,
 } from '../vocabulary.ts';
+
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
+}
 
 function word(term: string, meaning: string, source: SavedWord['sourceType'] = 'reading'): SavedWord {
   return {
@@ -67,7 +77,14 @@ test('search and source filters keep the matching words', () => {
   const page = readFileSync(new URL('../components/VocabularyPage.tsx', import.meta.url), 'utf8');
   assert.match(page, /id="vocab-filter"/);
   assert.match(page, /useState<SourceFilter>\('all'\)/);
-  assert.match(page, /\['lookup', 'From popup', 'Del recuadro'\]/);
+  assert.match(page, /\['lookup', 'From popup'\]/);
+  assert.match(page, /uniqueSavedWords\(rows\)/);
+  assert.match(page, /\{label\} \(\{filterVocabulary\(listed, '', id\)\.length\}\)/);
+  const doubled = [word('Market', 'A place.'), word('market', 'Another place.', 'listening'), word('train', 'A vehicle on rails.', 'listening')];
+  assert.equal(uniqueSavedWords(doubled).map((item) => item.term).join(','), 'Market,train');
+  assert.equal(filterVocabulary(uniqueSavedWords(doubled), '', 'all').length, 2);
+  assert.equal(filterVocabulary(uniqueSavedWords(doubled), '', 'listening').length, 1);
+  assert.equal(filterVocabulary(uniqueSavedWords(doubled), '', 'reading').length, 1);
   assert.equal(page.includes('Word lookup'), false);
   assert.match(page, /rows\.length === 0/);
   assert.match(page, /No words match this search or filter\./);
@@ -89,6 +106,13 @@ test('practice size hides duplicate sets and keeps a quiz at four words', () => 
   assert.equal(cards.find((offer) => offer.id === 'last10')?.label, 'Last 8 added');
   assert.equal(cards.find((offer) => offer.id === 'half')?.count, 4);
   assert.equal(practiceSlice(eight, 'last10').length, 8);
+  const fifteenWords = Array.from({ length: 15 }, (_, index) => word(`p${index}`, 'a meaning'));
+  const roundA = practiceRound(fifteenWords, seeded(1));
+  const roundB = practiceRound(fifteenWords, seeded(99));
+  assert.equal(roundA.length, 10);
+  assert.equal(roundB.length, 10);
+  assert.notEqual(roundA.map((item) => item.term).join(), roundB.map((item) => item.term).join());
+  assert.equal(practiceRound(eight, seeded(1)).length, 8);
   const twenty = Array.from({ length: 20 }, (_, index) => ({
     ...word(`t${index}`, 'a meaning'),
     createdAt: `2026-10-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
