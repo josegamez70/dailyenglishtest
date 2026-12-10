@@ -350,6 +350,61 @@ export function vocabSense(meaning: string): string {
   return (cleaned.split(/(?<=[.!?])\s+/)[0] ?? cleaned).trim();
 }
 
+const FLASHCARD_GLOSS_WORDS = 8;
+
+/** A short English gloss cut from the saved definition. It does not add new words. */
+export function flashcardGloss(meaning: string): string {
+  const sense = vocabSense(meaning).replace(/[.!?]+$/g, '').replace(/\s+/g, ' ').trim();
+  if (!sense) return '';
+  const clause = (sense.split(/[,;:]/)[0] ?? sense).trim();
+  const base = clause.split(/\s+/).filter(Boolean).length >= 2 ? clause : sense;
+  const words = base.split(/\s+/).filter(Boolean).slice(0, FLASHCARD_GLOSS_WORDS);
+  while (words.length > 2 && /^(a|an|the|of|to|for|with|and|or|in|on|at|by)$/i.test(words[words.length - 1] ?? '')) {
+    words.pop();
+  }
+  return words.join(' ');
+}
+
+function glossWordCount(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** Up to three short meaning choices. Distractors come from the learner's other saved words. */
+export function flashcardMeaningChoices(card: SavedWord, others: readonly SavedWord[], random: () => number = Math.random): { text: string; correct: boolean }[] {
+  const answer = flashcardGloss(card.meaning);
+  if (!answer) return [];
+  const seen = new Set([answer.toLowerCase()]);
+  const pool: string[] = [];
+  for (const other of others) {
+    if (termKey(other.term) === termKey(card.term)) continue;
+    const text = flashcardGloss(other.meaning);
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    pool.push(text);
+  }
+  if (!pool.length) return [];
+  const answerWords = glossWordCount(answer);
+  const ranked = [...pool].sort((left, right) => (
+    Math.abs(glossWordCount(left) - answerWords) - Math.abs(glossWordCount(right) - answerWords)
+    || left.localeCompare(right)
+  ));
+  const picked = ranked.slice(0, 2);
+  const shortest = Math.min(answerWords, ...picked.map(glossWordCount));
+  const cap = shortest + 2 >= answerWords || shortest >= 5 ? shortest : answerWords;
+  const trimmed = [answer, ...picked].map((text) => text.split(/\s+/).filter(Boolean).slice(0, cap).join(' '));
+  const unique: { text: string; correct: boolean }[] = [];
+  const keys = new Set<string>();
+  trimmed.forEach((text, index) => {
+    const key = text.toLowerCase();
+    if (!text || keys.has(key)) return;
+    keys.add(key);
+    unique.push({ text, correct: index === 0 });
+  });
+  if (!unique.some((choice) => choice.correct) || unique.length < 2) return [];
+  return shuffleItems(unique, random);
+}
+
 /** A short reason that only restates the saved meaning. */
 export function vocabQuizWhy(term: string, meaning: string, askMeaning: boolean): string {
   const sense = vocabSense(meaning).replace(/[.!?]+$/, '');

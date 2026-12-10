@@ -6,6 +6,8 @@ import {
   vocabQuizWhy,
   fillVocabSpanish,
   filterVocabulary,
+  flashcardGloss,
+  flashcardMeaningChoices,
   uniqueSavedWords,
   practiceOffers,
   practiceRound,
@@ -308,6 +310,28 @@ test('a saved word keeps popup Spanish and translates only the missing lines onc
   assert.ok(practiceStart < hintAt);
   assert.match(css, /html\[data-theme="retro95"\] \.vocab-practice > button\.quiz-advance \{[^}]*margin-top:\s*0 !important/);
   assert.match(css, /html\[data-theme="retro95"\] \.vocab-card,\s*html\[data-theme="retro95"\] \.phase2-lift \{[^}]*background-color:\s*#fff !important;[^}]*color:\s*#000 !important/);
+});
+
+test('a flashcard meaning check uses a short gloss and two other saved words', () => {
+  const card = word('harbour', 'A harbour where ships load and unload goods for trade across the sea, usually with cranes.');
+  const others = [
+    word('satchel', 'A small bag for carrying books or personal things.'),
+    word('violin', 'A musical instrument with four strings, played with a bow.'),
+    word('meadow', 'A field of grass.'),
+  ];
+  assert.equal(flashcardGloss(card.meaning), 'A harbour where ships load and unload goods');
+  assert.ok(flashcardGloss(card.meaning).split(/\s+/).length <= 8);
+  const choices = flashcardMeaningChoices(card, others, () => 0);
+  assert.equal(choices.length, 3);
+  assert.equal(choices.filter((choice) => choice.correct).length, 1);
+  const lengths = choices.map((choice) => choice.text.split(/\s+/).length);
+  assert.ok(Math.max(...lengths) - Math.min(...lengths) <= 2);
+  assert.equal(flashcardMeaningChoices(word('only', 'A single thing.'), [], () => 0).length, 0);
+  assert.equal(flashcardMeaningChoices(word('only', 'A single thing.'), [word('pair', 'Two things together.')], () => 0).length, 2);
+  const page = readFileSync(new URL('../components/VocabularyPage.tsx', import.meta.url), 'utf8');
+  const cards = page.slice(page.indexOf('function Flashcards'), page.indexOf('function Quiz'));
+  assert.match(cards, /flashcardMeaningChoices/);
+  assert.doesNotMatch(cards, />\s*Shuffle\s*</);
 });
 
 test('a flashcard definition can show a cached Spanish line without asking again', () => {

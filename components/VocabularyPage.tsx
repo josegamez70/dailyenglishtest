@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BackButton } from './BackButton';
 import { buildShareLink } from '../shareChallenge';
 import { ExerciseComplete } from './ExerciseComplete';
@@ -18,6 +18,7 @@ import {
   buildVocabQuiz,
   fillVocabSpanish,
   filterVocabulary,
+  flashcardMeaningChoices,
   uniqueSavedWords,
   practiceOffers,
   practicePool,
@@ -170,8 +171,14 @@ function Flashcards({
   const [spanishText, setSpanishText] = useState('');
   const [spanishBusy, setSpanishBusy] = useState(false);
   const [spanishFailed, setSpanishFailed] = useState(false);
+  const [meaningPick, setMeaningPick] = useState<string | null>(null);
   const spanishRequest = useRef(0);
   const card = order[index];
+  const meaningKey = rows.map((item) => `${termKey(item.term)}:${item.meaning}`).join('|');
+  const meaningChoices = useMemo(
+    () => (card ? flashcardMeaningChoices(card, rows) : []),
+    [card?.term, card?.meaning, meaningKey],
+  );
   useEffect(() => {
     setSpanishOpen(false);
     setSpanishBusy(false);
@@ -182,6 +189,7 @@ function Flashcards({
     }
     const stored = card.spanishMeaning.trim() || readCachedVocabSpanish(localStorage, card.term, card.meaning);
     setSpanishText(stored);
+    setMeaningPick(null);
   }, [index, card?.term, card?.meaning, card?.spanishMeaning]);
   const finished = !card && order.length > 0;
   const told = useRef(false);
@@ -293,6 +301,30 @@ function Flashcards({
             <p className="text-3xl font-bold capitalize">{card.term}</p>
           )}
         </div>
+        {!flipped && meaningChoices.length > 0 && (
+          <div className="mt-4 flex w-full flex-col gap-2">
+            {meaningChoices.map((choice) => {
+              const picked = meaningPick != null;
+              const showCorrect = picked && choice.correct;
+              const showWrong = picked && meaningPick === choice.text && !choice.correct;
+              return (
+                <button
+                  key={choice.text}
+                  type="button"
+                  disabled={picked}
+                  onClick={() => setMeaningPick(choice.text)}
+                  className={showCorrect
+                    ? 'rounded-lg border-2 border-green-700 bg-green-50 px-3 py-2 text-left text-base font-semibold text-slate-900 dark:border-green-500 dark:bg-green-950 dark:text-slate-50'
+                    : showWrong
+                      ? 'rounded-lg border-2 border-red-700 bg-red-50 px-3 py-2 text-left text-base font-semibold text-slate-900 dark:border-red-500 dark:bg-red-950 dark:text-slate-50'
+                      : 'rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-left text-base font-semibold text-slate-900 disabled:opacity-70 dark:border-slate-100 dark:bg-slate-900 dark:text-slate-50'}
+                >
+                  {choice.text}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {!flipped && (
           <div className="absolute right-3 top-3">
             <PronounceButton term={card.term} accent={accent} />
@@ -310,13 +342,6 @@ function Flashcards({
           </button>
         </div>
       )}
-      <button
-        type="button"
-        onClick={() => { setOrder(shuffleItems(round)); setIndex(0); setFlipped(false); }}
-        className="mt-3 w-full rounded-lg border-2 border-slate-900 py-3 text-base font-bold dark:border-slate-100"
-      >
-        Shuffle
-      </button>
     </div>
   );
 }
