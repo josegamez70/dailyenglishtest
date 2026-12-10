@@ -1,0 +1,523 @@
+import { useEffect, useMemo, useState } from 'react';
+import { DictionaryPopup, DefinedText } from './DefinedText';
+import { saveVocabularyWord } from '../vocabularyStore';
+import { getSupabase } from '../auth';
+import { SITUATION_CARDS, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from '../situations/catalog';
+import { saveSituationCompletion } from '../situationsStore';
+import {
+  replyAudioKey,
+  scenarioEnding,
+  scenarioNode,
+  shownTurnNumber,
+  situationMistakes,
+  situationPercent,
+  type SituationTurn,
+} from '../situations/engine';
+import type { SituationOption, SituationScenario } from '../situations/types';
+import '../situationsPrototype.css';
+
+type Phase = 'pick' | 'talk' | 'done';
+
+let lineAudio: HTMLAudioElement | null = null;
+let speakSerial = 0;
+
+type VoiceRole = 'helen' | 'customer';
+
+function stopLine() {
+  speakSerial += 1;
+  if (lineAudio) {
+    const audio = lineAudio;
+    lineAudio = null;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  }
+  window.speechSynthesis?.cancel();
+}
+
+function pickBrowserVoice(role: VoiceRole): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const english = voices.filter((item) => item.lang.toLowerCase().startsWith('en'));
+  const female = /female|ava|aria|jenny|zira|susan|samantha|victoria|karen|moira|libby/i;
+  const male = /male|andrew|brian|daniel|david|guy|james|matthew|alex|fred|ryan|eric|tony/i;
+  if (role === 'customer') {
+    return english.find((item) => male.test(item.name) && !female.test(item.name))
+      ?? english.find((item) => !female.test(item.name))
+      ?? english[0];
+  }
+  return english.find((item) => female.test(item.name))
+    ?? english.find((item) => item.lang.toLowerCase().startsWith('en-us'))
+    ?? english[0];
+}
+
+function browserVoice(text: string, role: VoiceRole, onEnd: () => void) {
+  if (typeof window === 'undefined' || !window.speechSynthesis) {
+    onEnd();
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const voice = pickBrowserVoice(role);
+  if (!voice) {
+    onEnd();
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = voice.lang || 'en-US';
+  utterance.rate = 0.96;
+  utterance.pitch = role === 'customer' ? 0.8 : 1.05;
+  utterance.voice = voice;
+  utterance.onend = onEnd;
+  utterance.onerror = onEnd;
+  window.speechSynthesis.speak(utterance);
+}
+
+/** Prefer a committed mp3. The browser voice runs only if that file is missing. */
+function speakLine(text: string, audioKey: string, role: VoiceRole, onEnd: () => void): void {
+  stopLine();
+  const serial = ++speakSerial;
+  let settled = false;
+  const finish = () => {
+    if (settled || serial !== speakSerial) return;
+    settled = true;
+    onEnd();
+  };
+  const audio = new Audio(`/situations/audio/${audioKey}.mp3`);
+  lineAudio = audio;
+  audio.onended = () => {
+    if (lineAudio === audio) lineAudio = null;
+    finish();
+  };
+  audio.onerror = () => {
+    if (lineAudio === audio) lineAudio = null;
+    browserVoice(text, role, finish);
+  };
+  void audio.play().catch((error: unknown) => {
+    if (lineAudio !== audio) return;
+    const name = error && typeof error === 'object' && 'name' in error ? String((error as { name?: string }).name) : '';
+    if (name === 'NotAllowedError' || name === 'AbortError') {
+      finish();
+      return;
+    }
+    lineAudio = null;
+    browserVoice(text, role, finish);
+  });
+}
+
+function choiceTone(correct: boolean) {
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return;
+  const ctx = new Ctx();
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = 'square';
+  osc.frequency.value = correct ? 660 : 196;
+  amp.gain.value = 0.03;
+  osc.connect(amp);
+  amp.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.08);
+  osc.onended = () => void ctx.close();
+}
+
+export function SituationsPage() {
+  const [scenarioId, setScenarioId] = useState(SITUATION_SCENARIOS[0].id);
+  const [phase, setPhase] = useState<Phase>('pick');
+  const [nodeId, setNodeId] = useState('welcome');
+  const [selected, setSelected] = useState<SituationOption | null>(null);
+  const [turns, setTurns] = useState<SituationTurn[]>([]);
+  const [endingId, setEndingId] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState(true);
+  const [speaker, setSpeaker] = useState<VoiceRole | null>(null);
+  const [replyingId, setReplyingId] = useState<string | null>(null);
+  const [sounds, setSounds] = useState(false);
+  const [savedWords, setSavedWords] = useState<string[]>([]);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
+  const scenario = useMemo(
+    () => SITUATION_SCENARIOS.find((item) => item.id === scenarioId) ?? SITUATION_SCENARIOS[0],
+    [scenarioId],
+  );
+
+  useEffect(() => {
+    const fill = () => window.speechSynthesis?.getVoices();
+    fill();
+    window.speechSynthesis?.addEventListener('voiceschanged', fill);
+    return () => {
+      window.speechSynthesis?.removeEventListener('voiceschanged', fill);
+      stopLine();
+    };
+  }, []);
+
+  const node = phase === 'talk' ? scenarioNode(scenario, nodeId) : null;
+  const ending = endingId ? scenarioEnding(scenario, endingId) : null;
+
+  const playHelen = (text: string, audioKey: string) => {
+    setSpeaker('helen');
+    speakLine(text, audioKey, 'helen', () => setSpeaker((current) => (current === 'helen' ? null : current)));
+  };
+
+  const playReply = (text: string, audioKey: string) => {
+    setSpeaker('customer');
+    speakLine(text, audioKey, 'customer', () => setSpeaker((current) => (current === 'customer' ? null : current)));
+  };
+
+  useEffect(() => {
+    if (!node) return undefined;
+    playHelen(node.text, node.audioKey);
+    return () => {
+      stopLine();
+    };
+    // Speak only when the interlocutor's line changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node?.id]);
+
+  const openScenario = (id: string) => {
+    const next = SITUATION_SCENARIOS.find((item) => item.id === id);
+    if (!next) return;
+    setScenarioId(next.id);
+    setNodeId(next.start);
+    setSelected(null);
+    setReplyingId(null);
+    setTurns([]);
+    setEndingId(null);
+    setSaveNote(null);
+    setPhase('talk');
+  };
+
+  const commit = (option: SituationOption) => {
+    if (!node || selected || replyingId) return;
+    const index = node.options.findIndex((item) => item.id === option.id);
+    if (index < 0) return;
+    setReplyingId(option.id);
+    if (sounds) choiceTone(option.quality !== 'wrong');
+    const turn: SituationTurn = {
+      nodeId: node.id,
+      optionId: option.id,
+      text: option.text,
+      quality: option.quality,
+      explanation: option.explanation,
+    };
+    setTurns((current) => [...current, turn]);
+    setSpeaker('customer');
+    speakLine(option.text, replyAudioKey(node.audioKey, index), 'customer', () => {
+      setSpeaker(null);
+      setSelected(option);
+      setReplyingId(null);
+    });
+  };
+
+  const goNext = () => {
+    if (!selected) return;
+    const target = selected.next;
+    const nextEnding = scenarioEnding(scenario, target);
+    setSelected(null);
+    setReplyingId(null);
+    if (nextEnding) {
+      setEndingId(nextEnding.id);
+      setPhase('done');
+      stopLine();
+      setSpeaker(null);
+      const percent = situationPercent(turns);
+      void saveSituationCompletion({
+        scenarioId: scenario.id,
+        endingId: nextEnding.id,
+        percent,
+        missionAchieved: nextEnding.missionAchieved,
+      }).then((saved) => {
+        setSaveNote(saved.missing
+          ? 'This result stays on this page. Completions are saved after the database update.'
+          : saved.ok
+            ? 'Saved on your account.'
+            : 'The result could not be saved. It stays on this page.');
+      });
+      return;
+    }
+    setNodeId(target);
+  };
+
+  const saveWord = (word: string, meaning: string, example: string) => {
+    setSavedWords((current) => (current.includes(word) ? current : [...current, word]));
+    const supabase = getSupabase();
+    if (!supabase) {
+      setSaveNote('Saved on this page only. Vocabulary Builder needs a signed-in account, and this prototype does not write a new table.');
+      return;
+    }
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) {
+        setSaveNote('Saved on this page only. Sign in on the main app to keep the word in Vocabulary Builder.');
+        return;
+      }
+      void saveVocabularyWord({
+        term: word,
+        meaning,
+        example,
+        sourceType: 'lookup',
+        lessonTitle: scenario.title,
+        topic: 'At the Bank',
+        level: scenario.level,
+      }).then((saved) => {
+        setSaveNote(saved.ok
+          ? `Saved “${word}” to Vocabulary Builder.`
+          : 'Could not reach Vocabulary Builder. The word stays on this page.');
+      });
+    });
+  };
+
+  return (
+    <main className="situation-page px-3 py-4">
+      <DictionaryPopup />
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="situation-window">
+          <div className="situation-titlebar">
+            <span>Real Life Situations · Situaciones reales</span>
+            <span aria-hidden="true"><i /><i /><i /></span>
+          </div>
+          <div className="situation-body">
+            {phase === 'pick' && (
+              <Selector onPlay={openScenario} />
+            )}
+            {phase === 'talk' && node && (
+              <Talk
+                scenario={scenario}
+                nodeText={node.text}
+                options={node.options}
+                selected={selected}
+                transcript={transcript}
+                speaking={speaker === 'helen'}
+                sounds={sounds}
+                turn={shownTurnNumber(turns.length, selected !== null || replyingId !== null)}
+                replyingId={replyingId}
+                onToggleTranscript={() => setTranscript((value) => !value)}
+                onToggleSounds={() => setSounds((value) => !value)}
+                onReplay={() => playHelen(node.text, node.audioKey)}
+                onReplayReply={selected ? () => {
+                  const index = node.options.findIndex((item) => item.id === selected.id);
+                  if (index >= 0) playReply(selected.text, replyAudioKey(node.audioKey, index));
+                } : null}
+                onSelect={commit}
+                onNext={goNext}
+                onLeave={() => { stopLine(); setPhase('pick'); }}
+              />
+            )}
+            {phase === 'done' && ending && (
+              <Summary
+                scenario={scenario}
+                endingTitle={ending.title}
+                missionAchieved={ending.missionAchieved}
+                summary={ending.summary}
+                turns={turns}
+                savedWords={savedWords}
+                saveNote={saveNote}
+                onSave={saveWord}
+                onAgain={() => openScenario(scenario.id)}
+                onMenu={() => setPhase('pick')}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Selector({ onPlay }: { onPlay: (scenarioId: string) => void }) {
+  return (
+    <div>
+      <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
+      <p className="text-base">Situaciones reales</p>
+      <p className="mt-1 text-base">You are in the conversation. Guided choices only. Writing and speaking are coming soon.</p>
+      <ul className="mt-4 grid grid-cols-1 gap-3">
+        {SITUATION_CARDS.map((card) => (
+          <li key={card.id} className="situation-card p-3">
+            <img src={card.image} alt={card.imageAlt} className="h-28 w-full object-cover" />
+            <span className="mt-2 block text-lg font-bold">{card.title}</span>
+            <span className="block text-sm">{card.titleEs}</span>
+            <span className="mt-1 block text-sm">{card.mission}</span>
+            <span className="mt-2 flex flex-wrap gap-2">
+              {SITUATION_LEVELS.map((level) => {
+                const scenario = scenarioFor(card.id, level);
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    disabled={!scenario}
+                    onClick={scenario ? () => onPlay(scenario.id) : undefined}
+                    className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50"
+                  >
+                    {scenario ? level : `${level} · Coming soon`}
+                  </button>
+                );
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Talk({
+  scenario,
+  nodeText,
+  options,
+  selected,
+  transcript,
+  speaking,
+  sounds,
+  turn,
+  onToggleTranscript,
+  onToggleSounds,
+  replyingId,
+  onReplay,
+  onReplayReply,
+  onSelect,
+  onNext,
+  onLeave,
+}: {
+  scenario: SituationScenario;
+  nodeText: string;
+  options: SituationScenario['nodes'][number]['options'];
+  selected: SituationOption | null;
+  transcript: boolean;
+  speaking: boolean;
+  sounds: boolean;
+  turn: number;
+  replyingId: string | null;
+  onToggleTranscript: () => void;
+  onToggleSounds: () => void;
+  onReplay: () => void;
+  onReplayReply: (() => void) | null;
+  onSelect: (option: SituationOption) => void;
+  onNext: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <div className="situation-turn">
+      <button type="button" onClick={onLeave} className="text-sm font-bold underline">All situations</button>
+      <p className="mt-2 text-sm font-bold">{scenario.level} · Turn {turn} · {scenario.character.name}, {scenario.character.role}</p>
+      <p className="text-sm">Guided · Writing and speaking coming soon</p>
+      <h1 className="text-xl font-bold">{scenario.title}</h1>
+      <p className="mt-1 text-sm">Mission: {scenario.mission}</p>
+      <div className="situation-scene mt-3">
+        <img src={scenario.scene.image} alt={scenario.scene.alt} />
+        <figure className="situation-helen">
+          <img src={scenario.character.portrait} alt={`${scenario.character.name}, ${scenario.character.role}`} />
+          <figcaption>
+            <span>{scenario.character.name.split(' ')[0]}</span>
+            <div className={speaking ? 'situation-wave is-on' : 'situation-wave'} aria-hidden="true">
+              <span /><span /><span /><span /><span />
+            </div>
+          </figcaption>
+        </figure>
+      </div>
+      <p className="mt-1 text-xs">{scenario.scene.credit} {scenario.character.portraitCredit}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onReplay} disabled={Boolean(replyingId)} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold disabled:opacity-60">Replay</button>
+        {onReplayReply && (
+          <button type="button" onClick={onReplayReply} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">Your reply</button>
+        )}
+        <button type="button" aria-pressed={transcript} onClick={onToggleTranscript} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">
+          {transcript ? 'Hide transcript' : 'Show transcript'}
+        </button>
+        <button type="button" aria-pressed={sounds} onClick={onToggleSounds} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">
+          {sounds ? 'Sounds on' : 'Sounds off'}
+        </button>
+      </div>
+      <p className="mt-3 text-sm font-bold">{scenario.character.name}</p>
+      {transcript ? (
+        <p className="mt-1 text-lg"><DefinedText text={nodeText} /></p>
+      ) : (
+        <p className="mt-1 text-base">Transcript hidden. The voice is still playing.</p>
+      )}
+      <div className="mt-3 flex flex-col gap-2">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            className="situation-choice border-2 border-slate-900 bg-white px-3 py-3 text-left text-base"
+            aria-pressed={selected?.id === option.id || replyingId === option.id}
+            disabled={Boolean(selected) || Boolean(replyingId)}
+            onClick={() => onSelect(option)}
+          >
+            {option.text}
+          </button>
+        ))}
+      </div>
+      {selected && (
+        <div className="mt-3 border-2 border-slate-900 bg-white p-3" role="status">
+          <p className="font-bold">
+            {selected.quality === 'correct' ? 'A strong reply.' : selected.quality === 'partial' ? 'Possible, but not the clearest.' : 'That reply causes a problem.'}
+          </p>
+          <p className="mt-1">{selected.explanation}</p>
+          <button type="button" onClick={onNext} className="mt-3 w-full bg-blue-800 py-2 text-lg font-bold text-white">Continue</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Summary({
+  scenario,
+  endingTitle,
+  missionAchieved,
+  summary,
+  turns,
+  savedWords,
+  saveNote,
+  onSave,
+  onAgain,
+  onMenu,
+}: {
+  scenario: SituationScenario;
+  endingTitle: string;
+  missionAchieved: boolean;
+  summary: string;
+  turns: SituationTurn[];
+  savedWords: string[];
+  saveNote: string | null;
+  onSave: (word: string, meaning: string, example: string) => void;
+  onAgain: () => void;
+  onMenu: () => void;
+}) {
+  const mistakes = situationMistakes(turns);
+  return (
+    <div>
+      <h1 className="mt-2 text-2xl font-bold">{endingTitle}</h1>
+      <p className="mt-2 text-3xl font-bold">{situationPercent(turns)}% clear replies</p>
+      <p className="mt-2 text-lg font-bold">{missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}</p>
+      <p className="mt-1">{summary}</p>
+      <h2 className="mt-4 text-xl font-bold">What to repair</h2>
+      {mistakes.length === 0 ? <p className="mt-1">Every reply was the clearest one.</p> : (
+        <ol className="mt-2 list-decimal space-y-2 pl-5">
+          {mistakes.map((turn) => (
+            <li key={`${turn.nodeId}-${turn.optionId}`}>
+              <p className="font-bold">{turn.text}</p>
+              <p>{turn.explanation}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      <h2 className="mt-4 text-xl font-bold">Key vocabulary</h2>
+      <ul className="mt-2 space-y-2">
+        {scenario.vocabulary.map((item) => (
+          <li key={item.word} className="border-2 border-slate-900 bg-white p-2">
+            <p><DefinedText text={item.word} /> — {item.meaning}</p>
+            <p className="text-sm">{item.example}</p>
+            <button type="button" onClick={() => onSave(item.word, item.meaning, item.example)} className="mt-1 text-sm font-bold underline">
+              {savedWords.includes(item.word) ? 'Saved on this page' : 'Save word'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {saveNote && <p className="mt-2 text-sm" role="status">{saveNote}</p>}
+      <h2 className="mt-4 text-xl font-bold">Useful expressions</h2>
+      <ul className="mt-1 list-disc pl-5">
+        {scenario.expressions.map((line) => <li key={line}>{line}</li>)}
+      </ul>
+      <p className="mt-4 text-sm">Writing and speaking are coming soon. Guided choices are the mode you just played.</p>
+      <button type="button" onClick={onAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Try this level again</button>
+      <button type="button" onClick={onMenu} className="mt-2 w-full border-2 border-slate-900 bg-white py-2 font-bold">All situations</button>
+    </div>
+  );
+}

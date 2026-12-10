@@ -1,0 +1,621 @@
+{
+  "note": "New clips for Real Life Situations v1. Bank B1 and Bank B2 files are already in public/situations/audio and are not listed. Every interlocutor in this list is female, so the voice is en-US-AvaMultilingualNeural. Learner replies use en-US-AndrewMultilingualNeural. There is no male character in v1.",
+  "clips": [
+    {
+      "filename": "bank-c1-desk.mp3",
+      "text": "Good morning. How can I help you with your account today?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-desk-opt1.mp3",
+      "text": "Good morning. I am enquiring about a transfer of nine hundred euros that has not been received.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-desk-opt2.mp3",
+      "text": "Some money I sent has not turned up.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-desk-opt3.mp3",
+      "text": "Your bank has lost nine hundred euros of my money.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-which.mp3",
+      "text": "I can look into that. Which payment should I search for, and who was meant to receive it?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-which-opt1.mp3",
+      "text": "Nine hundred euros, sent on Monday to my supplier, Hart Supplies.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-which-opt2.mp3",
+      "text": "The one I sent on Monday.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-which-opt3.mp3",
+      "text": "All of last week. I should not have to remember.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-sharp.mp3",
+      "text": "I am sorry this is worrying. If you give me the amount, the date, and the beneficiary, I can see whether a trace is possible. What are those details?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-sharp-opt1.mp3",
+      "text": "Nine hundred euros, sent on Monday to Hart Supplies.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-sharp-opt2.mp3",
+      "text": "Just find the nine hundred euros.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-sharp-opt3.mp3",
+      "text": "I will not repeat myself. My solicitor can write.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-details.mp3",
+      "text": "I can see a nine-hundred-euro payment on Monday, but the beneficiary bank has not confirmed it. Do you have the full IBAN with you?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-details-opt1.mp3",
+      "text": "Yes. Here is the IBAN on the invoice.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-details-opt2.mp3",
+      "text": "I have the company name, but not the full IBAN.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-details-opt3.mp3",
+      "text": "You already have it. I shouldn't have to bring papers.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-trace.mp3",
+      "text": "I can open a trace. It usually takes one working day, and there is no fee for this payment. Shall I start it now?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-trace-opt1.mp3",
+      "text": "Yes, please start the trace, and could I have the reference in writing?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-trace-opt2.mp3",
+      "text": "A day is a long time, but yes, start it.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-trace-opt3.mp3",
+      "text": "A day is useless. Put the money back in my account today.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-speed.mp3",
+      "text": "One detail: if the IBAN was typed with a space, the other bank can take an extra day. Should I note that on the trace?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-speed-opt1.mp3",
+      "text": "Yes, please note that the invoice IBAN has no extra space.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-speed-opt2.mp3",
+      "text": "I am not sure about a space. Please note that I checked the invoice.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-speed-opt3.mp3",
+      "text": "Skip the note. I want the money today, not a longer trace.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-reference.mp3",
+      "text": "The trace reference is HT-44019. I can print it or send it to the email on the account. Which would you prefer?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-reference-opt1.mp3",
+      "text": "Please print it, and send a copy to the email on the account.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-reference-opt2.mp3",
+      "text": "A printed copy is enough.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-reference-opt3.mp3",
+      "text": "Don't write it down. I'll remember HT-44019.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-paper.mp3",
+      "text": "Here is the note. It shows nine hundred euros, Hart Supplies, and the reference HT-44019. Please check the reference before you leave.",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Helen Ward"
+    },
+    {
+      "filename": "bank-c1-paper-opt1.mp3",
+      "text": "HT-44019 is correct. Thank you for opening the trace.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-paper-opt2.mp3",
+      "text": "Could you also email the same note to my supplier?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "bank-c1-paper-opt3.mp3",
+      "text": "This paper does not give me the nine hundred euros back.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-door.mp3",
+      "text": "Good afternoon. Do you have a reservation, or would you like a table now?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Nina Costa"
+    },
+    {
+      "filename": "restaurant-b1-door-opt1.mp3",
+      "text": "No reservation. A table for one, please.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-door-opt2.mp3",
+      "text": "I want to eat something.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-door-opt3.mp3",
+      "text": "I'm hungry. Give me a table immediately.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-menu.mp3",
+      "text": "Here is the menu. The soup, the chicken, and the pasta are the main courses today. Can I tell you about any of them?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Nina Costa"
+    },
+    {
+      "filename": "restaurant-b1-menu-opt1.mp3",
+      "text": "Before I choose, I need to tell you about a nut allergy.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-menu-opt2.mp3",
+      "text": "The chicken, please. I am quite hungry.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-menu-opt3.mp3",
+      "text": "Whatever is fastest. I don't mind what is in it.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-allergy.mp3",
+      "text": "Thank you for saying so. The pasta sauce can contain walnuts. Would you like a dish with no nuts at all?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Nina Costa"
+    },
+    {
+      "filename": "restaurant-b1-allergy-opt1.mp3",
+      "text": "Yes. The chicken with no nuts, please.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-allergy-opt2.mp3",
+      "text": "The pasta is fine if you take the walnuts off the top.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-allergy-opt3.mp3",
+      "text": "A few nuts are fine. I only get a little sick.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-order.mp3",
+      "text": "The chicken has no nuts. It comes with potatoes and a salad. Would you like water as well?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Nina Costa"
+    },
+    {
+      "filename": "restaurant-b1-order-opt1.mp3",
+      "text": "Yes, still water, please. That is all.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-order-opt2.mp3",
+      "text": "Tap water is fine.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-order-opt3.mp3",
+      "text": "Bring a bottle of the house wine and don't ask me again.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-kitchen.mp3",
+      "text": "The kitchen has already started a pasta with walnut sauce. I can stop it and send the chicken with no nuts. Shall I change it?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Nina Costa"
+    },
+    {
+      "filename": "restaurant-b1-kitchen-opt1.mp3",
+      "text": "Yes, please change it to the chicken with no nuts.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-kitchen-opt2.mp3",
+      "text": "Change it if it does not take long.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-kitchen-opt3.mp3",
+      "text": "I'll eat the pasta. I don't want to wait.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-bill.mp3",
+      "text": "How was the chicken? When you are ready, I can bring the bill.",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Nina Costa"
+    },
+    {
+      "filename": "restaurant-b1-bill-opt1.mp3",
+      "text": "It was very good. Could I have the bill, please?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-bill-opt2.mp3",
+      "text": "The bill.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-bill-opt3.mp3",
+      "text": "I should not pay. The menu was confusing.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-card.mp3",
+      "text": "The bill is fourteen euros. Will you pay by card or in cash?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Nina Costa"
+    },
+    {
+      "filename": "restaurant-b1-card-opt1.mp3",
+      "text": "I'll pay by card, please.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-card-opt2.mp3",
+      "text": "Card, if the machine is working.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b1-card-opt3.mp3",
+      "text": "I'll come back tomorrow and pay.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-desk.mp3",
+      "text": "Good morning. May I see your passport and booking, please?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Claire Bennett"
+    },
+    {
+      "filename": "airport-b1-desk-opt1.mp3",
+      "text": "I'd like to check in for the flight to Lisbon. Here is my passport.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-desk-opt2.mp3",
+      "text": "I am flying today.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-desk-opt3.mp3",
+      "text": "You're late opening this desk. Just check me in.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-which.mp3",
+      "text": "I can help. Which flight is on your booking?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Claire Bennett"
+    },
+    {
+      "filename": "airport-b1-which-opt1.mp3",
+      "text": "The four o'clock flight to Lisbon.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-which-opt2.mp3",
+      "text": "The afternoon one.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-which-opt3.mp3",
+      "text": "Any flight. I don't care where it goes.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-bag.mp3",
+      "text": "You are on the four o'clock to Lisbon. Are you checking in any bags?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Claire Bennett"
+    },
+    {
+      "filename": "airport-b1-bag-opt1.mp3",
+      "text": "Yes. I have one suitcase.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-bag-opt2.mp3",
+      "text": "Only this small bag. I will keep it with me.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-bag-opt3.mp3",
+      "text": "Bags, yes. You can count them.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-weight.mp3",
+      "text": "The suitcase is twenty-four kilos. The limit is twenty-three. Would you like to move one kilo into your hand luggage?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Claire Bennett"
+    },
+    {
+      "filename": "airport-b1-weight-opt1.mp3",
+      "text": "Yes, please. I will move a book into my hand luggage.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-weight-opt2.mp3",
+      "text": "Can I pay for the extra kilo instead?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-weight-opt3.mp3",
+      "text": "Leave it. One kilo does not matter.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-gate.mp3",
+      "text": "The bag is checked. The departure is at four from gate B12. Would you like me to repeat the gate?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Claire Bennett"
+    },
+    {
+      "filename": "airport-b1-gate-opt1.mp3",
+      "text": "Yes, please. Which gate should I go to?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-gate-opt2.mp3",
+      "text": "B12. Thank you.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-gate-opt3.mp3",
+      "text": "I'll find it. Don't waste my time.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-delay.mp3",
+      "text": "One change: the gate is now B18, not B12. Boarding starts at half past three. Shall I print that on the pass?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Claire Bennett"
+    },
+    {
+      "filename": "airport-b1-delay-opt1.mp3",
+      "text": "Yes, please print B18 and half past three.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-delay-opt2.mp3",
+      "text": "I will write B18 on my phone.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-delay-opt3.mp3",
+      "text": "I'll go to B12 anyway. The first gate was fine.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-pass.mp3",
+      "text": "Here is your boarding pass for gate B18. Would you like it on paper, or on your phone as well?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Claire Bennett"
+    },
+    {
+      "filename": "airport-b1-pass-opt1.mp3",
+      "text": "On paper, please, and on my phone as well.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-pass-opt2.mp3",
+      "text": "Paper is enough.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b1-pass-opt3.mp3",
+      "text": "I don't need a pass. I know the gate.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    }
+  ]
+}

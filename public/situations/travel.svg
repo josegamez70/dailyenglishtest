@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#e0f2fe"/>
+  <rect y="240" width="640" height="120" fill="#86efac"/>
+  <circle cx="180" cy="170" r="70" fill="#fde68a" stroke="#111" stroke-width="4"/><rect x="400" y="140" width="150" height="100" fill="#fff" stroke="#111" stroke-width="4"/>
+  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">travel</text>
+</svg>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#fef3c7"/>
+  <rect y="240" width="640" height="120" fill="#a16207"/>
+  <rect x="160" y="70" width="200" height="190" fill="#fff" stroke="#111" stroke-width="4"/><rect x="230" y="180" width="60" height="80" fill="#1d4ed8"/>
+  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">hotel</text>
+</svg>

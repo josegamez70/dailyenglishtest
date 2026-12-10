@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#f1f5f9"/>
+  <rect y="240" width="640" height="120" fill="#64748b"/>
+  <rect x="80" y="170" width="80" height="90" fill="#1d4ed8"/><rect x="250" y="150" width="200" height="20" fill="#a16207"/><rect x="470" y="170" width="80" height="90" fill="#0f766e"/>
+  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">interview</text>
+</svg>

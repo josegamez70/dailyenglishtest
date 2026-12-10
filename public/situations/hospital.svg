@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#eff6ff"/>
+  <rect y="240" width="640" height="120" fill="#94a3b8"/>
+  <rect x="200" y="80" width="240" height="180" fill="#fff" stroke="#111" stroke-width="4"/><rect x="300" y="120" width="40" height="100" fill="#dc2626"/>
+  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">hospital</text>
+</svg>

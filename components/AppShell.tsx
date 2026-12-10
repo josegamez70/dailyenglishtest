@@ -5,12 +5,13 @@ import { AcademyBadge } from './AcademyBadge';
 import { PixelIcon } from './PixelIcon';
 import { PixelArt } from './PixelArt';
 
-export type ShellItem = 'lesson' | 'grammar' | 'tasks' | 'packs' | 'progress' | 'scoreboard' | 'saved' | 'vocabulary' | 'challenge' | 'legends' | 'academy' | 'profile' | 'join';
+export type ShellItem = 'lesson' | 'grammar' | 'tasks' | 'packs' | 'progress' | 'scoreboard' | 'saved' | 'vocabulary' | 'situations' | 'challenge' | 'legends' | 'academy' | 'profile' | 'join';
 
-const baseItems: { id: ShellItem; label: string; path: string }[] = [
+const baseItems: { id: ShellItem; label: string; labelEs?: string; path: string }[] = [
   { id: 'lesson', label: 'Reading / Listening', path: '/' },
   { id: 'grammar', label: 'Grammar', path: '/grammar' },
   { id: 'vocabulary', label: 'Vocabulary builder', path: '/vocabulary' },
+  { id: 'situations', label: 'Real Life Situations', labelEs: 'Situaciones reales', path: '/situations' },
   { id: 'challenge', label: 'Daily challenge', path: '/daily-challenge' },
   { id: 'scoreboard', label: 'Scoreboard', path: '/scoreboard' },
   { id: 'tasks', label: 'Tasks', path: '/tasks' },
@@ -25,6 +26,7 @@ const MENU_ICON: Record<string, string> = {
   lesson: 'reading_listening',
   grammar: 'grammar',
   vocabulary: 'vocabulary_builder',
+  situations: 'practice_dialogue',
   challenge: 'daily_challenge',
   tasks: 'tasks',
   packs: 'task_packs',
@@ -109,7 +111,7 @@ function NavLinks({
   const items = showAcademy
     ? [
       ...baseItems.slice(0, -1),
-      { id: 'academy' as const, label: 'My academy', path: '/academy' },
+      { id: 'academy' as const, label: 'My academy', path: '/academy', labelEs: undefined },
       profile,
     ]
     : baseItems;
@@ -149,7 +151,7 @@ function NavLinks({
                   : 'inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-base font-semibold text-slate-900 hover:bg-slate-100 dark:text-slate-50 dark:hover:bg-slate-700'}
             >
               <PixelArt src={`/icons/${MENU_ICON[item.id] ?? 'profile'}.png`} size={icon} />
-              <span className="menu-label">{item.label}</span>
+              <span className="menu-label">{item.label}{item.labelEs ? <span className="mt-0.5 block text-sm font-normal">{item.labelEs}</span> : null}</span>
             </button>
           );
         })}

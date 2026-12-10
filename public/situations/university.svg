@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#fefce8"/>
+  <rect y="240" width="640" height="120" fill="#a16207"/>
+  <rect x="180" y="90" width="280" height="170" fill="#fff" stroke="#111" stroke-width="4"/><polygon points="180,90 320,30 460,90" fill="#1e3a8a"/>
+  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">university</text>
+</svg>
