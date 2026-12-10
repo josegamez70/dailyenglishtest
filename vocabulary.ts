@@ -369,6 +369,8 @@ const GLOSS_PARTICIPLES = new Set([
   'covered', 'related', 'connected', 'considered', 'regarded', 'played', 'formed', 'shaped',
   'held', 'kept', 'taken', 'given', 'found', 'including', 'having', 'carrying', 'holding',
   'flowing', 'using', 'making', 'serving', 'providing', 'allowing', 'showing', 'representing',
+  'created', 'produced', 'painted', 'drawn', 'published', 'invented', 'developed', 'prepared',
+  'placed', 'offered', 'required', 'needed', 'provided', 'performed', 'owned', 'stored', 'grown',
 ]);
 const GLOSS_INTENSIFIERS = new Set(['well', 'very', 'more', 'most', 'so', 'too', 'quite', 'rather', 'really']);
 
@@ -395,9 +397,11 @@ function glossDangling(word: string): boolean {
     || GLOSS_PARTICIPLES.has(token);
 }
 
-function glossHardStop(word: string): boolean {
+function glossHardStop(word: string, next: string | undefined): boolean {
   const token = glossToken(word);
-  return GLOSS_RELATIVES.has(token) || GLOSS_PARTICIPLES.has(token);
+  if (GLOSS_RELATIVES.has(token) || GLOSS_PARTICIPLES.has(token)) return true;
+  const follower = glossToken(next ?? '');
+  return token.length >= 5 && token.endsWith('ed') && GLOSS_PREPOSITIONS.has(follower);
 }
 
 function glossSoftBoundary(word: string): boolean {
@@ -428,7 +432,7 @@ export function flashcardGloss(meaning: string): string {
   if (words.length === 1) return words[0] ?? '';
 
   for (let index = 1; index < words.length; index += 1) {
-    if (!glossHardStop(words[index] ?? '')) continue;
+    if (!glossHardStop(words[index] ?? '', words[index + 1])) continue;
     const previous = glossToken(words[index - 1] ?? '');
     if (GLOSS_INTENSIFIERS.has(previous) || previous.endsWith('ly')) continue;
     if (glossCleanEnd(words, index)) return words.slice(0, index).join(' ');

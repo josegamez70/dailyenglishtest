@@ -348,6 +348,14 @@ test('a flashcard gloss stops at a natural phrase instead of a dangling word', (
     'A bag or case',
   );
   assert.equal(
+    flashcardGloss('A piece of artwork created by placing small pieces of glass together.'),
+    'A piece of artwork',
+  );
+  assert.equal(
+    flashcardGloss('A report prepared by the team for the meeting.'),
+    'A report',
+  );
+  assert.equal(
     flashcardGloss('Cheerful students finish homework quietly today outdoors together now.'),
     'Cheerful students finish homework quietly today outdoors together now',
   );
