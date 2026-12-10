@@ -9,14 +9,17 @@ import {
   scenarioEnding,
   scenarioNode,
   shownTurnNumber,
+  shuffleSituationOptions,
   situationMistakes,
   situationPercent,
+  situationQuiz,
+  unitRandom,
   type SituationTurn,
 } from '../situations/engine';
 import type { SituationOption, SituationScenario } from '../situations/types';
 import '../situationsPrototype.css';
 
-type Phase = 'pick' | 'talk' | 'done';
+type Phase = 'pick' | 'talk' | 'quiz' | 'done';
 
 let lineAudio: HTMLAudioElement | null = null;
 let speakSerial = 0;
@@ -134,6 +137,7 @@ export function SituationsPage() {
   const [sounds, setSounds] = useState(false);
   const [savedWords, setSavedWords] = useState<string[]>([]);
   const [saveNote, setSaveNote] = useState<string | null>(null);
+  const [stepSeed, setStepSeed] = useState(1);
   const scenario = useMemo(
     () => SITUATION_SCENARIOS.find((item) => item.id === scenarioId) ?? SITUATION_SCENARIOS[0],
     [scenarioId],
@@ -151,6 +155,10 @@ export function SituationsPage() {
 
   const node = phase === 'talk' ? scenarioNode(scenario, nodeId) : null;
   const ending = endingId ? scenarioEnding(scenario, endingId) : null;
+  const shownOptions = useMemo(
+    () => (node ? shuffleSituationOptions(node.options, unitRandom(stepSeed)).map((entry) => entry.item) : []),
+    [node, stepSeed],
+  );
 
   const playHelen = (text: string, audioKey: string) => {
     setSpeaker('helen');
@@ -182,6 +190,7 @@ export function SituationsPage() {
     setTurns([]);
     setEndingId(null);
     setSaveNote(null);
+    setStepSeed(Math.floor(Math.random() * 0x7fffffff) + 1);
     setPhase('talk');
   };
 
@@ -215,7 +224,7 @@ export function SituationsPage() {
     setReplyingId(null);
     if (nextEnding) {
       setEndingId(nextEnding.id);
-      setPhase('done');
+      setPhase('quiz');
       stopLine();
       setSpeaker(null);
       const percent = situationPercent(turns);
@@ -233,6 +242,7 @@ export function SituationsPage() {
       });
       return;
     }
+    setStepSeed(Math.floor(Math.random() * 0x7fffffff) + 1);
     setNodeId(target);
   };
 
@@ -281,7 +291,7 @@ export function SituationsPage() {
               <Talk
                 scenario={scenario}
                 nodeText={node.text}
-                options={node.options}
+                options={shownOptions}
                 selected={selected}
                 transcript={transcript}
                 speaking={speaker === 'helen'}
@@ -298,6 +308,15 @@ export function SituationsPage() {
                 onSelect={commit}
                 onNext={goNext}
                 onLeave={() => { stopLine(); setPhase('pick'); }}
+              />
+            )}
+            {phase === 'quiz' && ending && (
+              <SituationQuiz
+                scenario={scenario}
+                turns={turns}
+                onAgain={() => openScenario(scenario.id)}
+                onMenu={() => { stopLine(); setPhase('pick'); }}
+                onReview={() => setPhase('done')}
               />
             )}
             {phase === 'done' && ending && (
@@ -376,7 +395,7 @@ function Talk({
 }: {
   scenario: SituationScenario;
   nodeText: string;
-  options: SituationScenario['nodes'][number]['options'];
+  options: readonly SituationOption[];
   selected: SituationOption | null;
   transcript: boolean;
   speaking: boolean;
@@ -451,6 +470,90 @@ function Talk({
           <p className="mt-1">{selected.explanation}</p>
           <button type="button" onClick={onNext} className="mt-3 w-full bg-blue-800 py-2 text-lg font-bold text-white">Continue</button>
         </div>
+      )}
+    </div>
+  );
+}
+
+function SituationQuiz({
+  scenario,
+  turns,
+  onAgain,
+  onMenu,
+  onReview,
+}: {
+  scenario: SituationScenario;
+  turns: SituationTurn[];
+  onAgain: () => void;
+  onMenu: () => void;
+  onReview: () => void;
+}) {
+  const questions = useMemo(() => situationQuiz(scenario, turns), [scenario, turns]);
+  const [index, setIndex] = useState(0);
+  const [picks, setPicks] = useState<string[]>([]);
+  const question = questions[index];
+  const picked = picks[index] ?? null;
+  const finished = questions.length > 0 && index >= questions.length;
+  const score = questions.reduce((sum, item, itemIndex) => {
+    const choice = item.choices.find((entry) => entry.id === picks[itemIndex]);
+    return sum + (choice?.correct ? 1 : 0);
+  }, 0);
+  if (!questions.length) {
+    return (
+      <div>
+        <h1 className="mt-2 text-2xl font-bold">Quiz</h1>
+        <p className="mt-2">This visit did not leave enough lines for a quiz.</p>
+        <button type="button" onClick={onAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Replay this situation</button>
+        <button type="button" onClick={onMenu} className="mt-2 w-full border-2 border-slate-900 bg-white py-2 font-bold">All situations</button>
+      </div>
+    );
+  }
+  if (finished || !question) {
+    return (
+      <div>
+        <h1 className="mt-2 text-2xl font-bold">Quiz score</h1>
+        <p className="mt-2 text-3xl font-bold">{score}/{questions.length}</p>
+        <p className="mt-2">You finished {scenario.title}. Replay the situation or go back to the list.</p>
+        <button type="button" onClick={onAgain} className="mt-4 w-full bg-blue-800 py-3 text-lg font-bold text-white">Replay this situation</button>
+        <button type="button" onClick={onMenu} className="mt-2 w-full border-2 border-slate-900 bg-white py-3 text-lg font-bold">All situations</button>
+        <button type="button" onClick={onReview} className="mt-2 w-full border-2 border-slate-900 bg-white py-3 font-bold">Review this visit</button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="text-sm font-bold">Question {index + 1} of {questions.length}</p>
+      <h1 className="mt-2 text-xl font-bold">{question.prompt}</h1>
+      <div className="mt-3 flex flex-col gap-2">
+        {question.choices.map((choice) => {
+          const showCorrect = picked != null && choice.correct;
+          const showWrong = picked === choice.id && !choice.correct;
+          return (
+            <button
+              key={choice.id}
+              type="button"
+              disabled={picked != null}
+              data-quiz={showCorrect ? 'correct' : showWrong ? 'wrong' : undefined}
+              onClick={() => setPicks((current) => {
+                const next = [...current];
+                next[index] = choice.id;
+                return next;
+              })}
+              className="situation-choice border-2 border-slate-900 bg-white px-3 py-3 text-left text-base font-semibold"
+            >
+              {choice.text}
+            </button>
+          );
+        })}
+      </div>
+      {picked && (
+        <button
+          type="button"
+          onClick={() => setIndex((current) => current + 1)}
+          className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white"
+        >
+          {index + 1 === questions.length ? 'See score' : 'Next question'}
+        </button>
       )}
     </div>
   );

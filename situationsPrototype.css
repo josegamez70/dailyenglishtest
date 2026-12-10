@@ -116,6 +116,20 @@ html.dark .situation-window {
 .situation-choice:disabled {
   opacity: 1;
 }
+.situation-choice[data-quiz="correct"],
+html.dark .situation-choice[data-quiz="correct"],
+html[data-theme="retro95"] .situation-choice[data-quiz="correct"] {
+  background: #dcfce7 !important;
+  color: #14532d !important;
+  border-color: #15803d !important;
+}
+.situation-choice[data-quiz="wrong"],
+html.dark .situation-choice[data-quiz="wrong"],
+html[data-theme="retro95"] .situation-choice[data-quiz="wrong"] {
+  background: #fee2e2 !important;
+  color: #7f1d1d !important;
+  border-color: #b91c1c !important;
+}
 .situation-wave {
   display: flex;
   align-items: flex-end;
