@@ -616,6 +616,846 @@
       "voice": "en-US-AndrewMultilingualNeural",
       "role": "learner",
       "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-book.mp3",
+      "text": "Good evening. Do you have a booking under a name?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Lena Brooks"
+    },
+    {
+      "filename": "restaurant-b2-book-opt1.mp3",
+      "text": "Yes. The booking is under Hale, for two, at half past seven.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-book-opt2.mp3",
+      "text": "We booked for this evening, but I have forgotten the name.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-book-opt3.mp3",
+      "text": "Just find us a table. We are already late.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-name.mp3",
+      "text": "I can search. What name is on the booking, or what time was it for?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Lena Brooks"
+    },
+    {
+      "filename": "restaurant-b2-name-opt1.mp3",
+      "text": "Hale, at half past seven, please.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-name-opt2.mp3",
+      "text": "It was about half past seven.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-name-opt3.mp3",
+      "text": "I should not have to remember a name.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-quiet.mp3",
+      "text": "I have a table by the kitchen door, or one by the window. The window is quieter. Which would you prefer?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Lena Brooks"
+    },
+    {
+      "filename": "restaurant-b2-quiet-opt1.mp3",
+      "text": "The window, please. Could we sit quietly, away from the kitchen?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-quiet-opt2.mp3",
+      "text": "The window is fine.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-quiet-opt3.mp3",
+      "text": "Anywhere. Stop asking and seat us.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-soup.mp3",
+      "text": "Here is the tomato soup to start. Is everything all right with it?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Lena Brooks"
+    },
+    {
+      "filename": "restaurant-b2-soup-opt1.mp3",
+      "text": "I'm afraid the soup is cold. Could you replace it, please?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-soup-opt2.mp3",
+      "text": "It is not very warm.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-soup-opt3.mp3",
+      "text": "This is disgusting. Take it away.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-kitchen.mp3",
+      "text": "I am sorry about that. I can replace the soup, or take it off the order. What would you like me to do?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Lena Brooks"
+    },
+    {
+      "filename": "restaurant-b2-kitchen-opt1.mp3",
+      "text": "Please replace it with a hot soup.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-kitchen-opt2.mp3",
+      "text": "A hot one, if it is no trouble.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-kitchen-opt3.mp3",
+      "text": "Forget the food. We are leaving.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-main.mp3",
+      "text": "The new soup is on its way. Shall I hold the main courses until you have finished the starter?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Lena Brooks"
+    },
+    {
+      "filename": "restaurant-b2-main-opt1.mp3",
+      "text": "Yes, please hold the mains until we have finished the soup.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-main-opt2.mp3",
+      "text": "You can bring the mains when they are ready.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-main-opt3.mp3",
+      "text": "Bring everything now. We do not have all night.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-bill.mp3",
+      "text": "Here is the bill. I have taken the first soup off it. Would you like me to read the total?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Lena Brooks"
+    },
+    {
+      "filename": "restaurant-b2-bill-opt1.mp3",
+      "text": "Yes, please. Could you check that the cold starter is not on the bill?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-bill-opt2.mp3",
+      "text": "The total is fine if the soup is off.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-b2-bill-opt3.mp3",
+      "text": "I am not paying for any of this.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-manager.mp3",
+      "text": "Good evening. I am the manager. I was told you wanted a word about the order. How can I help?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-manager-opt1.mp3",
+      "text": "Thank you for coming over. The fish I ordered did not arrive, and I would like to sort the bill out calmly.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-manager-opt2.mp3",
+      "text": "There is a problem with the food.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-manager-opt3.mp3",
+      "text": "Your staff have ruined the evening. I expect this to be free.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-which.mp3",
+      "text": "I am sorry it has not been clear. Which dish did you order, and which one was brought?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-which-opt1.mp3",
+      "text": "I ordered the grilled fish. The chicken arrived instead.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-which-opt2.mp3",
+      "text": "Not the fish. Something else came.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-which-opt3.mp3",
+      "text": "I should not have to explain your menu to you.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-tone.mp3",
+      "text": "I do want to put this right. Could you tell me, calmly, what you ordered and what arrived?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-tone-opt1.mp3",
+      "text": "Of course. I ordered the fish, and the chicken was served. I am not blaming you personally.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-tone-opt2.mp3",
+      "text": "The chicken came. I wanted fish.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-tone-opt3.mp3",
+      "text": "I will not repeat myself. Take it off or I pay nothing.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-plate.mp3",
+      "text": "The bill shows both the fish and the chicken. You ordered only the fish. I can remove the chicken and have the fish sent out. Would that be acceptable?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-plate-opt1.mp3",
+      "text": "Yes, that is acceptable. Please remove the chicken and send the fish I ordered.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-plate-opt2.mp3",
+      "text": "Remove the chicken. I am not sure I still want the fish.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-plate-opt3.mp3",
+      "text": "Both should be free. That is the only offer I will accept.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-kitchen.mp3",
+      "text": "The kitchen can send the fish in about fifteen minutes. I will also take a dessert off the bill as a gesture of goodwill. Does that help?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-kitchen-opt1.mp3",
+      "text": "That is a fair gesture. I am happy to wait for the fish, and I appreciate the dessert being taken off.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-kitchen-opt2.mp3",
+      "text": "I can wait for the fish. The dessert is not necessary.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-kitchen-opt3.mp3",
+      "text": "Fifteen minutes is an insult. Cancel the whole table.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-wait.mp3",
+      "text": "While we wait, I can print a revised bill that shows only the fish and the water, with no chicken. Shall I do that now?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-wait-opt1.mp3",
+      "text": "Yes, please. Could the revised bill show that the chicken has been removed?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-wait-opt2.mp3",
+      "text": "A revised bill would help.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-wait-opt3.mp3",
+      "text": "Do not print anything. I will tell you the price I am willing to pay.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-total.mp3",
+      "text": "The revised total is twenty-two euros, for the fish and the water. The chicken is not on it. May I take payment, or would you like a moment?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-total-opt1.mp3",
+      "text": "Twenty-two euros is correct. I will pay that, and could I have a copy of this bill?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-total-opt2.mp3",
+      "text": "I will pay the twenty-two if the chicken is gone.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-total-opt3.mp3",
+      "text": "I am paying ten euros and nothing more.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-copy.mp3",
+      "text": "Here is your copy. I have noted the change on the account. Is there anything else I should record?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Priya Shah"
+    },
+    {
+      "filename": "restaurant-c1-copy-opt1.mp3",
+      "text": "Please note, in writing, that the fish was served in place of the chicken that was brought by mistake. Thank you for resolving it.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-copy-opt2.mp3",
+      "text": "The copy is enough. Thank you.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "restaurant-c1-copy-opt3.mp3",
+      "text": "Note that the restaurant owes me a free meal next time.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-hello.mp3",
+      "text": "Good afternoon. Are you travelling on the flight to Dublin from this gate?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Sofia Marin"
+    },
+    {
+      "filename": "airport-b2-hello-opt1.mp3",
+      "text": "Yes. I am on the half past four to Dublin. Could I ask about my seat?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-hello-opt2.mp3",
+      "text": "I think this is my gate.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-hello-opt3.mp3",
+      "text": "Obviously. Why is nobody telling us what is going on?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-flight.mp3",
+      "text": "I can check. What is the destination and the departure time on your booking?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Sofia Marin"
+    },
+    {
+      "filename": "airport-b2-flight-opt1.mp3",
+      "text": "Dublin, departing at half past four.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-flight-opt2.mp3",
+      "text": "Dublin, this afternoon.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-flight-opt3.mp3",
+      "text": "Whichever flight is least delayed.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-seat.mp3",
+      "text": "You are in 18A, a window. There is an aisle seat free in row 22. Would you like me to move you?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Sofia Marin"
+    },
+    {
+      "filename": "airport-b2-seat-opt1.mp3",
+      "text": "Yes, please. An aisle seat would be easier for me.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-seat-opt2.mp3",
+      "text": "The aisle, if nobody else needs it.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-seat-opt3.mp3",
+      "text": "Move me to the front. I should not be in row eighteen.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-delay.mp3",
+      "text": "There is a short delay. Boarding is now at five, not half past four. Were you given that change?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Sofia Marin"
+    },
+    {
+      "filename": "airport-b2-delay-opt1.mp3",
+      "text": "Not at the gate. Could you tell me why it was not announced here?",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-delay-opt2.mp3",
+      "text": "I heard five from another passenger.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-delay-opt3.mp3",
+      "text": "This delay is your fault. Sort it out.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-announce.mp3",
+      "text": "You are right that the gate screen changed before anyone spoke. I can announce five o'clock now. Shall I?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Sofia Marin"
+    },
+    {
+      "filename": "airport-b2-announce-opt1.mp3",
+      "text": "Yes, please announce it, and please put five o'clock on my pass as well.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-announce-opt2.mp3",
+      "text": "Please put it on the pass. The announcement is less urgent.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-announce-opt3.mp3",
+      "text": "Do not bother. I will board when I feel like it.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-rows.mp3",
+      "text": "We will board from row 20. You are now in 22. Would you like me to note that you may need a moment in the aisle?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Sofia Marin"
+    },
+    {
+      "filename": "airport-b2-rows-opt1.mp3",
+      "text": "Yes, please note that I may need a moment in the aisle.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-rows-opt2.mp3",
+      "text": "I should be fine if I board with row 20.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-rows-opt3.mp3",
+      "text": "I will board first, whatever you announce.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-pass.mp3",
+      "text": "I have moved you to 22C, the aisle, and the pass now says boarding at five. Would you like a paper copy?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Sofia Marin"
+    },
+    {
+      "filename": "airport-b2-pass-opt1.mp3",
+      "text": "A paper copy, please, so I have the aisle seat and the new time together.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-pass-opt2.mp3",
+      "text": "I can read it on my phone if it is updated.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-b2-pass-opt3.mp3",
+      "text": "I do not need a pass to know my seat.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-desk.mp3",
+      "text": "Good afternoon. I can see you have come from the connection desk. How can I help?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-desk-opt1.mp3",
+      "text": "Thank you. My connection to Lisbon has already left, and I would be grateful if you could rebook me and make a note of the bag.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-desk-opt2.mp3",
+      "text": "I missed the Lisbon flight.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-desk-opt3.mp3",
+      "text": "Your airline has stranded me. I want compensation before we talk.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-which.mp3",
+      "text": "I am sorry the connection was tight. Which flight did you miss, and where was your bag checked to?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-which-opt1.mp3",
+      "text": "The 14:10 to Lisbon. The bag was checked through to Lisbon as well.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-which-opt2.mp3",
+      "text": "The Lisbon one. The bag was checked in.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-which-opt3.mp3",
+      "text": "I should not have to know your timetable.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-calm.mp3",
+      "text": "I understand you are frustrated. If we set the compensation question aside for a moment, I can rebook you. May I start with the flight you missed?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-calm-opt1.mp3",
+      "text": "That is fair. I missed the 14:10 to Lisbon. We can talk about compensation after the new ticket.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-calm-opt2.mp3",
+      "text": "Fine. Lisbon. Just get me on a plane.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-calm-opt3.mp3",
+      "text": "Compensation first, or I am not moving.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-flight.mp3",
+      "text": "The next Lisbon flight with a seat is at 19:40 this evening. There is no fare difference if I move you. Would you like that seat?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-flight-opt1.mp3",
+      "text": "Yes, please. I would be grateful if you would rebook me on the 19:40 at no extra fare.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-flight-opt2.mp3",
+      "text": "The 19:40 is all right if it is the next one.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-flight-opt3.mp3",
+      "text": "That is too late. Put me on another airline now.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-bag.mp3",
+      "text": "Your bag was labelled to Lisbon on the first flight, so it will not be on the 19:40 unless we retag it. I can open a short claim note. Shall I?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-bag-opt1.mp3",
+      "text": "Yes, please open a claim note, and retag the bag onto the 19:40.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-bag-opt2.mp3",
+      "text": "Please retag it. I am not sure I need a claim if it arrives tonight.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-bag-opt3.mp3",
+      "text": "Leave the bag. I will buy what I need and send you the receipts.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-claim.mp3",
+      "text": "The note number is LC-2281. It says the bag missed the connection and should leave on the 19:40. May I print that, and add your mobile number?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-claim-opt1.mp3",
+      "text": "Please print LC-2281 and add my mobile, so I can be reached if the bag is delayed again.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-claim-opt2.mp3",
+      "text": "Print the number. You already have my phone on the booking.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-claim-opt3.mp3",
+      "text": "I will remember LC-2281. Do not write it down.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-ticket.mp3",
+      "text": "Here is the new boarding pass for the 19:40, gate C4. The fare is unchanged. Would you like me to email a copy as well?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-ticket-opt1.mp3",
+      "text": "Yes, please email a copy, and I will keep this paper pass. Thank you for rebooking me.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-ticket-opt2.mp3",
+      "text": "The paper pass is enough if the gate is C4.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-ticket-opt3.mp3",
+      "text": "I will not accept C4 until someone apologises properly.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-copy.mp3",
+      "text": "The email is sent, and the claim note is on the file. Is the 19:40 and the bag note correct, as far as you are concerned?",
+      "voice": "en-US-AvaMultilingualNeural",
+      "role": "interlocutor",
+      "speaker": "Ruth Adler"
+    },
+    {
+      "filename": "airport-c1-copy-opt1.mp3",
+      "text": "Yes. The 19:40 rebooking and the bag note LC-2281 are what I needed. Thank you.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-copy-opt2.mp3",
+      "text": "It looks right. I will check my email.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
+    },
+    {
+      "filename": "airport-c1-copy-opt3.mp3",
+      "text": "It is not correct until the bag is in my hand.",
+      "voice": "en-US-AndrewMultilingualNeural",
+      "role": "learner",
+      "speaker": "learner"
     }
   ]
 }
