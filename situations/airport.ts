@@ -4,14 +4,14 @@ const claire = {
   name: 'Claire Bennett',
   role: 'Check-in agent',
   gender: 'female' as const,
-  portrait: '/situations/claire-bennett.svg',
-  portraitCredit: 'Portrait of Claire Bennett drawn for this section. It is not a stock photo.',
+  portrait: '/situations/claire-bennett.jpg',
+  portraitCredit: 'Portrait of Claire Bennett generated for this prototype. She is a fictional character, not a real person.',
 };
 
 const scene = {
-  image: '/situations/airport.svg',
-  alt: 'An airport check-in desk with a departure board.',
-  credit: 'Airport scene drawn for this section. It is not a stock photo.',
+  image: '/situations/airport.jpg',
+  alt: 'An airport check-in hall with desks and a departure board.',
+  credit: 'Original scene generated for this prototype. It is not a stock photo.',
 };
 
 const modes = { guided: true, writing: false, speaking: false };

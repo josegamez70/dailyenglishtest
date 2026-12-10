@@ -4,14 +4,14 @@ const nina = {
   name: 'Nina Costa',
   role: 'Waitress',
   gender: 'female' as const,
-  portrait: '/situations/nina-costa.svg',
-  portraitCredit: 'Portrait of Nina Costa drawn for this section. It is not a stock photo.',
+  portrait: '/situations/nina-costa.jpg',
+  portraitCredit: 'Portrait of Nina Costa generated for this prototype. She is a fictional character, not a real person.',
 };
 
 const scene = {
-  image: '/situations/restaurant.svg',
-  alt: 'A small restaurant counter with a menu and a window.',
-  credit: 'Restaurant scene drawn for this section. It is not a stock photo.',
+  image: '/situations/restaurant.jpg',
+  alt: 'A restaurant dining room with set tables by a window.',
+  credit: 'Original scene generated for this prototype. It is not a stock photo.',
 };
 
 const modes = { guided: true, writing: false, speaking: false };

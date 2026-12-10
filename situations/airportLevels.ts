@@ -6,14 +6,14 @@ const sofia = {
   name: 'Sofia Marin',
   role: 'Gate agent',
   gender: 'female' as const,
-  portrait: '/situations/sofia-marin.svg',
-  portraitCredit: 'Portrait of Sofia Marin drawn for this section. She is a fictional character, not a real person.',
+  portrait: '/situations/sofia-marin.jpg',
+  portraitCredit: 'Portrait of Sofia Marin generated for this prototype. She is a fictional character, not a real person.',
 };
 
 const airportScene = {
-  image: '/situations/airport.svg',
-  alt: 'An airport check-in desk with a departure board.',
-  credit: 'Airport scene drawn for this section. It is not a stock photo.',
+  image: '/situations/airport.jpg',
+  alt: 'An airport check-in hall with desks and a departure board.',
+  credit: 'Original scene generated for this prototype. It is not a stock photo.',
 };
 
 /** B2: an aisle seat, a polite question about a missed announcement, and the new boarding time on the pass. */
@@ -144,8 +144,8 @@ const ruth = {
   name: 'Ruth Adler',
   role: 'Airline service agent',
   gender: 'female' as const,
-  portrait: '/situations/ruth-adler.svg',
-  portraitCredit: 'Portrait of Ruth Adler drawn for this section. She is a fictional character, not a real person.',
+  portrait: '/situations/ruth-adler.jpg',
+  portraitCredit: 'Portrait of Ruth Adler generated for this prototype. She is a fictional character, not a real person.',
 };
 
 /** C1: a missed connection, a same-fare rebooking, and a written note for the bag that did not make it. */

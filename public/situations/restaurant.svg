@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
-  <rect width="640" height="360" fill="#f6e7c1"/>
-  <rect y="240" width="640" height="120" fill="#8d5a32"/>
-  <rect x="80" y="150" width="180" height="110" fill="#fff" stroke="#111" stroke-width="4"/><rect x="400" y="70" width="140" height="90" fill="#dbeafe" stroke="#111" stroke-width="4"/>
-  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">restaurant</text>
-</svg>
