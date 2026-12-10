@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200">
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="200" viewBox="0 0 160 200">
   <rect width="160" height="200" fill="#f4efe6"/>
   <circle cx="80" cy="62" r="34" fill="#f1c7a3"/>
   <path d="M46 58c4-28 64-28 68 2-16-12-52-12-68-2z" fill="#3f2a1d"/>
-  <rect x="38" y="108" width="84" height="70" rx="8" fill="#9f1239"/>
+  <rect x="38" y="108" width="84" height="70" rx="8" fill="#0f766e"/>
   <text x="80" y="188" text-anchor="middle" font-family="ui-monospace,monospace" font-size="14" fill="#111">Lena</text>
 </svg>

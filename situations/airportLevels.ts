@@ -166,7 +166,7 @@ export const AIRPORT_C1: SituationScenario = {
     { word: 'claim', meaning: 'an official note that a bag missed the flight', example: 'Please open a claim note for the bag.' },
   ],
   expressions: [
-    'I would be grateful if we could rebook me.',
+    'I would be grateful if you could rebook me and make a note of the bag.',
     'We can talk about compensation after the new ticket.',
     'Please retag the bag onto the 19:40.',
     'Could you print the claim number?',
@@ -198,7 +198,7 @@ export const AIRPORT_C1: SituationScenario = {
       audioKey: 'airport-c1-desk',
       text: 'Good afternoon. I can see you have come from the connection desk. How can I help?',
       options: [
-        { id: 'desk-both', text: 'Thank you. My connection to Lisbon has already left, and I would be grateful if we could rebook me and note the bag.', quality: 'correct', explanation: 'Grateful if we could is diplomatic. You name the rebooking and the bag in one request.', next: 'flight' },
+        { id: 'desk-both', text: 'Thank you. My connection to Lisbon has already left, and I would be grateful if you could rebook me and make a note of the bag.', quality: 'correct', explanation: 'Grateful if you could is diplomatic. You ask her to rebook you and to make a note of the bag.', next: 'flight' },
         { id: 'desk-missed', text: 'I missed the Lisbon flight.', quality: 'partial', explanation: 'The flight is clear. The bag is not mentioned yet.', next: 'which' },
         { id: 'desk-pay', text: 'Your airline has stranded me. I want compensation before we talk.', quality: 'wrong', explanation: 'Stranded accuses the airline before the facts. Compensation before we talk blocks the rebooking.', next: 'calm' },
       ],
