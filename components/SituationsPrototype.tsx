@@ -539,9 +539,12 @@ function SituationQuiz({
                 next[index] = choice.id;
                 return next;
               })}
-              className="situation-choice border-2 border-slate-900 bg-white px-3 py-3 text-left text-base font-semibold"
+              className="situation-choice flex items-start border-2 border-slate-900 bg-white px-3 py-3 text-left text-base font-semibold"
             >
-              {choice.text}
+              {(showCorrect || showWrong) && (
+                <span className="situation-mark" aria-hidden="true">{showCorrect ? '✓' : '✕'}</span>
+              )}
+              <span>{choice.text}</span>
             </button>
           );
         })}

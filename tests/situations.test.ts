@@ -116,6 +116,24 @@ test('shuffled replies keep their audio file, score, and next step', () => {
   }
   assert.ok(orders.size > 1);
   assert.ok([...orders].some((order) => order !== '012'));
+  const replySlots = [0, 0, 0];
+  for (let seed = 1; seed <= 240; seed += 1) {
+    const order = shuffleSituationOptions(node.options, unitRandom(seed));
+    const correctAt = order.findIndex((entry) => entry.item.quality === 'correct');
+    replySlots[correctAt] += 1;
+  }
+  assert.ok(replySlots.every((count) => count > 0), replySlots.join(','));
+  assert.ok(replySlots[0] < 240);
+  const quizSlots = [0, 0, 0];
+  for (const scenarioId of ['bank-b1', 'bank-b2', 'bank-c1', 'restaurant-b1', 'airport-b1']) {
+    const level = SITUATION_SCENARIOS.find((item) => item.id === scenarioId);
+    if (!level) throw new Error(scenarioId);
+    for (const question of situationQuiz(level, correctPlay(scenarioId))) {
+      quizSlots[question.choices.findIndex((choice) => choice.correct)] += 1;
+    }
+  }
+  assert.ok(quizSlots.every((count) => count > 0), quizSlots.join(','));
+  assert.ok(quizSlots[0] < quizSlots.reduce((sum, count) => sum + count, 0));
 });
 
 test('every playable situation builds a five-question quiz from the visit', () => {
