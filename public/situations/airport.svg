@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
-  <rect width="640" height="360" fill="#dbeafe"/>
-  <rect y="240" width="640" height="120" fill="#94a3b8"/>
-  <rect x="70" y="160" width="220" height="100" fill="#fff" stroke="#111" stroke-width="4"/><polygon points="430,180 560,150 560,200" fill="#1d4ed8" stroke="#111" stroke-width="4"/>
-  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">airport</text>
-</svg>

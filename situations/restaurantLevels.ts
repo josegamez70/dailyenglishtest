@@ -6,14 +6,14 @@ const lena = {
   name: 'Lena Brooks',
   role: 'Waiter',
   gender: 'female' as const,
-  portrait: '/situations/lena-brooks.svg',
-  portraitCredit: 'Portrait of Lena Brooks drawn for this section. She is a fictional character, not a real person.',
+  portrait: '/situations/lena-brooks.jpg',
+  portraitCredit: 'Portrait of Lena Brooks generated for this prototype. She is a fictional character, not a real person.',
 };
 
 const restaurantScene = {
-  image: '/situations/restaurant.svg',
-  alt: 'A small restaurant counter with a menu and a window.',
-  credit: 'Restaurant scene drawn for this section. It is not a stock photo.',
+  image: '/situations/restaurant.jpg',
+  alt: 'A restaurant dining room with set tables by a window.',
+  credit: 'Original scene generated for this prototype. It is not a stock photo.',
 };
 
 /** B2: a quieter table, a cold starter sent back politely, and a bill that does not charge for it. */
@@ -144,8 +144,8 @@ const priya = {
   name: 'Priya Shah',
   role: 'Restaurant manager',
   gender: 'female' as const,
-  portrait: '/situations/priya-shah.svg',
-  portraitCredit: 'Portrait of Priya Shah drawn for this section. She is a fictional character, not a real person.',
+  portrait: '/situations/priya-shah.jpg',
+  portraitCredit: 'Portrait of Priya Shah generated for this prototype. She is a fictional character, not a real person.',
 };
 
 /** C1: a wrong dish and a bill that charges for both, settled in writing without a scene. */
