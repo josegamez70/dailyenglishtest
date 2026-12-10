@@ -270,7 +270,7 @@ export function SituationsPage() {
       <div className="mx-auto w-full max-w-3xl">
         <div className="situation-window">
           <div className="situation-titlebar">
-            <span>Real Life Situations · Situaciones reales</span>
+            <span>Real Life Situations</span>
             <span aria-hidden="true"><i /><i /><i /></span>
           </div>
           <div className="situation-body">
@@ -325,7 +325,6 @@ function Selector({ onPlay }: { onPlay: (scenarioId: string) => void }) {
   return (
     <div>
       <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
-      <p className="text-base">Situaciones reales</p>
       <p className="mt-1 text-base">You are in the conversation. Guided choices only. Writing and speaking are coming soon.</p>
       <ul className="mt-4 grid grid-cols-1 gap-3">
         {SITUATION_CARDS.map((card) => (
