@@ -265,6 +265,10 @@
 [functions."daily-challenge-generate-background"]
   timeout = 900
 
+# Three situation scripts, then their Azure clips one at a time.
+[functions."daily-situation-generate-background"]
+  timeout = 900
+
 # One reading, returned in the response. Stays under the synchronous limit.
 [functions."daily-challenge-dry-run"]
   timeout = 26
