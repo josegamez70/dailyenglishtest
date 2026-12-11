@@ -78,6 +78,9 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.match(page, /browserVoice\(text, role, finish\)/);
   assert.match(page, /shuffleSituationOptions/);
   assert.match(page, /situationQuiz/);
+  assert.match(page, /import \{ BackButton \} from '\.\/BackButton'/);
+  assert.equal((page.match(/<BackButton /g) ?? []).length, 5);
+  assert.equal(page.includes('underline">All situations'), false);
 });
 
 const PLAYABLE = ['bank-b1', 'bank-b2', 'bank-c1', 'restaurant-b1', 'restaurant-b2', 'restaurant-c1', 'airport-b1', 'airport-b2', 'airport-c1'];
