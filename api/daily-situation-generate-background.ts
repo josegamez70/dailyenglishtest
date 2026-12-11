@@ -1,0 +1,93 @@
+import { createClient } from '@supabase/supabase-js';
+import { todayMadrid } from '../dailyChallenge.ts';
+import { recordDailySituationAudio } from '../dailySituationAudio.ts';
+import { DAILY_SITUATION_AUDIO_CHUNK, situationClips } from '../dailySituation.ts';
+import { ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
+import { dailyChallengeJobOk, geminiKey } from '../dailyChallengeStore.ts';
+import { readEnvValue, runtimeEnv } from '../taskMail.ts';
+import type { SituationLevel } from '../situations/types.ts';
+import { startDailySituationJob } from './daily-situation-schedule.ts';
+
+type HandlerEvent = {
+  httpMethod?: string;
+  headers?: Record<string, string | undefined> | null;
+  body?: string | null;
+};
+
+function header(event: HandlerEvent, name: string): string {
+  const headers = event.headers ?? {};
+  return headers[name] || headers[name.toLowerCase()] || headers[name.toUpperCase()] || '';
+}
+
+function audioMissing(situation: StoredDailySituation): boolean {
+  if (!situation.scenario) return false;
+  return situationClips(situation.scenario).some((clip) => !situation.clips[clip.key]);
+}
+
+/**
+ * Saves today's three scripts, then records one visit.
+ * Any clips still missing start another background run. The learner is not on this call.
+ */
+export const handler = async (event: HandlerEvent) => {
+  const env = runtimeEnv();
+  if (!dailyChallengeJobOk(header(event, 'x-daily-situation-secret'), env)) {
+    return { statusCode: 401, body: 'unauthorized' };
+  }
+  const apiKey = geminiKey(env);
+  const url = readEnvValue(env, 'SUPABASE_URL') || readEnvValue(env, 'VITE_SUPABASE_URL');
+  const key = readEnvValue(env, 'SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return { statusCode: 200, body: JSON.stringify({ ok: false, problems: ['no database'] }) };
+  const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const day = todayMadrid();
+  const levels: SituationLevel[] = ['B1', 'B2', 'C1'];
+  const ready: StoredDailySituation[] = [];
+  for (const level of levels) {
+    const ensured = await ensureDailySituation({
+      admin,
+      day,
+      level,
+      apiKey,
+      attempts: 3,
+      deadline: Date.now() + 50000,
+    });
+    console.log(JSON.stringify({
+      dailySituation: 'background',
+      day,
+      level,
+      source: ensured.situation?.source ?? '',
+      title: ensured.situation?.scenario?.title ?? '',
+      missing: ensured.missing,
+    }));
+    if (ensured.situation) ready.push(ensured.situation);
+  }
+  let recorded = 0;
+  let more = false;
+  let attempted = false;
+  for (const situation of ready) {
+    if (!audioMissing(situation)) continue;
+    if (attempted) {
+      more = true;
+      continue;
+    }
+    attempted = true;
+    await markAudioStarted(admin, situation);
+    const result = await recordDailySituationAudio({
+      admin,
+      env,
+      situation,
+      maxClips: DAILY_SITUATION_AUDIO_CHUNK,
+    });
+    recorded += result.recorded;
+    if (result.remaining > 0) more = true;
+  }
+  if (more && recorded > 0) {
+    const host = header(event, 'x-forwarded-host') || header(event, 'host');
+    const origin = host ? `https://${host}` : '';
+    try {
+      await startDailySituationJob(env, origin);
+    } catch (error) {
+      console.error('daily situation follow-up failed', error instanceof Error ? error.message : 'error');
+    }
+  }
+  return { statusCode: 202, body: '' };
+};

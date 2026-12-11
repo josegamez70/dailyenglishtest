@@ -65,6 +65,8 @@ export type SituationScenario = {
   endings: SituationEnding[];
   vocabulary: SituationVocab[];
   expressions: string[];
+  /** Public recording URLs keyed by audio id. A missing clip uses the browser voice. */
+  clips?: Record<string, string>;
 };
 
 export type SituationCard = {

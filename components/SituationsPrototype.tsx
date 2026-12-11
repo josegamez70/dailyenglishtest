@@ -3,8 +3,9 @@ import { BackButton } from './BackButton';
 import { DictionaryPopup, DefinedText } from './DefinedText';
 import { saveVocabularyWord } from '../vocabularyStore';
 import { getSupabase } from '../auth';
-import { SITUATION_CARDS, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from '../situations/catalog';
+import { exampleCards, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from '../situations/catalog';
 import { saveSituationCompletion } from '../situationsStore';
+import { completeDailySituation, loadDailySituation, type DailySituationView } from '../dailySituationClient';
 import {
   replyAudioKey,
   scenarioEnding,
@@ -17,7 +18,7 @@ import {
   unitRandom,
   type SituationTurn,
 } from '../situations/engine';
-import type { SituationOption, SituationScenario } from '../situations/types';
+import type { SituationLevel, SituationOption, SituationScenario } from '../situations/types';
 import '../situationsPrototype.css';
 
 type Phase = 'pick' | 'talk' | 'quiz' | 'done';
@@ -77,8 +78,15 @@ function browserVoice(text: string, role: VoiceRole, onEnd: () => void) {
   window.speechSynthesis.speak(utterance);
 }
 
-/** Prefer a committed mp3. The browser voice runs only if that file is missing. */
-function speakLine(text: string, audioKey: string, role: VoiceRole, onEnd: () => void): void {
+function clipSource(audioKey: string, clips?: Record<string, string>): string {
+  const mapped = clips?.[audioKey];
+  if (mapped) return mapped;
+  if (/^https?:\/\//i.test(audioKey)) return audioKey;
+  return `/situations/audio/${audioKey}.mp3`;
+}
+
+/** Prefer a stored mp3. The browser voice runs only if that file is missing. */
+function speakLine(text: string, audioKey: string, role: VoiceRole, onEnd: () => void, clips?: Record<string, string>): void {
   stopLine();
   const serial = ++speakSerial;
   let settled = false;
@@ -87,7 +95,7 @@ function speakLine(text: string, audioKey: string, role: VoiceRole, onEnd: () =>
     settled = true;
     onEnd();
   };
-  const audio = new Audio(`/situations/audio/${audioKey}.mp3`);
+  const audio = new Audio(clipSource(audioKey, clips));
   lineAudio = audio;
   audio.onended = () => {
     if (lineAudio === audio) lineAudio = null;
@@ -139,10 +147,26 @@ export function SituationsPage() {
   const [savedWords, setSavedWords] = useState<string[]>([]);
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [stepSeed, setStepSeed] = useState(1);
-  const scenario = useMemo(
+  const [todayLevel, setTodayLevel] = useState<SituationLevel>('B1');
+  const [today, setToday] = useState<DailySituationView | null>(null);
+  const [dailyPlay, setDailyPlay] = useState<SituationScenario | null>(null);
+  const catalogScenario = useMemo(
     () => SITUATION_SCENARIOS.find((item) => item.id === scenarioId) ?? SITUATION_SCENARIOS[0],
     [scenarioId],
   );
+  const scenario = dailyPlay ?? catalogScenario;
+
+  useEffect(() => {
+    if (phase !== 'pick') return undefined;
+    let ignore = false;
+    setToday(null);
+    loadDailySituation(todayLevel).then((view) => {
+      if (!ignore) setToday(view);
+    }).catch(() => {
+      if (!ignore) setToday(null);
+    });
+    return () => { ignore = true; };
+  }, [phase, todayLevel]);
 
   useEffect(() => {
     const fill = () => window.speechSynthesis?.getVoices();
@@ -163,12 +187,12 @@ export function SituationsPage() {
 
   const playHelen = (text: string, audioKey: string) => {
     setSpeaker('helen');
-    speakLine(text, audioKey, 'helen', () => setSpeaker((current) => (current === 'helen' ? null : current)));
+    speakLine(text, audioKey, 'helen', () => setSpeaker((current) => (current === 'helen' ? null : current)), scenario.clips);
   };
 
   const playReply = (text: string, audioKey: string) => {
     setSpeaker('customer');
-    speakLine(text, audioKey, 'customer', () => setSpeaker((current) => (current === 'customer' ? null : current)));
+    speakLine(text, audioKey, 'customer', () => setSpeaker((current) => (current === 'customer' ? null : current)), scenario.clips);
   };
 
   useEffect(() => {
@@ -181,9 +205,8 @@ export function SituationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node?.id]);
 
-  const openScenario = (id: string) => {
-    const next = SITUATION_SCENARIOS.find((item) => item.id === id);
-    if (!next) return;
+  const begin = (next: SituationScenario, daily: SituationScenario | null) => {
+    setDailyPlay(daily);
     setScenarioId(next.id);
     setNodeId(next.start);
     setSelected(null);
@@ -193,6 +216,17 @@ export function SituationsPage() {
     setSaveNote(null);
     setStepSeed(Math.floor(Math.random() * 0x7fffffff) + 1);
     setPhase('talk');
+  };
+
+  const openScenario = (id: string) => {
+    const next = SITUATION_SCENARIOS.find((item) => item.id === id);
+    if (!next) return;
+    begin(next, null);
+  };
+
+  const openToday = () => {
+    if (!today?.situation) return;
+    begin(today.situation, today.situation);
   };
 
   const commit = (option: SituationOption) => {
@@ -286,7 +320,13 @@ export function SituationsPage() {
           </div>
           <div className="situation-body">
             {phase === 'pick' && (
-              <Selector onPlay={openScenario} />
+              <Selector
+                today={today}
+                level={todayLevel}
+                onLevel={setTodayLevel}
+                onStart={openToday}
+                onPlay={openScenario}
+              />
             )}
             {phase === 'talk' && node && (
               <Talk
@@ -315,9 +355,20 @@ export function SituationsPage() {
               <SituationQuiz
                 scenario={scenario}
                 turns={turns}
-                onAgain={() => openScenario(scenario.id)}
+                onAgain={() => (scenario.situationId === 'daily' ? openToday() : openScenario(scenario.id))}
                 onMenu={() => { stopLine(); setPhase('pick'); }}
                 onReview={() => setPhase('done')}
+                onScored={(quizScore, quizTotal) => {
+                  if (scenario.situationId !== 'daily' || !ending) return;
+                  void completeDailySituation({
+                    level: scenario.level,
+                    endingId: ending.id,
+                    percent: situationPercent(turns),
+                    quizScore,
+                    quizTotal,
+                    missionAchieved: ending.missionAchieved,
+                  });
+                }}
               />
             )}
             {phase === 'done' && ending && (
@@ -330,7 +381,7 @@ export function SituationsPage() {
                 savedWords={savedWords}
                 saveNote={saveNote}
                 onSave={saveWord}
-                onAgain={() => openScenario(scenario.id)}
+                onAgain={() => (scenario.situationId === 'daily' ? openToday() : openScenario(scenario.id))}
                 onMenu={() => setPhase('pick')}
               />
             )}
@@ -341,13 +392,58 @@ export function SituationsPage() {
   );
 }
 
-function Selector({ onPlay }: { onPlay: (scenarioId: string) => void }) {
+function Selector({
+  today,
+  level,
+  onLevel,
+  onStart,
+  onPlay,
+}: {
+  today: DailySituationView | null;
+  level: SituationLevel;
+  onLevel: (level: SituationLevel) => void;
+  onStart: () => void;
+  onPlay: (scenarioId: string) => void;
+}) {
+  const cards = exampleCards();
+  const ready = Boolean(today?.signedIn && today.situation && !today.finished);
   return (
     <div>
       <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
       <p className="mt-1 text-base">You are in the conversation. Guided choices only. Writing and speaking are coming soon.</p>
+      <h2 className="mt-4 text-xl font-bold">Today's situation</h2>
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Today's situation level">
+        {SITUATION_LEVELS.map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={level === item}
+            onClick={() => onLevel(item)}
+            className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold"
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      {!today && <p className="mt-2">Loading today's situation...</p>}
+      {today && !today.signedIn && <p className="mt-2">Sign in to play today's situation.</p>}
+      {today?.signedIn && (today.missing || !today.situation) && !today.finished && (
+        <p className="mt-2">Today's situation is not ready yet.</p>
+      )}
+      {today?.situation && (ready || today.finished) && (
+        <div className="mt-2">
+          <p className="text-lg font-bold">{today.situation.title}</p>
+          <p className="mt-1">{today.situation.mission}</p>
+          {today.finished && (
+            <p className="mt-2">You finished today's situation. {today.finished.percent}% clear replies. Quiz {today.finished.quizScore}/{today.finished.quizTotal}.</p>
+          )}
+          {ready && <button type="button" onClick={onStart} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">Start</button>}
+          {today.finished && <button type="button" onClick={onStart} className="mt-3 w-full border-2 border-slate-900 bg-white py-3 text-lg font-bold">See the visit</button>}
+        </div>
+      )}
+      <h2 className="mt-6 text-xl font-bold">Examples</h2>
       <ul className="mt-4 grid grid-cols-1 gap-3">
-        {SITUATION_CARDS.map((card) => (
+        {cards.map((card) => (
           <li key={card.id} className="situation-card p-3">
             <img src={card.image} alt={card.imageAlt} className="h-28 w-full object-cover" />
             <span className="mt-2 block text-lg font-bold">{card.title}</span>
@@ -482,12 +578,14 @@ function SituationQuiz({
   onAgain,
   onMenu,
   onReview,
+  onScored,
 }: {
   scenario: SituationScenario;
   turns: SituationTurn[];
   onAgain: () => void;
   onMenu: () => void;
   onReview: () => void;
+  onScored?: (quizScore: number, quizTotal: number) => void;
 }) {
   const questions = useMemo(() => situationQuiz(scenario, turns), [scenario, turns]);
   const [index, setIndex] = useState(0);
@@ -556,7 +654,10 @@ function SituationQuiz({
       {picked && (
         <button
           type="button"
-          onClick={() => setIndex((current) => current + 1)}
+          onClick={() => {
+            if (index + 1 === questions.length) onScored?.(score, questions.length);
+            setIndex((current) => current + 1);
+          }}
           className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white"
         >
           {index + 1 === questions.length ? 'See score' : 'Next question'}
