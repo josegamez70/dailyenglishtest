@@ -3,16 +3,21 @@ import { dailyChallengeJobOk } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv, type EnvMap } from '../taskMail.ts';
 
 /** Starts the background job. Returns when Netlify accepts it, not when Azure finishes. */
-export async function startDailySituationJob(env: EnvMap): Promise<void> {
+export async function startDailySituationJob(env: EnvMap): Promise<'accepted' | 'skipped' | 'failed'> {
   const secret = readEnvValue(env, 'EXERCISE_BANK_JOB_SECRET') || readEnvValue(env, 'TASKS_JOB_SECRET');
   const base = (readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL') || readEnvValue(env, 'URL')).replace(/\/+$/, '');
-  if (!secret || !base || !dailyChallengeJobOk(secret, env)) return;
-  await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {
-    method: 'POST',
-    headers: { 'x-daily-situation-secret': secret, 'content-type': 'application/json' },
-    body: '{}',
-    signal: AbortSignal.timeout(8000),
-  });
+  if (!secret || !base || !dailyChallengeJobOk(secret, env)) return 'skipped';
+  try {
+    const response = await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {
+      method: 'POST',
+      headers: { 'x-daily-situation-secret': secret, 'content-type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(8000),
+    });
+    return response.status === 202 || response.ok ? 'accepted' : 'failed';
+  } catch {
+    return 'failed';
+  }
 }
 
 /**

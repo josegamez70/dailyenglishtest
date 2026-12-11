@@ -139,12 +139,11 @@ export default async (req: Request) => {
   }
   const situation = ensured.situation;
   const needsAudio = Boolean(situation?.scenario) && Object.keys(situation?.clips ?? {}).length === 0;
+  let audioJob: 'accepted' | 'skipped' | 'failed' | 'waiting' = 'waiting';
   if (situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
     await markAudioStarted(admin, situation);
-    // The script is already saved. Recording continues in the background job.
-    void startDailySituationJob(env).catch((error) => {
-      console.error('daily situation audio wake failed', error instanceof Error ? error.message : 'error');
-    });
+    // Accept the background job only. The learner gets this response before any clip is recorded.
+    audioJob = await startDailySituationJob(env);
   }
   const done = finished.attempt;
   return json(200, {
@@ -154,6 +153,7 @@ export default async (req: Request) => {
     day,
     level,
     situation: scenarioForClient(situation),
+    audioJob,
     finished: done ? {
       level: done.level as ChallengeLevel,
       endingId: done.ending_id,
