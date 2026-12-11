@@ -54,16 +54,26 @@ function mix(value: string): number {
 }
 
 /**
- * A place that is not an example. Places used in the recent window are skipped
- * while any other place is free. Nine places cannot cover sixty days, so a full
- * window falls back to any non-example place. The mission text is still refused.
+ * A place that is not an example, and not already used by another level today.
+ * This level's own places from the last 60 days are skipped while another
+ * place is free. Nine places cannot cover sixty days, so a full window falls
+ * back to any place that is still free today.
  */
-export function chooseDailyPlace(day: string, level: string, recentPlaces: readonly string[]) {
+export function chooseDailyPlace(
+  day: string,
+  level: string,
+  recentPlaces: readonly string[],
+  takenToday: readonly string[] = [],
+) {
   const cards = dailyPlaceCards();
+  const today = new Set(takenToday.map(freshKey));
+  const freeToday = cards.filter((card) => !today.has(freshKey(card.id)) && !today.has(freshKey(card.title)));
+  const pool = freeToday.length ? freeToday : [];
+  if (!pool.length) return null;
   const used = new Set(recentPlaces.map(freshKey));
-  const open = cards.filter((card) => !used.has(freshKey(card.id)) && !used.has(freshKey(card.title)));
-  const pool = open.length ? open : cards;
-  return pool[mix(`${day}|${level}|place`) % pool.length] ?? null;
+  const open = pool.filter((card) => !used.has(freshKey(card.id)) && !used.has(freshKey(card.title)));
+  const choices = open.length ? open : pool;
+  return choices[mix(`${day}|${level}|place`) % choices.length] ?? null;
 }
 
 export function situationVoices(gender: 'female' | 'male'): { interlocutor: string; learner: string } {
@@ -353,11 +363,12 @@ export async function generateDailySituation(input: {
   level: SituationLevel;
   day: string;
   recentPlaces: readonly string[];
+  takenToday?: readonly string[];
   avoidMissions: readonly string[];
   complete: (prompt: string) => Promise<string>;
   attempts?: number;
 }): Promise<{ ok: true; scenario: SituationScenario; placeId: string; attempts: DailyAttempt[] } | { ok: false; problems: string[]; attempts: DailyAttempt[] }> {
-  const place = chooseDailyPlace(input.day, input.level, input.recentPlaces);
+  const place = chooseDailyPlace(input.day, input.level, input.recentPlaces, input.takenToday ?? []);
   if (!place) return { ok: false, problems: ['place'], attempts: [] };
   const attempts = input.attempts ?? DAILY_SITUATION_ATTEMPTS;
   const tried: DailyAttempt[] = [];

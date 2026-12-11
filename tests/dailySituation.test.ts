@@ -141,6 +141,31 @@ test('a daily situation parses, avoids the examples, and builds a five-question 
   assert.ok(broken.includes('nodes'));
 });
 
+test('the three daily levels use different places, and each level keeps its own 60-day list', () => {
+  const taken: string[] = [];
+  const today = (['B1', 'B2', 'C1'] as const).map((level) => {
+    const place = chooseDailyPlace(DAY, level, [], taken);
+    assert.ok(place);
+    taken.push(place.id);
+    return place.id;
+  });
+  assert.equal(new Set(today).size, 3);
+  const all = dailyPlaceCards().map((card) => card.id);
+  const only = all[0];
+  const recent = all.filter((id) => id !== only);
+  const first = chooseDailyPlace(DAY, 'B1', recent, []);
+  assert.equal(first?.id, only);
+  const second = chooseDailyPlace(DAY, 'B2', [], [only]);
+  assert.ok(second);
+  assert.notEqual(second?.id, only);
+  const third = chooseDailyPlace(DAY, 'C1', recent, [only, second?.id ?? '']);
+  assert.ok(third);
+  assert.equal([only, second?.id].includes(third?.id ?? ''), false);
+  const sameLevelNextDay = chooseDailyPlace('2026-12-12', 'B2', [], []);
+  assert.ok(sameLevelNextDay);
+  assert.equal(['bank', 'restaurant', 'airport'].includes(sameLevelNextDay?.id ?? ''), false);
+});
+
 test('examples keep every catalog card, with the playable three first', () => {
   const cards = exampleCards();
   assert.deepEqual(cards.map((card) => card.id), [

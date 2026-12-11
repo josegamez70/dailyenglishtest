@@ -80,21 +80,26 @@ async function claim(admin: SupabaseClient, day: string, level: string): Promise
   return Array.isArray(taken.data) && taken.data.length > 0 ? 'owner' : 'busy';
 }
 
-async function recentStored(admin: SupabaseClient, day: string): Promise<{ places: string[]; missions: string[] }> {
+async function recentStored(admin: SupabaseClient, day: string, level: string): Promise<{ places: string[]; takenToday: string[]; missions: string[] }> {
   const days = new Set(freshWindow(day));
-  const result = await admin.from('daily_situations').select('madrid_day, payload').limit(200);
-  if (result.error || !Array.isArray(result.data)) return { places: [], missions: [] };
+  const result = await admin.from('daily_situations').select('madrid_day, level, payload').limit(200);
+  if (result.error || !Array.isArray(result.data)) return { places: [], takenToday: [], missions: [] };
   const places: string[] = [];
+  const takenToday: string[] = [];
   const missions: string[] = [];
   for (const item of result.data) {
-    const row = item as { madrid_day?: string; payload?: unknown };
-    if (!row.madrid_day || !days.has(String(row.madrid_day).slice(0, 10))) continue;
+    const row = item as { madrid_day?: string; level?: string; payload?: unknown };
+    const dayKey = String(row.madrid_day ?? '').slice(0, 10);
     const payload = payloadOf(row.payload);
-    if (typeof payload.placeId === 'string') places.push(payload.placeId);
+    const placeId = typeof payload.placeId === 'string' ? payload.placeId : '';
+    if (!placeId) continue;
+    if (dayKey === day && row.level !== level) takenToday.push(placeId);
+    if (!days.has(dayKey) || row.level !== level) continue;
+    places.push(placeId);
     const scenario = payload.scenario && typeof payload.scenario === 'object' ? payload.scenario as { mission?: unknown } : null;
     if (typeof scenario?.mission === 'string') missions.push(scenario.mission);
   }
-  return { places, missions };
+  return { places, takenToday, missions };
 }
 
 async function save(admin: SupabaseClient, day: string, level: string, source: 'generated' | 'skipped', payload: Record<string, unknown>): Promise<void> {
@@ -125,11 +130,12 @@ export async function ensureDailySituation(input: {
     const again = await readRow(input.admin, input.day, input.level);
     return { situation: storedDailySituation(input.day, input.level, again.row), missing: again.missing, created: false, attempts: [] };
   }
-  const recent = await recentStored(input.admin, input.day);
+  const recent = await recentStored(input.admin, input.day, input.level);
   const generated = await generateDailySituation({
     level: input.level,
     day: input.day,
     recentPlaces: recent.places,
+    takenToday: recent.takenToday,
     avoidMissions: recent.missions,
     attempts: input.attempts,
     complete: (prompt) => generateLessonJson(input.apiKey, prompt, input.deadline),
