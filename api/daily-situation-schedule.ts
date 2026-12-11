@@ -2,10 +2,22 @@ import { madridMidnightHour } from './daily-challenge-schedule.ts';
 import { dailyChallengeJobOk } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv, type EnvMap } from '../taskMail.ts';
 
+function siteOrigin(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+    return url.origin;
+  } catch {
+    return '';
+  }
+}
+
 /** Starts the background job. Returns when Netlify accepts it, not when Azure finishes. */
-export async function startDailySituationJob(env: EnvMap): Promise<'accepted' | 'skipped' | 'failed'> {
+export async function startDailySituationJob(env: EnvMap, requestUrl = ''): Promise<'accepted' | 'skipped' | 'failed'> {
   const secret = readEnvValue(env, 'EXERCISE_BANK_JOB_SECRET') || readEnvValue(env, 'TASKS_JOB_SECRET');
-  const base = (readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL') || readEnvValue(env, 'URL')).replace(/\/+$/, '');
+  const configured = siteOrigin(readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL') || readEnvValue(env, 'URL'));
+  const requested = siteOrigin(requestUrl);
+  const base = /netlify\.app$|dailyenglishtest/i.test(requested) ? requested : configured;
   if (!secret || !base || !dailyChallengeJobOk(secret, env)) return 'skipped';
   try {
     const response = await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {

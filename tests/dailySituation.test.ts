@@ -159,7 +159,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(schedule.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('recordDailySituationAudio'), false);
-  assert.match(api, /await startDailySituationJob/);
+  assert.match(api, /await startDailySituationJob\(env, req\.url\)/);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * 3 * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.match(audio, /synthesizeNeuralMp3/);

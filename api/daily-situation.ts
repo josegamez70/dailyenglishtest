@@ -143,7 +143,7 @@ export default async (req: Request) => {
   if (situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
     await markAudioStarted(admin, situation);
     // Accept the background job only. The learner gets this response before any clip is recorded.
-    audioJob = await startDailySituationJob(env);
+    audioJob = await startDailySituationJob(env, req.url);
   }
   const done = finished.attempt;
   return json(200, {
