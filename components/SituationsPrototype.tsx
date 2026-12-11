@@ -225,7 +225,7 @@ export function SituationsPage() {
   };
 
   const openToday = () => {
-    if (!today?.situation || today.finished) return;
+    if (!today?.situation) return;
     begin(today.situation, today.situation);
   };
 
@@ -430,14 +430,15 @@ function Selector({
       {today?.signedIn && (today.missing || !today.situation) && !today.finished && (
         <p className="mt-2">Today's situation is not ready yet.</p>
       )}
-      {today?.finished && (
-        <p className="mt-2">You finished today's situation. {today.finished.percent}% clear replies. Quiz {today.finished.quizScore}/{today.finished.quizTotal}.</p>
-      )}
-      {ready && today?.situation && (
+      {today?.situation && (ready || today.finished) && (
         <div className="mt-2">
           <p className="text-lg font-bold">{today.situation.title}</p>
           <p className="mt-1">{today.situation.mission}</p>
-          <button type="button" onClick={onStart} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">Start</button>
+          {today.finished && (
+            <p className="mt-2">You finished today's situation. {today.finished.percent}% clear replies. Quiz {today.finished.quizScore}/{today.finished.quizTotal}.</p>
+          )}
+          {ready && <button type="button" onClick={onStart} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">Start</button>}
+          {today.finished && <button type="button" onClick={onStart} className="mt-3 w-full border-2 border-slate-900 bg-white py-3 text-lg font-bold">See the visit</button>}
         </div>
       )}
       <h2 className="mt-6 text-xl font-bold">Examples</h2>
