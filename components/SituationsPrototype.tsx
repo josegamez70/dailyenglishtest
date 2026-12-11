@@ -3,7 +3,7 @@ import { BackButton } from './BackButton';
 import { DictionaryPopup, DefinedText } from './DefinedText';
 import { saveVocabularyWord } from '../vocabularyStore';
 import { getSupabase } from '../auth';
-import { SITUATION_CARDS, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from '../situations/catalog';
+import { exampleCards, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from '../situations/catalog';
 import { saveSituationCompletion } from '../situationsStore';
 import { completeDailySituation, loadDailySituation, type DailySituationView } from '../dailySituationClient';
 import {
@@ -392,8 +392,6 @@ export function SituationsPage() {
   );
 }
 
-const EXAMPLE_FIRST = ['bank', 'restaurant', 'airport'];
-
 function Selector({
   today,
   level,
@@ -407,13 +405,7 @@ function Selector({
   onStart: () => void;
   onPlay: (scenarioId: string) => void;
 }) {
-  const cards = [
-    ...EXAMPLE_FIRST.flatMap((id) => {
-      const card = SITUATION_CARDS.find((item) => item.id === id);
-      return card ? [card] : [];
-    }),
-    ...SITUATION_CARDS.filter((card) => !EXAMPLE_FIRST.includes(card.id)),
-  ];
+  const cards = exampleCards();
   const ready = Boolean(today?.signedIn && today.situation && !today.finished);
   return (
     <div>

@@ -40,3 +40,11 @@ export const SITUATION_CARDS: SituationCard[] = [
 export function scenarioFor(situationId: string, level: SituationLevel): SituationScenario | null {
   return SITUATION_SCENARIOS.find((item) => item.situationId === situationId && item.level === level) ?? null;
 }
+
+/** Playable examples first. Every other catalog card stays visible and not playable. */
+export function exampleCards(): SituationCard[] {
+  const firstIds = ['bank', 'restaurant', 'airport'];
+  const first = firstIds.flatMap((id) => SITUATION_CARDS.filter((card) => card.id === id));
+  const rest = SITUATION_CARDS.filter((card) => !firstIds.includes(card.id));
+  return [...first, ...rest];
+}

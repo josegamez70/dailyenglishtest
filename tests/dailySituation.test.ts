@@ -7,6 +7,7 @@ import {
   DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
   chooseDailyPlace,
+  dailyPlaceCards,
   dailySituationProblems,
   dailySituationPrompt,
   generateDailySituation,
@@ -17,6 +18,7 @@ import {
   situationVoices,
   spokenCharacters,
 } from '../dailySituation.ts';
+import { exampleCards, scenarioFor, SITUATION_CARDS } from '../situations/catalog.ts';
 import { situationQuiz } from '../situations/engine.ts';
 import type { SituationTurn } from '../situations/engine.ts';
 
@@ -137,6 +139,24 @@ test('a daily situation parses, avoids the examples, and builds a five-question 
     avoidMissions: [],
   });
   assert.ok(broken.includes('nodes'));
+});
+
+test('examples keep every catalog card, with the playable three first', () => {
+  const cards = exampleCards();
+  assert.deepEqual(cards.map((card) => card.id), [
+    'bank', 'restaurant', 'airport',
+    'travel', 'doctor', 'hospital', 'hotel', 'pharmacy', 'interview', 'car', 'university', 'shopping',
+  ]);
+  assert.equal(cards.length, SITUATION_CARDS.length);
+  for (const id of ['travel', 'doctor', 'hospital', 'hotel', 'pharmacy', 'interview', 'car', 'university', 'shopping']) {
+    assert.equal(scenarioFor(id, 'B1'), null);
+  }
+  const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
+  assert.match(page, /exampleCards\(\)/);
+  assert.match(page, /Coming soon/);
+  assert.deepEqual(dailyPlaceCards().map((card) => card.id), [
+    'travel', 'doctor', 'hospital', 'hotel', 'pharmacy', 'interview', 'car', 'university', 'shopping',
+  ]);
 });
 
 test('the daily situation job, page, and migration stay additive', () => {
