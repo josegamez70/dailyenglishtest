@@ -5,7 +5,7 @@ import { readEnvValue, runtimeEnv, type EnvMap } from '../taskMail.ts';
 /** Starts the background job. Returns when Netlify accepts it, not when Azure finishes. */
 export async function startDailySituationJob(env: EnvMap): Promise<void> {
   const secret = readEnvValue(env, 'EXERCISE_BANK_JOB_SECRET') || readEnvValue(env, 'TASKS_JOB_SECRET');
-  const base = (readEnvValue(env, 'URL') || readEnvValue(env, 'DEPLOY_URL')).replace(/\/+$/, '');
+  const base = (readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL') || readEnvValue(env, 'URL')).replace(/\/+$/, '');
   if (!secret || !base || !dailyChallengeJobOk(secret, env)) return;
   await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {
     method: 'POST',

@@ -150,6 +150,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
   assert.match(schedule, /5 22,23 \* \* \*/);
   assert.match(schedule, /madridMidnightHour/);
+  assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
   assert.match(background, /attempts: 3/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
