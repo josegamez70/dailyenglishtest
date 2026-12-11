@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BackButton } from './BackButton';
 import { DictionaryPopup, DefinedText } from './DefinedText';
 import { saveVocabularyWord } from '../vocabularyStore';
@@ -185,9 +186,11 @@ export function SituationsPage() {
     [node, stepSeed],
   );
 
-  const playHelen = (text: string, audioKey: string) => {
+  const heardNode = useRef<string | null>(null);
+
+  const playHelen = (text: string, audioKey: string, clips = scenario.clips) => {
     setSpeaker('helen');
-    speakLine(text, audioKey, 'helen', () => setSpeaker((current) => (current === 'helen' ? null : current)), scenario.clips);
+    speakLine(text, audioKey, 'helen', () => setSpeaker((current) => (current === 'helen' ? null : current)), clips);
   };
 
   const playReply = (text: string, audioKey: string) => {
@@ -197,25 +200,38 @@ export function SituationsPage() {
 
   useEffect(() => {
     if (!node) return undefined;
+    const clips = [node.audioKey, ...node.options.map((_, index) => replyAudioKey(node.audioKey, index))];
+    for (const key of clips) {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.src = clipSource(key, scenario.clips);
+    }
+    if (heardNode.current === node.id) return undefined;
+    heardNode.current = node.id;
     playHelen(node.text, node.audioKey);
     return () => {
       stopLine();
     };
-    // Speak only when the interlocutor's line changes.
+    // Speak only when the interlocutor's line changes. A tap may already have started it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node?.id]);
 
   const begin = (next: SituationScenario, daily: SituationScenario | null) => {
-    setDailyPlay(daily);
-    setScenarioId(next.id);
-    setNodeId(next.start);
-    setSelected(null);
-    setReplyingId(null);
-    setTurns([]);
-    setEndingId(null);
-    setSaveNote(null);
-    setStepSeed(Math.floor(Math.random() * 0x7fffffff) + 1);
-    setPhase('talk');
+    const start = scenarioNode(next, next.start);
+    heardNode.current = start?.id ?? null;
+    flushSync(() => {
+      setDailyPlay(daily);
+      setScenarioId(next.id);
+      setNodeId(next.start);
+      setSelected(null);
+      setReplyingId(null);
+      setTurns([]);
+      setEndingId(null);
+      setSaveNote(null);
+      setStepSeed(Math.floor(Math.random() * 0x7fffffff) + 1);
+      setPhase('talk');
+    });
+    if (start) playHelen(start.text, start.audioKey, next.clips);
   };
 
   const openScenario = (id: string) => {
@@ -248,7 +264,7 @@ export function SituationsPage() {
       setSpeaker(null);
       setSelected(option);
       setReplyingId(null);
-    });
+    }, scenario.clips);
   };
 
   const goNext = () => {
@@ -277,8 +293,13 @@ export function SituationsPage() {
       });
       return;
     }
-    setStepSeed(Math.floor(Math.random() * 0x7fffffff) + 1);
-    setNodeId(target);
+    const nextNode = scenarioNode(scenario, target);
+    heardNode.current = nextNode?.id ?? null;
+    flushSync(() => {
+      setStepSeed(Math.floor(Math.random() * 0x7fffffff) + 1);
+      setNodeId(target);
+    });
+    if (nextNode) playHelen(nextNode.text, nextNode.audioKey);
   };
 
   const saveWord = (word: string, meaning: string, example: string) => {

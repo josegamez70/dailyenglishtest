@@ -76,6 +76,8 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.match(page, /Coming soon/);
   assert.match(page, /audio\.onerror = \(\) => \{/);
   assert.match(page, /browserVoice\(text, role, finish\)/);
+  assert.match(page, /speakLine\(option\.text, replyAudioKey\(node\.audioKey, index\), 'customer',[\s\S]*?scenario\.clips\)/);
+  assert.match(page, /playHelen\(start\.text, start\.audioKey, next\.clips\)/);
   assert.match(page, /shuffleSituationOptions/);
   assert.match(page, /situationQuiz/);
   assert.match(page, /import \{ BackButton \} from '\.\/BackButton'/);
