@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
 import { audioLockFresh, ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
-import { dailyChallengeJobOk, geminiKey } from '../dailyChallengeStore.ts';
-import { readEnvValue, runtimeEnv, type EnvMap } from '../taskMail.ts';
+import { geminiKey } from '../dailyChallengeStore.ts';
+import { startDailySituationJob } from './daily-situation-schedule.ts';
+import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 import { bankUnavailable } from '../exerciseBank.ts';
 import type { SituationLevel } from '../situations/types.ts';
 
@@ -45,22 +46,6 @@ async function readAttempt(admin: SupabaseClient, userId: string, day: string): 
     .maybeSingle();
   if (result.error) return { attempt: null, missing: bankUnavailable(result.error) };
   return { attempt: (result.data ?? null) as AttemptRow | null, missing: false };
-}
-
-async function wakeAudio(env: EnvMap): Promise<void> {
-  const secret = readEnvValue(env, 'EXERCISE_BANK_JOB_SECRET') || readEnvValue(env, 'TASKS_JOB_SECRET');
-  const base = (readEnvValue(env, 'URL') || readEnvValue(env, 'DEPLOY_URL')).replace(/\/+$/, '');
-  if (!secret || !base || !dailyChallengeJobOk(secret, env)) return;
-  try {
-    await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {
-      method: 'POST',
-      headers: { 'x-daily-situation-secret': secret, 'content-type': 'application/json' },
-      body: '{}',
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch (error) {
-    console.error('daily situation audio wake failed', error instanceof Error ? error.message : 'error');
-  }
 }
 
 export default async (req: Request) => {
@@ -156,7 +141,10 @@ export default async (req: Request) => {
   const needsAudio = Boolean(situation?.scenario) && Object.keys(situation?.clips ?? {}).length === 0;
   if (situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
     await markAudioStarted(admin, situation);
-    await wakeAudio(env);
+    // The script is already saved. Recording continues in the background job.
+    void startDailySituationJob(env).catch((error) => {
+      console.error('daily situation audio wake failed', error instanceof Error ? error.message : 'error');
+    });
   }
   const done = finished.attempt;
   return json(200, {

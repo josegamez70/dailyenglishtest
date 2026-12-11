@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { AZURE_TTS_OUTPUT_FORMAT, AZURE_VOICE_FEMALE, AZURE_VOICE_MALE } from '../azureSpeech.ts';
 import {
   AZURE_NEURAL_FREE_PER_MINUTE,
+  DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
   chooseDailyPlace,
   dailySituationProblems,
@@ -152,6 +153,14 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(background, /attempts: 3/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
+  assert.match(background, /DAILY_SITUATION_AUDIO_CHUNK/);
+  assert.match(background, /startDailySituationJob/);
+  assert.equal(schedule.includes('synthesizeNeuralMp3'), false);
+  assert.equal(api.includes('synthesizeNeuralMp3'), false);
+  assert.equal(api.includes('recordDailySituationAudio'), false);
+  assert.match(api, /void startDailySituationJob/);
+  assert.ok(DAILY_SITUATION_AUDIO_CHUNK * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
+  assert.ok(DAILY_SITUATION_AUDIO_CHUNK * 3 * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.match(audio, /synthesizeNeuralMp3/);
   assert.match(audio, /DAILY_SITUATION_AUDIO_GAP_MS/);
   assert.equal(audio.includes('AIza'), false);

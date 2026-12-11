@@ -9,6 +9,13 @@ export const AZURE_NEURAL_FREE_CHARACTERS = 500_000;
 export const AZURE_NEURAL_FREE_PER_MINUTE = 20;
 /** One request at a time, spaced under the free-tier minute cap. */
 export const DAILY_SITUATION_AUDIO_GAP_MS = 3_500;
+/**
+ * Clips recorded in one background run: one visit.
+ * 24 clips at this gap are about 84 seconds. Three visits are about 4 minutes
+ * of pacing, which fits a 15-minute background function and does not fit a
+ * 26-second page request or a 30-second schedule.
+ */
+export const DAILY_SITUATION_AUDIO_CHUNK = 24;
 export const DAILY_SITUATION_ATTEMPTS = 3;
 export const DAILY_SITUATION_BUCKET = 'daily-situations';
 
