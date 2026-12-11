@@ -81,8 +81,10 @@ export const handler = async (event: HandlerEvent) => {
     if (result.remaining > 0) more = true;
   }
   if (more && recorded > 0) {
+    const host = header(event, 'x-forwarded-host') || header(event, 'host');
+    const origin = host ? `https://${host}` : '';
     try {
-      await startDailySituationJob(env);
+      await startDailySituationJob(env, origin);
     } catch (error) {
       console.error('daily situation follow-up failed', error instanceof Error ? error.message : 'error');
     }
