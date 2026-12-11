@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
-  <rect width="640" height="360" fill="#f8fafc"/>
-  <rect y="240" width="640" height="120" fill="#334155"/>
-  <rect x="80" y="180" width="220" height="70" fill="#2563eb" stroke="#111" stroke-width="4"/><circle cx="130" cy="250" r="22" fill="#111"/><circle cx="250" cy="250" r="22" fill="#111"/>
-  <text x="24" y="40" font-family="ui-monospace,monospace" font-size="22" fill="#111">car</text>
-</svg>

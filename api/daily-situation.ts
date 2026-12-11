@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
+import { withPlacePhotos } from '../dailySituation.ts';
 import { audioLockFresh, ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';
@@ -34,7 +35,7 @@ function levelOf(value: unknown): SituationLevel {
 
 function scenarioForClient(situation: StoredDailySituation | null) {
   if (!situation?.scenario) return null;
-  return { ...situation.scenario, clips: situation.clips };
+  return { ...withPlacePhotos(situation.scenario, situation.placeId), clips: situation.clips };
 }
 
 async function readAttempt(admin: SupabaseClient, userId: string, day: string): Promise<{ attempt: AttemptRow | null; missing: boolean }> {

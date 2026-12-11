@@ -22,16 +22,6 @@ export const DAILY_SITUATION_BUCKET = 'daily-situations';
 const EXAMPLE_PLACES = new Set(['bank', 'restaurant', 'airport']);
 const QUALITIES: ReplyQuality[] = ['correct', 'partial', 'wrong'];
 
-const PORTRAITS = [
-  '/situations/helen-ward.jpg',
-  '/situations/nina-costa.jpg',
-  '/situations/lena-brooks.jpg',
-  '/situations/priya-shah.jpg',
-  '/situations/claire-bennett.jpg',
-  '/situations/sofia-marin.jpg',
-  '/situations/ruth-adler.jpg',
-];
-
 export type DailyAttempt = {
   attempt: number;
   ok: boolean;
@@ -142,21 +132,65 @@ function quality(value: unknown): ReplyQuality | null {
   return value === 'correct' || value === 'partial' || value === 'wrong' ? value : null;
 }
 
-function gender(value: unknown): 'female' | 'male' {
-  return value === 'male' ? 'male' : 'female';
+const MALE_WORDS = new Set(['mr', 'sir', 'gentleman', 'waiter', 'james', 'john', 'robert', 'michael', 'david', 'william', 'daniel', 'andrew', 'paul', 'peter', 'henry', 'samuel', 'oliver', 'jack', 'harry', 'lucas', 'noah', 'liam']);
+const FEMALE_WORDS = new Set(['mrs', 'ms', 'miss', 'madam', 'lady', 'waitress', 'sarah', 'mary', 'elizabeth', 'susan', 'emily', 'emma', 'olivia', 'sophia', 'anna', 'maria', 'sofia', 'elena', 'laura', 'helen', 'nina', 'claire', 'ruth', 'marta', 'priya', 'lena']);
+
+/** A stored visit may omit gender. A title or given name decides, otherwise she is a woman. */
+export function inferSituationGender(name: string, title = ''): 'female' | 'male' {
+  const words = `${title} ${name}`.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  for (const word of words) {
+    if (MALE_WORDS.has(word)) return 'male';
+    if (FEMALE_WORDS.has(word)) return 'female';
+  }
+  return 'female';
 }
 
-function pictures(placeId: string, day: string, level: string, name: string, person: 'female' | 'male') {
+export function situationGender(character: { gender?: unknown; name?: string; role?: string }): 'female' | 'male' {
+  if (character.gender === 'male' || character.gender === 'female') return character.gender;
+  return inferSituationGender(character.name ?? '', character.role ?? '');
+}
+
+export function placeScene(placeId: string): string {
+  return `/situations/${placeId}.jpg`;
+}
+
+export function placePortrait(placeId: string, person: 'female' | 'male'): string {
+  return `/situations/${placeId}-${person}.jpg`;
+}
+
+/** Show the place photo and the matching portrait without rewriting the stored row. */
+export function withPlacePhotos<T extends SituationScenario>(scenario: T, placeId: string): T {
+  if (!dailyPlaceCards().some((card) => card.id === placeId)) return scenario;
+  const person = situationGender(scenario.character);
+  const name = scenario.character.name || 'The guide';
+  const who = person === 'male' ? 'He' : 'She';
+  return {
+    ...scenario,
+    character: {
+      ...scenario.character,
+      gender: person,
+      portrait: placePortrait(placeId, person),
+      portraitCredit: `Portrait of ${name} generated for this prototype. ${who} is a fictional character, not a real person.`,
+    },
+    scene: {
+      ...scenario.scene,
+      image: placeScene(placeId),
+      alt: scenario.scene.alt || SITUATION_CARDS.find((card) => card.id === placeId)?.imageAlt || 'A service counter.',
+      credit: 'Original scene generated for this prototype. It is not a stock photo.',
+    },
+  };
+}
+
+function pictures(placeId: string, name: string, person: 'female' | 'male') {
   const card = SITUATION_CARDS.find((item) => item.id === placeId) ?? dailyPlaceCards()[0];
-  const portrait = PORTRAITS[mix(`${day}|${level}|face`) % PORTRAITS.length] ?? PORTRAITS[0];
   const who = person === 'male' ? 'He' : 'She';
   return {
     scene: {
-      image: card?.image ?? '/situations/hotel.svg',
+      image: placeScene(placeId),
       alt: card?.imageAlt ?? 'A service counter.',
       credit: 'Original scene generated for this prototype. It is not a stock photo.',
     },
-    portrait,
+    portrait: placePortrait(placeId, person),
     portraitCredit: `Portrait of ${name} generated for this prototype. ${who} is a fictional character, not a real person.`,
   };
 }
@@ -176,7 +210,7 @@ export function dailySituationPrompt(input: {
   return `Write one English role-play for a learner at ${input.level}. ${tone}
 The place is ${input.placeTitle}. The visit is about: ${input.placeMission}
 Do not set it in a bank, a restaurant, or an airport.
-The character is a woman who works there. Use a fictional full name.
+The character works there. Use a fictional full name and set character.gender to male or female.
 Return JSON only, with this shape:
 {"mission":"","character":{"name":"","role":"","gender":"female"},"vocabulary":[{"word":"","meaning":"","example":""}],"expressions":["",""],"endings":[{"id":"done","title":"","missionAchieved":true,"summary":""},{"id":"stopped","title":"","missionAchieved":false,"summary":""}],"start":"n1","nodes":[{"id":"n1","text":"","options":[{"id":"n1-clear","text":"","quality":"correct","explanation":"","next":"n2"},{"id":"n1-possible","text":"","quality":"partial","explanation":"","next":"stopped"},{"id":"n1-problem","text":"","quality":"wrong","explanation":"","next":"stopped"}]}]}
 Use exactly 6 nodes, ids n1 to n6. The correct reply on n1 through n5 leads to the next node. n6 leads to an ending. Each node has exactly 3 replies: correct, partial, and wrong. At least three character lines are questions. Include 4 vocabulary words that appear in the lines. Two endings only: one success, one stop. Keep each character line under 140 characters and each reply under 90 characters.
@@ -206,7 +240,7 @@ export function parseDailySituation(raw: string, input: {
   const character = record.character && typeof record.character === 'object' ? record.character as Record<string, unknown> : {};
   const name = clip(character.name, 60);
   const role = clip(character.role, 60);
-  const person = gender(character.gender);
+  const person = situationGender({ gender: character.gender, name, role });
   const mission = clip(record.mission, 220) || place.mission;
   const nodesRaw = Array.isArray(record.nodes) ? record.nodes : [];
   const endingsRaw = Array.isArray(record.endings) ? record.endings : [];
@@ -224,7 +258,7 @@ export function parseDailySituation(raw: string, input: {
   const expressions = Array.isArray(record.expressions)
     ? record.expressions.map((item) => clip(item, 140)).filter(Boolean).slice(0, 6)
     : [];
-  const art = pictures(place.id, input.day, input.level, name || 'The guide', person);
+  const art = pictures(place.id, name || 'The guide', person);
   const nodes = nodesRaw.slice(0, 8).flatMap((item, nodeIndex) => {
     if (!item || typeof item !== 'object') return [];
     const row = item as Record<string, unknown>;

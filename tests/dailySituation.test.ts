@@ -12,8 +12,11 @@ import {
   dailySituationPrompt,
   generateDailySituation,
   monthlyAzureEstimate,
+  inferSituationGender,
   parseDailySituation,
   situationClips,
+  situationGender,
+  withPlacePhotos,
   situationLineSsml,
   situationVoices,
   spokenCharacters,
@@ -71,7 +74,9 @@ test('a daily situation parses, avoids the examples, and builds a five-question 
   const parsed = parseDailySituation(sampleRaw(), { day: DAY, level: 'B1', placeId: 'hotel', avoidMissions: [] });
   assert.ok(parsed.scenario);
   assert.equal(parsed.scenario?.character.gender, 'female');
-  assert.equal(parsed.scenario?.scene.image, '/situations/hotel.svg');
+  assert.equal(parsed.scenario?.scene.image, '/situations/hotel.jpg');
+  assert.equal(parsed.scenario?.character.portrait, '/situations/hotel-female.jpg');
+  assert.equal(parsed.scenario?.character.gender, 'female');
   assert.match(parsed.scenario?.scene.credit ?? '', /not a stock photo/);
   assert.match(parsed.scenario?.character.portraitCredit ?? '', /Marta Soler/);
   assert.match(parsed.scenario?.character.portraitCredit ?? '', /fictional character/);
@@ -139,6 +144,34 @@ test('a daily situation parses, avoids the examples, and builds a five-question 
     avoidMissions: [],
   });
   assert.ok(broken.includes('nodes'));
+});
+
+test('a stored visit uses the place photo and the portrait for the character gender', () => {
+  assert.equal(inferSituationGender('Dr. Sarah Miller', 'General Practitioner'), 'female');
+  assert.equal(inferSituationGender('James Porter', 'Mr'), 'male');
+  assert.equal(inferSituationGender('Alex', ''), 'female');
+  assert.equal(situationGender({ gender: 'male', name: 'Sarah' }), 'male');
+  const shown = withPlacePhotos({
+    id: 'daily-2026-12-11-b1',
+    situationId: 'daily',
+    title: "At the Doctor's",
+    level: 'B1',
+    mission: 'Explain a symptom.',
+    character: { name: 'Dr. Sarah Miller', role: 'General Practitioner', gender: 'female' as const, portrait: '/situations/claire-bennett.jpg', portraitCredit: 'old' },
+    scene: { image: '/situations/doctor.svg', alt: 'A doctor’s desk.', credit: 'old' },
+    modes: { guided: true, writing: false, speaking: false },
+    start: 'n1',
+    nodes: [],
+    endings: [],
+    vocabulary: [],
+    expressions: [],
+  }, 'doctor');
+  assert.equal(shown.scene.image, '/situations/doctor.jpg');
+  assert.equal(shown.character.portrait, '/situations/doctor-female.jpg');
+  assert.match(shown.character.portraitCredit, /fictional character/);
+  const older = withPlacePhotos({ ...shown, character: { ...shown.character, gender: '' as unknown as 'female' } }, 'doctor');
+  assert.equal(older.character.gender, 'female');
+  assert.equal(older.character.portrait, '/situations/doctor-female.jpg');
 });
 
 test('the three daily levels use different places, and each level keeps its own 60-day list', () => {
