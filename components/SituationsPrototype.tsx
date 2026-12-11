@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BackButton } from './BackButton';
 import { DictionaryPopup, DefinedText } from './DefinedText';
 import { saveVocabularyWord } from '../vocabularyStore';
 import { getSupabase } from '../auth';
@@ -412,7 +413,7 @@ function Talk({
 }) {
   return (
     <div className="situation-turn">
-      <button type="button" onClick={onLeave} className="text-sm font-bold underline">All situations</button>
+      <BackButton onClick={onLeave} />
       <p className="mt-2 text-sm font-bold">{scenario.level} · Turn {turn} · {scenario.character.name}, {scenario.character.role}</p>
       <p className="text-sm">Guided · Writing and speaking coming soon</p>
       <h1 className="text-xl font-bold">{scenario.title}</h1>
@@ -501,6 +502,7 @@ function SituationQuiz({
   if (!questions.length) {
     return (
       <div>
+        <BackButton onClick={onMenu} />
         <h1 className="mt-2 text-2xl font-bold">Quiz</h1>
         <p className="mt-2">This visit did not leave enough lines for a quiz.</p>
         <button type="button" onClick={onAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Replay this situation</button>
@@ -511,6 +513,7 @@ function SituationQuiz({
   if (finished || !question) {
     return (
       <div>
+        <BackButton onClick={onMenu} />
         <h1 className="mt-2 text-2xl font-bold">Quiz score</h1>
         <p className="mt-2 text-3xl font-bold">{score}/{questions.length}</p>
         <p className="mt-2">You finished {scenario.title}. Replay the situation or go back to the list.</p>
@@ -522,6 +525,7 @@ function SituationQuiz({
   }
   return (
     <div>
+      <BackButton onClick={onMenu} />
       <p className="text-sm font-bold">Question {index + 1} of {questions.length}</p>
       <h1 className="mt-2 text-xl font-bold">{question.prompt}</h1>
       <div className="mt-3 flex flex-col gap-2">
@@ -588,6 +592,7 @@ function Summary({
   const mistakes = situationMistakes(turns);
   return (
     <div>
+      <BackButton onClick={onMenu} />
       <h1 className="mt-2 text-2xl font-bold">{endingTitle}</h1>
       <p className="mt-2 text-3xl font-bold">{situationPercent(turns)}% clear replies</p>
       <p className="mt-2 text-lg font-bold">{missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}</p>
