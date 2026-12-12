@@ -13,7 +13,7 @@ function siteOrigin(value: string): string {
 }
 
 /** Starts the background job. Returns when Netlify accepts it, not when Azure finishes. */
-export async function startDailySituationJob(env: EnvMap, requestUrl = ''): Promise<'accepted' | 'skipped' | 'failed'> {
+export async function startDailySituationJob(env: EnvMap, requestUrl = '', level = ''): Promise<'accepted' | 'skipped' | 'failed'> {
   const secret = readEnvValue(env, 'EXERCISE_BANK_JOB_SECRET') || readEnvValue(env, 'TASKS_JOB_SECRET');
   const configured = siteOrigin(readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL') || readEnvValue(env, 'URL'));
   const requested = siteOrigin(requestUrl);
@@ -23,7 +23,7 @@ export async function startDailySituationJob(env: EnvMap, requestUrl = ''): Prom
     const response = await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {
       method: 'POST',
       headers: { 'x-daily-situation-secret': secret, 'content-type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(level === 'B1' || level === 'B2' || level === 'C1' ? { level } : {}),
       signal: AbortSignal.timeout(8000),
     });
     return response.status === 202 || response.ok ? 'accepted' : 'failed';

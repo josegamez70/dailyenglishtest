@@ -79,9 +79,12 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.match(page, /speakLine\(option\.text, replyAudioKey\(node\.audioKey, index\), 'customer',[\s\S]*?scenario\.clips\)/);
   assert.match(page, /playHelen\(start\.text, start\.audioKey, next\.clips\)/);
   assert.match(page, /shuffleSituationOptions/);
-  assert.match(page, /situationQuiz/);
+  assert.equal(page.includes('situationQuiz'), false);
+  assert.match(page, /Mission evaluation/);
+  assert.match(page, /Choose an example/);
+  assert.match(page, /situation-level is-selected/);
   assert.match(page, /import \{ BackButton \} from '\.\/BackButton'/);
-  assert.equal((page.match(/<BackButton /g) ?? []).length, 5);
+  assert.equal((page.match(/<BackButton /g) ?? []).length, 2);
   assert.equal(page.includes('underline">All situations'), false);
 });
 

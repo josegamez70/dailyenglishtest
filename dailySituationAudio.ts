@@ -16,8 +16,8 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Record missing clips one at a time. A failed clip stays missing and the
- * page speaks it with the browser voice. The Azure key stays on the server.
+ * Record missing clips one at a time. A failed clip stays missing.
+ * The page uses the browser voice only when that file is absent. The Azure key stays on the server.
  */
 export async function recordDailySituationAudio(input: {
   admin: SupabaseClient;

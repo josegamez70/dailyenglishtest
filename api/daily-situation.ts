@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
 import { withPlacePhotos } from '../dailySituation.ts';
-import { audioLockFresh, ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
+import { audioLockFresh, ensureDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
+import { situationClips } from '../dailySituation.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
@@ -139,12 +140,12 @@ export default async (req: Request) => {
     return json(200, { ok: true, signedIn: true, missing: true, day, level, situation: null, finished: null });
   }
   const situation = ensured.situation;
-  const needsAudio = Boolean(situation?.scenario) && Object.keys(situation?.clips ?? {}).length === 0;
+  const scenario = situation?.scenario;
+  const needsAudio = Boolean(situation && scenario && situationClips(scenario).some((clip) => !situation.clips[clip.key]));
   let audioJob: 'accepted' | 'skipped' | 'failed' | 'waiting' = 'waiting';
   if (situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
-    await markAudioStarted(admin, situation);
-    // Accept the background job only. The learner gets this response before any clip is recorded.
-    audioJob = await startDailySituationJob(env, req.url);
+    // Accept the job only. The lock is written when recording actually starts.
+    audioJob = await startDailySituationJob(env, req.url, level);
   }
   const done = finished.attempt;
   return json(200, {
