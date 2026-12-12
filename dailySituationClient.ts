@@ -61,6 +61,7 @@ export function completeDailySituation(input: {
   quizScore: number;
   quizTotal: number;
   missionAchieved: boolean;
+  day?: string;
 }): Promise<DailySituationView> {
   return postSituation({ action: 'complete', ...input });
 }

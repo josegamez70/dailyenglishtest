@@ -369,7 +369,8 @@ export function SituationsPage() {
                 adventure={today.adventure}
                 clips={today.clips}
                 onFinished={(result) => {
-                  void completeDailySituation({ level: today.level, ...result });
+                  const rehearsal = new URLSearchParams(window.location.search).get('rehearse') === '2099-01-15';
+                  void completeDailySituation({ level: today.level, ...result, ...(rehearsal ? { day: '2099-01-15' } : {}) });
                 }}
                 onLeave={() => { setPhase('pick'); }}
               />

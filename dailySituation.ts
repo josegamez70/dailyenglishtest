@@ -126,7 +126,7 @@ export function monthlyAzureEstimate(charsPerSituation: number, clipsPerSituatio
 export function dailyAudioPath(day: string, level: string, key: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   if (level !== 'B1' && level !== 'B2' && level !== 'C1') return null;
-  if (!/^[a-z0-9-]{1,80}$/.test(key)) return null;
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(key)) return null;
   return `${day}/${level}/${key}.mp3`;
 }
 
