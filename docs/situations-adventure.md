@@ -93,6 +93,12 @@ The results screen lists objectives, the outcome, how many replies were the most
 
 Not built. A future screen would take a theme, a level, and a goal, the same idea as one custom reading or listening topic per Madrid day. One model call would return this JSON. `checkAdventure` would accept or reject it. A background job would record any audio key that is not already stored. The player would be the one on this page.
 
+## Daily visit
+
+From 13 December 2026 the midnight job asks for this same tree. The model fills the lines. The paths stay fixed, and `checkAdventure` accepts or rejects them. If two tries fail, that level falls back to the older six-line visit so the day is not empty. The tree is stored in `daily_situations.payload` with `format: "adventure"` and `version: 1`. Older rows have no marker and keep the old player. A preview may rehearse `2099-01-15` only. The preview schedule does not write the real day.
+
+Staff lines are recorded with Ava and the learner's lines with Andrew. One level is about 39 clips. At roughly 2,500 spoken characters a level, a month of three levels is about 230,000 characters, inside the 500,000 free allowance.
+
 ## Audio and data
 
 Clips for this prototype are files under `public/situations/audio/adv/`, one file per audio key, Ava then Andrew. They are not written into the production `daily-situations` bucket. No migration. The daily attempt table is untouched. A saved vocabulary word uses the existing `saved_vocabulary` table.

@@ -31,16 +31,34 @@ const MODES: { id: AdventureMode; label: string; note: string }[] = [
   { id: 'expert', label: 'EXPERT', note: 'No hints. Two replays. Twenty seconds to choose.' },
 ];
 
-function clipUrl(key: string): string {
+function clipUrl(key: string, clips?: Record<string, string>): string {
+  if (clips?.[key]) return clips[key];
   return `/situations/audio/adv/${key}.mp3`;
+}
+
+function browserVoice(text: string, onEnd: () => void) {
+  const synth = window.speechSynthesis;
+  if (!synth) {
+    onEnd();
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-US';
+  utterance.onend = onEnd;
+  utterance.onerror = onEnd;
+  synth.speak(utterance);
 }
 
 export function SituationAdventure({
   adventure,
+  clips,
   onLeave,
+  onFinished,
 }: {
   adventure: Adventure;
+  clips?: Record<string, string>;
   onLeave: () => void;
+  onFinished?: (result: { endingId: string; percent: number; quizScore: number; quizTotal: number; missionAchieved: boolean }) => void;
 }) {
   const [mode, setMode] = useState<AdventureMode | null>(null);
   const [nodeId, setNodeId] = useState(adventure.start);
@@ -82,21 +100,50 @@ export function SituationAdventure({
     setPaused(false);
   };
 
-  const playKey = (key: string, onEnd?: () => void) => {
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!outcome || !onFinished || reported.current || !turns.length) return;
+    reported.current = true;
+    const natural = turns.filter((turn) => turn.quality === 'optimal').length;
+    onFinished({
+      endingId: outcome.id,
+      percent: Math.round((natural / turns.length) * 100),
+      quizScore: natural,
+      quizTotal: turns.length,
+      missionAchieved: outcome.kind === 'accomplished',
+    });
+  }, [outcome, onFinished, turns]);
+
+  const playKey = (key: string, onEnd?: () => void, spoken = '') => {
     const mine = ++serial.current;
     audioRef.current?.pause();
-    const audio = new Audio(clipUrl(key));
-    audioRef.current = audio;
-    setPaused(false);
+    window.speechSynthesis?.cancel();
     let settled = false;
     const finish = () => {
       if (settled || serial.current !== mine) return;
       settled = true;
       onEnd?.();
     };
+    if (clips && !clips[key]) {
+      browserVoice(spoken, finish);
+      return;
+    }
+    const audio = new Audio(clipUrl(key, clips));
+    audioRef.current = audio;
+    setPaused(false);
+    let voiced = false;
+    const fail = () => {
+      if (settled || serial.current !== mine || voiced) return;
+      if (clips) {
+        voiced = true;
+        browserVoice(spoken, finish);
+        return;
+      }
+      finish();
+    };
     audio.onended = finish;
-    audio.onerror = finish;
-    void audio.play().catch(finish);
+    audio.onerror = fail;
+    void audio.play().catch(() => fail());
   };
 
   useEffect(() => () => {
@@ -129,7 +176,7 @@ export function SituationAdventure({
     playKey(next.audioKey, () => {
       lock.current = false;
       setBusy(false);
-    });
+    }, next.text);
   };
 
   const choose = (option: AdventureOption, fromTimer = false) => {
@@ -145,7 +192,7 @@ export function SituationAdventure({
       review: option.review,
     }]);
     setChat((current) => [...current, { who: 'you', name: 'You', text: option.text, audioKey: option.audioKey }]);
-    playKey(option.audioKey, () => arrive(option.next, option.sets ?? []));
+    playKey(option.audioKey, () => arrive(option.next, option.sets ?? []), option.text);
   };
 
   const start = (nextMode: AdventureMode) => {
@@ -171,7 +218,7 @@ export function SituationAdventure({
     playKey(first.audioKey, () => {
       lock.current = false;
       setBusy(false);
-    });
+    }, first.text);
   };
 
   useEffect(() => {
@@ -210,7 +257,7 @@ export function SituationAdventure({
     playKey(node.audioKey, () => {
       lock.current = false;
       setBusy(false);
-    });
+    }, node.text);
   };
 
   const replayAll = () => {
@@ -225,7 +272,7 @@ export function SituationAdventure({
         return;
       }
       index += 1;
-      playKey(line.audioKey, step);
+      playKey(line.audioKey, step, line.text);
     };
     step();
   };

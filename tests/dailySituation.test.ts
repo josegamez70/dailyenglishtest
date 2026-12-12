@@ -17,10 +17,12 @@ import {
   situationClips,
   situationGender,
   withPlacePhotos,
+  dailyClipList,
   situationLineSsml,
   situationVoices,
   spokenCharacters,
 } from '../dailySituation.ts';
+import { dailyAdventureMonthlyEstimate, parseDailyAdventure } from '../dailyAdventure.ts';
 import { exampleCards, scenarioFor, SITUATION_CARDS } from '../situations/catalog.ts';
 import { situationQuiz } from '../situations/engine.ts';
 import type { SituationTurn } from '../situations/engine.ts';
@@ -255,4 +257,59 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(/insert into public\.daily_situations/i.test(sql), false);
   assert.equal(sql.toLowerCase().includes('alter table public.test_results'), false);
   assert.match(toml, /\[functions\."daily-situation-generate-background"\]\n  timeout = 900/);
+  assert.match(schedule, /CONTEXT/);
+  assert.match(api, /DAILY_ADVENTURE_REHEARSAL_DAY/);
+});
+
+test('a daily adventure tree validates and stays inside the free Azure allowance', async () => {
+  const counts: Record<string, number> = {
+    open: 3, detail: 2, name: 3, nameAgain: 2, proof: 3, proofHelp: 2, snag: 3, fix: 2, place: 3, close: 2, closeWrong: 3,
+  };
+  const nodes: Record<string, unknown> = {};
+  for (const [id, count] of Object.entries(counts)) {
+    nodes[id] = {
+      text: id === 'place' ? 'Please wait by the window with your appointment letter.' : `Can I have your name for the ${id} step?`,
+      options: Array.from({ length: count }, (_, index) => ({ text: `Line ${id} ${index} about the letter.`, review: 'She still needs one detail.' })),
+    };
+  }
+  const raw = JSON.stringify({
+    format: 'adventure',
+    briefing: 'Ask the receptionist for help with your visit.',
+    character: { name: 'Maya Chen', role: 'Receptionist', gender: 'female' },
+    objectives: [
+      { id: 'clinic', text: 'Say why you came.', main: true },
+      { id: 'name', text: 'Give your name.' },
+      { id: 'seat', text: 'Wait where she says.' },
+    ],
+    vocabulary: [
+      { word: 'appointment', meaning: 'a booked time', example: 'I have an appointment.' },
+      { word: 'name', meaning: 'what people call you', example: 'My name is Maya.' },
+      { word: 'window', meaning: 'the glass in the wall', example: 'Sit by the window.' },
+      { word: 'letter', meaning: 'a written note', example: 'Here is the letter.' },
+    ],
+    expressions: ['Could you help me?'],
+    listening: { prompt: 'Where should you wait?', choices: ['By the window', 'At the door', 'Outside'], answer: 'By the window' },
+    complication: 'The desk has moved.',
+    summaries: { done: 'You are on the list.', partial: 'One step is still open.', failed: 'The desk is still open if you give your name.' },
+    nodes,
+  });
+  const parsed = parseDailyAdventure(raw, { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
+  assert.ok(parsed.adventure, parsed.adventure ? '' : parsed.problems.join(', '));
+  if (!parsed.adventure) return;
+  const clips = dailyClipList({ adventure: parsed.adventure });
+  assert.equal(clips.length, 39);
+  assert.equal(clips[0]?.voice, AZURE_VOICE_FEMALE);
+  assert.equal(clips[1]?.voice, AZURE_VOICE_MALE);
+  const month = dailyAdventureMonthlyEstimate(4000);
+  assert.equal(month.withinFreeTier, true);
+  assert.ok(month.characters < 500_000);
+  const generated = await generateDailySituation({
+    level: 'B1',
+    day: '2099-01-15',
+    recentPlaces: [],
+    avoidMissions: [],
+    attempts: 2,
+    complete: async () => raw,
+  });
+  assert.equal(generated.ok && generated.format, 'adventure');
 });

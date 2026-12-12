@@ -5,7 +5,7 @@ import {
   DAILY_SITUATION_BUCKET,
   dailyAudioPath,
   dailySituationPublicUrl,
-  situationClips,
+  dailyClipList,
   situationLineSsml,
 } from './dailySituation.ts';
 import { saveSituationClip, type StoredDailySituation } from './dailySituationStore.ts';
@@ -26,17 +26,17 @@ export async function recordDailySituationAudio(input: {
   /** Stop after this many new clips so the run stays inside the background limit. */
   maxClips?: number;
 }): Promise<{ recorded: number; missing: number; remaining: number }> {
-  const scenario = input.situation.scenario;
-  if (!scenario || input.situation.source !== 'generated') return { recorded: 0, missing: 0, remaining: 0 };
+  const clips = dailyClipList(input.situation);
+  if (!clips.length || input.situation.source !== 'generated') return { recorded: 0, missing: 0, remaining: 0 };
   const key = readEnvValue(input.env, 'AZURE_SPEECH_KEY');
   const region = readEnvValue(input.env, 'AZURE_SPEECH_REGION');
   const supabaseUrl = readEnvValue(input.env, 'SUPABASE_URL') || readEnvValue(input.env, 'VITE_SUPABASE_URL');
   if (!key || !region || !supabaseUrl) {
-    const pending = situationClips(scenario).filter((clip) => !input.situation.clips[clip.key]).length;
+    const pending = clips.filter((clip) => !input.situation.clips[clip.key]).length;
     console.log(JSON.stringify({ dailySituation: 'audio_skipped', reason: 'no speech settings' }));
     return { recorded: 0, missing: pending, remaining: pending };
   }
-  const pending = situationClips(scenario).filter((clip) => !input.situation.clips[clip.key]);
+  const pending = clips.filter((clip) => !input.situation.clips[clip.key]);
   const batch = pending.slice(0, input.maxClips ?? pending.length);
   let recorded = 0;
   let missing = 0;
@@ -74,7 +74,7 @@ export async function recordDailySituationAudio(input: {
     const wait = DAILY_SITUATION_AUDIO_GAP_MS - (Date.now() - started);
     if (wait > 0) await sleep(wait);
   }
-  const remaining = situationClips(scenario).filter((clip) => !input.situation.clips[clip.key]).length;
+  const remaining = clips.filter((clip) => !input.situation.clips[clip.key]).length;
   console.log(JSON.stringify({
     dailySituation: 'audio_done',
     day: input.situation.day,

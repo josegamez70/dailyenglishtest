@@ -8,7 +8,7 @@ import { exampleCards, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from
 import { adventureById, adventureFor } from '../situations/adventures';
 import { SituationAdventure } from './SituationAdventure';
 import { saveSituationCompletion } from '../situationsStore';
-import { completeDailySituation, loadDailySituation, type DailySituationView } from '../dailySituationClient';
+import { completeDailySituation, loadDailySituation, rehearseDailySituation, type DailySituationView } from '../dailySituationClient';
 import {
   replyAudioKey,
   scenarioEnding,
@@ -157,7 +157,8 @@ export function SituationsPage() {
     if (phase !== 'pick') return undefined;
     let ignore = false;
     setToday(null);
-    loadDailySituation(todayLevel).then((view) => {
+    const rehearsal = new URLSearchParams(window.location.search).get('rehearse') === '2099-01-15' ? '2099-01-15' : '';
+    loadDailySituation(todayLevel, rehearsal || undefined).then((view) => {
       if (!ignore) setToday(view);
     }).catch(() => {
       if (!ignore) setToday(null);
@@ -237,6 +238,12 @@ export function SituationsPage() {
   };
 
   const openToday = () => {
+    if (today?.adventure) {
+      stopLine();
+      setAdventureId(null);
+      setPhase('adventure');
+      return;
+    }
     if (!today?.situation) return;
     begin(today.situation, today.situation);
   };
@@ -357,6 +364,16 @@ export function SituationsPage() {
                 onPlayAdventure={(id) => { stopLine(); setAdventureId(id); setPhase('adventure'); }}
               />
             )}
+            {phase === 'adventure' && today?.adventure && !adventureId && (
+              <SituationAdventure
+                adventure={today.adventure}
+                clips={today.clips}
+                onFinished={(result) => {
+                  void completeDailySituation({ level: today.level, ...result });
+                }}
+                onLeave={() => { setPhase('pick'); }}
+              />
+            )}
             {phase === 'adventure' && adventureId && adventureById(adventureId) && (
               <SituationAdventure
                 adventure={adventureById(adventureId)!}
@@ -426,7 +443,7 @@ function Selector({
   const [exampleId, setExampleId] = useState('');
   const [examplesOpen, setExamplesOpen] = useState(false);
   const chosen = cards.find((card) => card.id === exampleId) ?? null;
-  const ready = Boolean(today?.signedIn && today.situation && !today.finished);
+  const ready = Boolean(today?.signedIn && (today.situation || today.adventure) && !today.finished);
   return (
     <div>
       <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
@@ -447,13 +464,18 @@ function Selector({
       </div>
       {!today && <p className="mt-2">Loading today's situation...</p>}
       {today && !today.signedIn && <p className="mt-2">Sign in to play today's situation.</p>}
-      {today?.signedIn && (today.missing || !today.situation) && !today.finished && (
+      {today?.signedIn && (today.missing || (!today.situation && !today.adventure)) && !today.finished && (
         <p className="mt-2">Today's situation is not ready yet.</p>
       )}
-      {today?.situation && (ready || today.finished) && (
+      {new URLSearchParams(window.location.search).get('rehearse') === '2099-01-15' && (
+        <button type="button" className="mt-2 text-sm font-bold underline" onClick={() => { void rehearseDailySituation(level).then(() => onLevel(level)); }}>
+          Prepare rehearsal
+        </button>
+      )}
+      {(today?.situation || today?.adventure) && (ready || today.finished || today.adventure) && (
         <div className="mt-2">
-          <p className="text-lg font-bold">{today.situation.title}</p>
-          <p className="mt-1">{today.situation.mission}</p>
+          <p className="text-lg font-bold">{today.adventure?.title ?? today.situation?.title}</p>
+          <p className="mt-1">{today.adventure?.briefing ?? today.situation?.mission}</p>
           {today.finished && (
             <p className="mt-2">You finished today's situation. {today.finished.quizScore} of {today.finished.quizTotal} replies were the clearest. {today.finished.missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}</p>
           )}
