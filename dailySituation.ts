@@ -467,6 +467,8 @@ export async function generateDailySituation(input: {
         return { ok: true, format: 'adventure', adventure: adventure.adventure, scenario: null, placeId: place.id, attempts: tried };
       }
       problems = adventure.problems.slice(0, 8);
+      tried.push({ attempt: attempt + 1, ok: false, problems });
+      continue;
     }
     const parsed = parseDailySituation(raw, context);
     if (!parsed.scenario) {

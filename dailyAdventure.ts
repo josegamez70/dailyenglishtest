@@ -80,12 +80,25 @@ function clip(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
-function nodeText(record: Record<string, unknown>, id: string): { text: string; options: { text: string; review: string }[] } | null {
+function nodesOf(record: Record<string, unknown>): Record<string, unknown> {
   const nodes = record.nodes;
-  const raw = nodes && typeof nodes === 'object' ? (nodes as Record<string, unknown>)[id] : null;
+  if (Array.isArray(nodes)) {
+    const map: Record<string, unknown> = {};
+    for (const item of nodes) {
+      if (!item || typeof item !== 'object') continue;
+      const id = clip((item as Record<string, unknown>).id, 40);
+      if (id) map[id] = item;
+    }
+    return map;
+  }
+  return nodes && typeof nodes === 'object' ? nodes as Record<string, unknown> : {};
+}
+
+function nodeText(record: Record<string, unknown>, id: string): { text: string; options: { text: string; review: string }[] } | null {
+  const raw = nodesOf(record)[id];
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
-  const text = clip(row.text, 140);
+  const text = clip(row.text, 140) || clip(row.line, 140) || clip(row.speech, 140);
   const optionsRaw = Array.isArray(row.options) ? row.options : [];
   const options = optionsRaw.map((item) => {
     if (typeof item === 'string') return { text: clip(item, 90), review: '' };
@@ -134,6 +147,9 @@ ${care}
 Return JSON only, with "format":"adventure".
 Include briefing (one or two sentences, no best answers), character {name, role, gender}, objectives (exactly 3: id clinic with main true, id name, id seat), vocabulary (4 items with word, meaning, example; each word must appear in a spoken line), expressions (3 short lines), listening {prompt, choices of 3, answer equal to one choice}, complication (a short change, such as a move or a new time), summaries {done, partial, failed}, and nodes.
 Node ids and option counts are fixed: ${slots}.
+Put nodes in an object keyed by those ids, not an array. Example:
+{"format":"adventure","briefing":"You need help at the desk.","character":{"name":"Maya Chen","role":"Receptionist","gender":"female"},"objectives":[{"id":"clinic","text":"Say why you came.","main":true},{"id":"name","text":"Give your name."},{"id":"seat","text":"Wait where she says."}],"complication":"The desk has moved.","listening":{"prompt":"Where should you wait?","choices":["By the window","At the door","Outside"],"answer":"By the window"},"summaries":{"done":"You are on the list.","partial":"One step is still open.","failed":"The desk is still open if you give your name."},"vocabulary":[{"word":"appointment","meaning":"a booked time","example":"I have an appointment."}],"expressions":["Could you help me?"],"nodes":{"open":{"text":"Good morning. How can I help?","options":[{"text":"I have an appointment.","review":"You named the visit."},{"text":"I need some help.","review":"She still needs the reason."},{"text":"I am not sure.","review":"She cannot find the booking from that."}]}}}
+Copy every node id. open, name, proof, snag, place, and closeWrong have 3 options. The others have 2.
 Each option is {"text":"","review":""}. review is one sentence for the results screen, not a label like "A strong reply".
 The first option is the clearest line, the next is acceptable, and a third, when present, is weaker or needs a clarification. Every line must be something a person could really say.
 Keep each staff line under 120 characters and each option under 80 characters.
