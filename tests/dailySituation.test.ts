@@ -7,8 +7,6 @@ import {
   DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
   chooseDailyPlace,
-  pastDailyAdventures,
-  pastAdventureLabel,
   dailyPlaceCards,
   dailySituationProblems,
   dailySituationPrompt,
@@ -24,6 +22,7 @@ import {
   situationVoices,
   spokenCharacters,
 } from '../dailySituation.ts';
+import { pastAdventureLabel, pastDailyAdventures } from '../dailyArchive.ts';
 import { dailyAdventureMonthlyEstimate, parseDailyAdventure } from '../dailyAdventure.ts';
 import { exampleCards, scenarioFor, SITUATION_CARDS } from '../situations/catalog.ts';
 import { situationQuiz } from '../situations/engine.ts';

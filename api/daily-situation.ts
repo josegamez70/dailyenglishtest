@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
 import { DAILY_ADVENTURE_REHEARSAL_DAY } from '../dailyAdventure.ts';
-import { dailyClipList, pastDailyAdventures, withPlacePhotos } from '../dailySituation.ts';
+import { pastDailyAdventures } from '../dailyArchive.ts';
+import { dailyClipList, withPlacePhotos } from '../dailySituation.ts';
 import { audioLockFresh, ensureDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';

@@ -9,7 +9,7 @@ import { adventureById, adventureFor } from '../situations/adventures';
 import { SituationAdventure } from './SituationAdventure';
 import { saveSituationCompletion } from '../situationsStore';
 import { completeDailySituation, loadDailyArchive, loadDailySituation, rehearseDailySituation, type DailySituationView } from '../dailySituationClient';
-import { pastAdventureLabel, type PastDailyAdventure } from '../dailySituation';
+import { pastAdventureLabel, type PastDailyAdventure } from '../dailyArchive';
 import {
   replyAudioKey,
   scenarioEnding,

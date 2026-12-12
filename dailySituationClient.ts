@@ -1,5 +1,5 @@
 import { accessToken } from './auth';
-import type { PastDailyAdventure } from './dailySituation';
+import type { PastDailyAdventure } from './dailyArchive';
 import type { Adventure } from './situations/adventure';
 import type { SituationLevel, SituationScenario } from './situations/types';
 
