@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
-import { withPlacePhotos } from '../dailySituation.ts';
+import { DAILY_ADVENTURE_REHEARSAL_DAY } from '../dailyAdventure.ts';
+import { pastDailyAdventures } from '../dailyArchive.ts';
+import { dailyClipList, withPlacePhotos } from '../dailySituation.ts';
 import { audioLockFresh, ensureDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
-import { situationClips } from '../dailySituation.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
@@ -32,6 +33,15 @@ function bearer(req: Request): string | null {
 
 function levelOf(value: unknown): SituationLevel {
   return value === 'B2' || value === 'C1' ? value : 'B1';
+}
+
+function previewHost(req: Request): boolean {
+  try {
+    const host = new URL(req.url).host;
+    return host.endsWith('.netlify.app') && host !== 'dailyenglishtest.netlify.app';
+  } catch {
+    return false;
+  }
 }
 
 function scenarioForClient(situation: StoredDailySituation | null) {
@@ -65,6 +75,7 @@ export default async (req: Request) => {
 
   let body: {
     action?: string;
+    day?: unknown;
     level?: unknown;
     endingId?: unknown;
     percent?: unknown;
@@ -77,8 +88,29 @@ export default async (req: Request) => {
   } catch {
     body = {};
   }
-  const day = todayMadrid();
+  const rehearsal = body.day === DAILY_ADVENTURE_REHEARSAL_DAY && previewHost(req);
+  const day = rehearsal ? DAILY_ADVENTURE_REHEARSAL_DAY : todayMadrid();
   const level = levelOf(body.level);
+
+  if (body.action === 'archive') {
+    const today = todayMadrid();
+    const result = await admin
+      .from('daily_situations')
+      .select('madrid_day, level, payload')
+      .eq('source', 'generated')
+      .lt('madrid_day', today)
+      .order('madrid_day', { ascending: false })
+      .limit(120);
+    if (result.error) return json(200, { ok: false, signedIn: true, missing: bankUnavailable(result.error), archive: [] });
+    const rows = Array.isArray(result.data) ? result.data as { madrid_day?: string; level?: string; payload?: unknown }[] : [];
+    return json(200, { ok: true, signedIn: true, missing: false, archive: pastDailyAdventures(rows, today) });
+  }
+
+  if (body.action === 'rehearse') {
+    if (!rehearsal) return json(200, { ok: false, message: 'Rehearsal is only available on a deploy preview.' });
+    const audioJob = await startDailySituationJob(env, req.url, level, DAILY_ADVENTURE_REHEARSAL_DAY);
+    return json(200, { ok: true, signedIn: true, missing: false, day, level, situation: null, adventure: null, rehearse: audioJob, finished: null });
+  }
 
   if (body.action === 'complete') {
     const existing = await readAttempt(admin, userId, day);
@@ -135,13 +167,13 @@ export default async (req: Request) => {
     apiKey: geminiKey(env),
     attempts: 2,
     deadline: Date.now() + 18000,
+    readOnly: rehearsal,
   });
   if (ensured.missing) {
     return json(200, { ok: true, signedIn: true, missing: true, day, level, situation: null, finished: null });
   }
   const situation = ensured.situation;
-  const scenario = situation?.scenario;
-  const needsAudio = Boolean(situation && scenario && situationClips(scenario).some((clip) => !situation.clips[clip.key]));
+  const needsAudio = Boolean(situation && dailyClipList(situation).some((clip) => !situation.clips[clip.key]));
   let audioJob: 'accepted' | 'skipped' | 'failed' | 'waiting' = 'waiting';
   if (situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
     // Accept the job only. The lock is written when recording actually starts.
@@ -155,6 +187,9 @@ export default async (req: Request) => {
     day,
     level,
     situation: scenarioForClient(situation),
+    adventure: situation?.adventure ?? null,
+    clips: situation?.clips ?? {},
+    format: situation?.format ?? 'linear',
     audioJob,
     finished: done ? {
       level: done.level as ChallengeLevel,

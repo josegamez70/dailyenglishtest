@@ -23,7 +23,8 @@ test('the adventure player is only wired for hospital and airport', () => {
   assert.match(page, /adventureFor/);
   assert.match(page, /SituationAdventure/);
   assert.match(page, /completeDailySituation/);
-  assert.equal(player.includes('speechSynthesis'), false);
+  assert.match(player, /clips && !clips\[key\]/);
+  assert.match(player, /speechSynthesis/);
   assert.match(player, /TRAINING/);
   assert.match(player, /CHALLENGE/);
   assert.match(player, /EXPERT/);

@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { todayMadrid } from '../dailyChallenge.ts';
 import { recordDailySituationAudio } from '../dailySituationAudio.ts';
-import { DAILY_SITUATION_AUDIO_CHUNK, situationClips } from '../dailySituation.ts';
+import { DAILY_ADVENTURE_REHEARSAL_DAY } from '../dailyAdventure.ts';
+import { DAILY_SITUATION_AUDIO_CHUNK, dailyClipList } from '../dailySituation.ts';
 import { clearAudioStarted, ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
 import { dailyChallengeJobOk, geminiKey } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
@@ -20,8 +21,7 @@ function header(event: HandlerEvent, name: string): string {
 }
 
 function audioMissing(situation: StoredDailySituation): boolean {
-  if (!situation.scenario) return false;
-  return situationClips(situation.scenario).some((clip) => !situation.clips[clip.key]);
+  return dailyClipList(situation).some((clip) => !situation.clips[clip.key]);
 }
 
 /**
@@ -38,11 +38,12 @@ export const handler = async (event: HandlerEvent) => {
   const key = readEnvValue(env, 'SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !key) return { statusCode: 200, body: JSON.stringify({ ok: false, problems: ['no database'] }) };
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const day = todayMadrid();
   let requested: SituationLevel = 'B1';
+  let day = todayMadrid();
   try {
-    const parsed = JSON.parse(event.body || '{}') as { level?: string };
+    const parsed = JSON.parse(event.body || '{}') as { level?: string; day?: string };
     if (parsed.level === 'B2' || parsed.level === 'C1') requested = parsed.level;
+    if (parsed.day === DAILY_ADVENTURE_REHEARSAL_DAY) day = parsed.day;
   } catch {
     requested = 'B1';
   }
@@ -82,7 +83,7 @@ export const handler = async (event: HandlerEvent) => {
       admin,
       env,
       situation,
-      maxClips: DAILY_SITUATION_AUDIO_CHUNK,
+      maxClips: situation.adventure ? 48 : DAILY_SITUATION_AUDIO_CHUNK,
     });
     recorded += result.recorded;
     if (result.recorded === 0) await clearAudioStarted(admin, situation);
@@ -92,7 +93,7 @@ export const handler = async (event: HandlerEvent) => {
     const host = header(event, 'x-forwarded-host') || header(event, 'host');
     const origin = host ? `https://${host}` : '';
     try {
-      await startDailySituationJob(env, origin);
+      await startDailySituationJob(env, origin, requested, day === todayMadrid() ? '' : day);
     } catch (error) {
       console.error('daily situation follow-up failed', error instanceof Error ? error.message : 'error');
     }

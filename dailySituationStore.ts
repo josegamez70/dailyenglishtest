@@ -6,13 +6,16 @@ import {
   generateDailySituation,
   type DailyAttempt,
 } from './dailySituation.ts';
+import type { Adventure } from './situations/adventure.ts';
 import type { SituationLevel, SituationScenario } from './situations/types.ts';
 
 export type StoredDailySituation = {
   day: string;
   level: SituationLevel;
   source: 'generated' | 'skipped';
+  format: 'adventure' | 'linear';
   scenario: SituationScenario | null;
+  adventure: Adventure | null;
   placeId: string;
   clips: Record<string, string>;
   audioStartedAt: string | null;
@@ -35,12 +38,17 @@ export function storedDailySituation(day: string, level: SituationLevel, row: Ro
   if (!row || (row.source !== 'generated' && row.source !== 'skipped')) return null;
   const payload = payloadOf(row.payload);
   const scenario = payload.scenario && typeof payload.scenario === 'object' ? payload.scenario as SituationScenario : null;
+  const adventure = payload.format === 'adventure' && payload.adventure && typeof payload.adventure === 'object'
+    ? payload.adventure as Adventure
+    : null;
   const clips = payload.clips && typeof payload.clips === 'object' ? payload.clips as Record<string, string> : {};
   return {
     day,
     level,
     source: row.source,
-    scenario: row.source === 'generated' ? scenario : null,
+    format: adventure ? 'adventure' : 'linear',
+    scenario: row.source === 'generated' && !adventure ? scenario : null,
+    adventure: row.source === 'generated' ? adventure : null,
     placeId: typeof payload.placeId === 'string' ? payload.placeId : '',
     clips,
     audioStartedAt: typeof payload.audioStartedAt === 'string' ? payload.audioStartedAt : null,
@@ -118,8 +126,11 @@ export async function ensureDailySituation(input: {
   apiKey: string;
   attempts?: number;
   deadline: number;
+  /** A rehearsal day is read back, not generated on the page request. */
+  readOnly?: boolean;
 }): Promise<{ situation: StoredDailySituation | null; missing: boolean; created: boolean; attempts: DailyAttempt[] }> {
   const current = await readRow(input.admin, input.day, input.level);
+  if (input.readOnly) return { situation: storedDailySituation(input.day, input.level, current.row), missing: current.missing, created: false, attempts: [] };
   if (current.missing) return { situation: null, missing: true, created: false, attempts: [] };
   const saved = storedDailySituation(input.day, input.level, current.row);
   if (saved) return { situation: saved, missing: false, created: false, attempts: [] };
@@ -143,25 +154,25 @@ export async function ensureDailySituation(input: {
   if (!generated.ok) {
     await save(input.admin, input.day, input.level, 'skipped', { problems: generated.problems, attempts: generated.attempts });
     return {
-      situation: { day: input.day, level: input.level, source: 'skipped', scenario: null, placeId: '', clips: {}, audioStartedAt: null },
+      situation: { day: input.day, level: input.level, source: 'skipped', format: 'linear', scenario: null, adventure: null, placeId: '', clips: {}, audioStartedAt: null },
       missing: false,
       created: true,
       attempts: generated.attempts,
     };
   }
-  const payload = {
-    placeId: generated.placeId,
-    scenario: generated.scenario,
-    clips: {},
-    audioStartedAt: null,
-  };
+  const adventure = generated.format === 'adventure' ? generated.adventure : null;
+  const payload = adventure
+    ? { format: 'adventure', version: 1, placeId: generated.placeId, adventure, clips: {}, audioStartedAt: null }
+    : { format: 'linear', placeId: generated.placeId, scenario: generated.scenario, clips: {}, audioStartedAt: null };
   await save(input.admin, input.day, input.level, 'generated', payload);
   return {
     situation: {
       day: input.day,
       level: input.level,
       source: 'generated',
-      scenario: generated.scenario,
+      format: adventure ? 'adventure' : 'linear',
+      scenario: adventure ? null : generated.scenario,
+      adventure,
       placeId: generated.placeId,
       clips: {},
       audioStartedAt: null,

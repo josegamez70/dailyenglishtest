@@ -1,4 +1,6 @@
 import { accessToken } from './auth';
+import type { PastDailyAdventure } from './dailyArchive';
+import type { Adventure } from './situations/adventure';
 import type { SituationLevel, SituationScenario } from './situations/types';
 
 export type DailyFinish = {
@@ -17,6 +19,11 @@ export type DailySituationView = {
   day: string;
   level: SituationLevel;
   situation: SituationScenario | null;
+  adventure?: Adventure | null;
+  clips?: Record<string, string>;
+  format?: 'adventure' | 'linear';
+  rehearse?: string;
+  archive?: PastDailyAdventure[];
   finished: DailyFinish | null;
   message?: string;
 };
@@ -41,8 +48,17 @@ async function postSituation(body: unknown): Promise<DailySituationView> {
   return payload;
 }
 
-export function loadDailySituation(level: SituationLevel): Promise<DailySituationView> {
-  return postSituation({ action: 'load', level });
+export function loadDailySituation(level: SituationLevel, day?: string): Promise<DailySituationView> {
+  return postSituation({ action: 'load', level, ...(day ? { day } : {}) });
+}
+
+export function rehearseDailySituation(level: SituationLevel): Promise<DailySituationView> {
+  return postSituation({ action: 'rehearse', level, day: '2099-01-15' });
+}
+
+export async function loadDailyArchive(): Promise<PastDailyAdventure[]> {
+  const view = await postSituation({ action: 'archive' });
+  return view.archive ?? [];
 }
 
 export function completeDailySituation(input: {
@@ -52,6 +68,7 @@ export function completeDailySituation(input: {
   quizScore: number;
   quizTotal: number;
   missionAchieved: boolean;
+  day?: string;
 }): Promise<DailySituationView> {
   return postSituation({ action: 'complete', ...input });
 }

@@ -1,4 +1,6 @@
 import { AZURE_VOICE_FEMALE, AZURE_VOICE_MALE, escapeSsml, spokenCharacterCount } from './azureSpeech.ts';
+import { dailyAdventurePrompt, parseDailyAdventure } from './dailyAdventure.ts';
+import { adventureClips, type Adventure } from './situations/adventure.ts';
 import { freshKey, freshWindow } from './challengeFresh.ts';
 import { replyAudioKey, situationQuiz, type SituationTurn } from './situations/engine.ts';
 import { SITUATION_CARDS } from './situations/catalog.ts';
@@ -37,24 +39,20 @@ export function dailyAvoidWindow(day: string): string[] {
   return freshWindow(day);
 }
 
-function mix(value: string): number {
-  let hash = 0;
-  for (const char of value) hash = (Math.imul(hash, 33) + char.charCodeAt(0)) >>> 0;
-  return hash;
-}
-
 /**
- * A place that is not an example, and not already used by another level today.
+ * A random place that is not an example, and not already used by another level today.
  * This level's own places from the last 60 days are skipped while another
  * place is free. Nine places cannot cover sixty days, so a full window falls
- * back to any place that is still free today.
+ * back to any place that is still free today. The saved row keeps the choice.
  */
 export function chooseDailyPlace(
   day: string,
   level: string,
   recentPlaces: readonly string[],
   takenToday: readonly string[] = [],
+  random: () => number = Math.random,
 ) {
+  if (!day || !level) return null;
   const cards = dailyPlaceCards();
   const today = new Set(takenToday.map(freshKey));
   const freeToday = cards.filter((card) => !today.has(freshKey(card.id)) && !today.has(freshKey(card.title)));
@@ -63,7 +61,9 @@ export function chooseDailyPlace(
   const used = new Set(recentPlaces.map(freshKey));
   const open = pool.filter((card) => !used.has(freshKey(card.id)) && !used.has(freshKey(card.title)));
   const choices = open.length ? open : pool;
-  return choices[mix(`${day}|${level}|place`) % choices.length] ?? null;
+  const roll = random();
+  const index = Math.min(choices.length - 1, Math.max(0, Math.floor((Number.isFinite(roll) ? roll : 0) * choices.length)));
+  return choices[index] ?? null;
 }
 
 export function situationVoices(gender: 'female' | 'male'): { interlocutor: string; learner: string } {
@@ -91,6 +91,19 @@ export function situationClips(scenario: SituationScenario): { key: string; text
   return clips;
 }
 
+/** Adventure visits always use Ava for the desk and Andrew for the learner. */
+export function dailyClipList(input: { scenario?: SituationScenario | null; adventure?: Adventure | null }): { key: string; text: string; voice: string }[] {
+  if (input.adventure) {
+    return adventureClips(input.adventure).map((clip) => ({
+      key: clip.key,
+      text: clip.text,
+      voice: clip.voice === 'learner' ? AZURE_VOICE_MALE : AZURE_VOICE_FEMALE,
+    }));
+  }
+  if (input.scenario) return situationClips(input.scenario);
+  return [];
+}
+
 export function spokenCharacters(scenario: SituationScenario): number {
   return spokenCharacterCount(situationClips(scenario).map((clip) => clip.text));
 }
@@ -111,7 +124,7 @@ export function monthlyAzureEstimate(charsPerSituation: number, clipsPerSituatio
 export function dailyAudioPath(day: string, level: string, key: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   if (level !== 'B1' && level !== 'B2' && level !== 'C1') return null;
-  if (!/^[a-z0-9-]{1,80}$/.test(key)) return null;
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(key)) return null;
   return `${day}/${level}/${key}.mp3`;
 }
 
@@ -393,6 +406,15 @@ export function dailySituationProblems(scenario: SituationScenario, input: {
   return problems;
 }
 
+export type DailyGeneration = {
+  ok: true;
+  format: 'adventure' | 'linear';
+  adventure: Adventure | null;
+  scenario: SituationScenario | null;
+  placeId: string;
+  attempts: DailyAttempt[];
+} | { ok: false; problems: string[]; attempts: DailyAttempt[] };
+
 export async function generateDailySituation(input: {
   level: SituationLevel;
   day: string;
@@ -401,39 +423,59 @@ export async function generateDailySituation(input: {
   avoidMissions: readonly string[];
   complete: (prompt: string) => Promise<string>;
   attempts?: number;
-}): Promise<{ ok: true; scenario: SituationScenario; placeId: string; attempts: DailyAttempt[] } | { ok: false; problems: string[]; attempts: DailyAttempt[] }> {
+}): Promise<DailyGeneration> {
   const place = chooseDailyPlace(input.day, input.level, input.recentPlaces, input.takenToday ?? []);
   if (!place) return { ok: false, problems: ['place'], attempts: [] };
   const attempts = input.attempts ?? DAILY_SITUATION_ATTEMPTS;
   const tried: DailyAttempt[] = [];
   let problems: string[] = [];
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const fallback = attempt === attempts - 1;
     let raw = '';
     try {
-      raw = await input.complete(dailySituationPrompt({
-        level: input.level,
-        placeTitle: place.title,
-        placeMission: place.mission,
-        avoidMissions: [...input.avoidMissions, ...problems],
-      }));
+      raw = await input.complete(fallback
+        ? dailySituationPrompt({
+          level: input.level,
+          placeTitle: place.title,
+          placeMission: place.mission,
+          avoidMissions: [...input.avoidMissions, ...problems],
+        })
+        : dailyAdventurePrompt({
+          level: input.level,
+          placeTitle: place.title,
+          placeMission: place.mission,
+          avoidMissions: input.avoidMissions,
+          problems,
+        }));
     } catch {
       problems = ['model'];
       tried.push({ attempt: attempt + 1, ok: false, problems });
       continue;
     }
-    const parsed = parseDailySituation(raw, {
+    const context = {
       day: input.day,
       level: input.level,
       placeId: place.id,
       avoidMissions: input.avoidMissions,
-    });
+    };
+    if (!fallback) {
+      const adventure = parseDailyAdventure(raw, context);
+      if (adventure.adventure) {
+        tried.push({ attempt: attempt + 1, ok: true, problems: [] });
+        return { ok: true, format: 'adventure', adventure: adventure.adventure, scenario: null, placeId: place.id, attempts: tried };
+      }
+      problems = adventure.problems.slice(0, 8);
+      tried.push({ attempt: attempt + 1, ok: false, problems });
+      continue;
+    }
+    const parsed = parseDailySituation(raw, context);
     if (!parsed.scenario) {
-      problems = parsed.problems.slice(0, 8);
+      problems = (fallback ? parsed.problems : problems).slice(0, 8);
       tried.push({ attempt: attempt + 1, ok: false, problems });
       continue;
     }
     tried.push({ attempt: attempt + 1, ok: true, problems: [] });
-    return { ok: true, scenario: parsed.scenario, placeId: place.id, attempts: tried };
+    return { ok: true, format: 'linear', adventure: null, scenario: parsed.scenario, placeId: place.id, attempts: tried };
   }
   return { ok: false, problems, attempts: tried };
 }

@@ -8,7 +8,8 @@ import { exampleCards, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from
 import { adventureById, adventureFor } from '../situations/adventures';
 import { SituationAdventure } from './SituationAdventure';
 import { saveSituationCompletion } from '../situationsStore';
-import { completeDailySituation, loadDailySituation, type DailySituationView } from '../dailySituationClient';
+import { completeDailySituation, loadDailyArchive, loadDailySituation, rehearseDailySituation, type DailySituationView } from '../dailySituationClient';
+import { pastAdventureLabel, type PastDailyAdventure } from '../dailyArchive';
 import {
   replyAudioKey,
   scenarioEnding,
@@ -145,6 +146,8 @@ export function SituationsPage() {
   const [stepSeed, setStepSeed] = useState(1);
   const [todayLevel, setTodayLevel] = useState<SituationLevel>('B1');
   const [adventureId, setAdventureId] = useState<string | null>(null);
+  const [archive, setArchive] = useState<PastDailyAdventure[]>([]);
+  const [pastId, setPastId] = useState<string | null>(null);
   const [today, setToday] = useState<DailySituationView | null>(null);
   const [dailyPlay, setDailyPlay] = useState<SituationScenario | null>(null);
   const catalogScenario = useMemo(
@@ -157,13 +160,25 @@ export function SituationsPage() {
     if (phase !== 'pick') return undefined;
     let ignore = false;
     setToday(null);
-    loadDailySituation(todayLevel).then((view) => {
+    const rehearsal = new URLSearchParams(window.location.search).get('rehearse') === '2099-01-15' ? '2099-01-15' : '';
+    loadDailySituation(todayLevel, rehearsal || undefined).then((view) => {
       if (!ignore) setToday(view);
     }).catch(() => {
       if (!ignore) setToday(null);
     });
     return () => { ignore = true; };
   }, [phase, todayLevel]);
+
+  useEffect(() => {
+    if (phase !== 'pick') return undefined;
+    let ignore = false;
+    loadDailyArchive().then((rows) => {
+      if (!ignore) setArchive(rows);
+    }).catch(() => {
+      if (!ignore) setArchive([]);
+    });
+    return () => { ignore = true; };
+  }, [phase]);
 
   useEffect(() => {
     const fill = () => window.speechSynthesis?.getVoices();
@@ -237,6 +252,12 @@ export function SituationsPage() {
   };
 
   const openToday = () => {
+    if (today?.adventure) {
+      stopLine();
+      setAdventureId(null);
+      setPhase('adventure');
+      return;
+    }
     if (!today?.situation) return;
     begin(today.situation, today.situation);
   };
@@ -337,6 +358,8 @@ export function SituationsPage() {
     });
   };
 
+  const pastEntry = archive.find((item) => `${item.day}:${item.level}` === pastId) ?? null;
+
   return (
     <main className="situation-page px-3 py-4">
       <DictionaryPopup />
@@ -354,7 +377,27 @@ export function SituationsPage() {
                 onLevel={setTodayLevel}
                 onStart={openToday}
                 onPlay={openScenario}
-                onPlayAdventure={(id) => { stopLine(); setAdventureId(id); setPhase('adventure'); }}
+                archive={archive}
+                onPlayAdventure={(id) => { stopLine(); setPastId(null); setAdventureId(id); setPhase('adventure'); }}
+                onPlayPast={(id) => { stopLine(); setAdventureId(null); setPastId(id); setPhase('adventure'); }}
+              />
+            )}
+            {phase === 'adventure' && pastEntry && (
+              <SituationAdventure
+                adventure={pastEntry.adventure}
+                clips={pastEntry.clips}
+                onLeave={() => { setPastId(null); setPhase('pick'); }}
+              />
+            )}
+            {phase === 'adventure' && today?.adventure && !adventureId && !pastId && (
+              <SituationAdventure
+                adventure={today.adventure}
+                clips={today.clips}
+                onFinished={(result) => {
+                  const rehearsal = new URLSearchParams(window.location.search).get('rehearse') === '2099-01-15';
+                  void completeDailySituation({ level: today.level, ...result, ...(rehearsal ? { day: '2099-01-15' } : {}) });
+                }}
+                onLeave={() => { setPhase('pick'); }}
               />
             )}
             {phase === 'adventure' && adventureId && adventureById(adventureId) && (
@@ -414,6 +457,8 @@ function Selector({
   onStart,
   onPlay,
   onPlayAdventure,
+  archive,
+  onPlayPast,
 }: {
   today: DailySituationView | null;
   level: SituationLevel;
@@ -421,12 +466,15 @@ function Selector({
   onStart: () => void;
   onPlay: (scenarioId: string) => void;
   onPlayAdventure: (adventureId: string) => void;
+  archive: PastDailyAdventure[];
+  onPlayPast: (id: string) => void;
 }) {
   const cards = exampleCards();
   const [exampleId, setExampleId] = useState('');
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const past = archive.find((item) => `past:${item.day}:${item.level}` === exampleId) ?? null;
   const chosen = cards.find((card) => card.id === exampleId) ?? null;
-  const ready = Boolean(today?.signedIn && today.situation && !today.finished);
+  const ready = Boolean(today?.signedIn && (today.situation || today.adventure) && !today.finished);
   return (
     <div>
       <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
@@ -447,13 +495,18 @@ function Selector({
       </div>
       {!today && <p className="mt-2">Loading today's situation...</p>}
       {today && !today.signedIn && <p className="mt-2">Sign in to play today's situation.</p>}
-      {today?.signedIn && (today.missing || !today.situation) && !today.finished && (
+      {today?.signedIn && (today.missing || (!today.situation && !today.adventure)) && !today.finished && (
         <p className="mt-2">Today's situation is not ready yet.</p>
       )}
-      {today?.situation && (ready || today.finished) && (
+      {new URLSearchParams(window.location.search).get('rehearse') === '2099-01-15' && (
+        <button type="button" className="mt-2 text-sm font-bold underline" onClick={() => { void rehearseDailySituation(level).then(() => onLevel(level)); }}>
+          Prepare rehearsal
+        </button>
+      )}
+      {(today?.situation || today?.adventure) && (ready || today.finished || today.adventure) && (
         <div className="mt-2">
-          <p className="text-lg font-bold">{today.situation.title}</p>
-          <p className="mt-1">{today.situation.mission}</p>
+          <p className="text-lg font-bold">{today.adventure?.title ?? today.situation?.title}</p>
+          <p className="mt-1">{today.adventure?.briefing ?? today.situation?.mission}</p>
           {today.finished && (
             <p className="mt-2">You finished today's situation. {today.finished.quizScore} of {today.finished.quizTotal} replies were the clearest. {today.finished.missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}</p>
           )}
@@ -472,7 +525,7 @@ function Selector({
           onClick={() => setExamplesOpen((open) => !open)}
           className="situation-select"
         >
-          <span>{chosen ? chosen.title : 'Choose an example'}</span>
+          <span>{past ? pastAdventureLabel(past) : chosen ? chosen.title : 'Choose an example'}</span>
           <span aria-hidden="true">{examplesOpen ? '▴' : '▾'}</span>
         </button>
         {examplesOpen && (
@@ -496,9 +549,38 @@ function Selector({
                 </li>
               );
             })}
+            {archive.length > 0 && (
+              <li role="presentation">
+                <p className="px-3 py-2 text-sm font-bold">From previous days</p>
+              </li>
+            )}
+            {archive.map((item) => (
+              <li key={`${item.day}:${item.level}`} role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={exampleId === `past:${item.day}:${item.level}`}
+                  onClick={() => {
+                    setExampleId(`past:${item.day}:${item.level}`);
+                    setExamplesOpen(false);
+                  }}
+                  className="situation-option"
+                >
+                  {pastAdventureLabel(item)}
+                </button>
+              </li>
+            ))}
           </ul>
         )}
       </div>
+      {past && (
+        <div className="situation-card mt-3 p-3">
+          <img src={past.adventure.scene.image} alt={past.adventure.scene.alt} className="h-28 w-full object-cover" />
+          <span className="mt-2 block text-lg font-bold">{pastAdventureLabel(past)}</span>
+          <span className="mt-1 block text-sm">{past.adventure.briefing}</span>
+          <button type="button" onClick={() => onPlayPast(`${past.day}:${past.level}`)} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">Play</button>
+        </div>
+      )}
       {chosen && (
         <div className="situation-card mt-3 p-3">
           <img src={chosen.image} alt={chosen.imageAlt} className="h-28 w-full object-cover" />
