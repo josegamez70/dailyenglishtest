@@ -187,6 +187,16 @@ export async function markAudioStarted(admin: SupabaseClient, situation: StoredD
   });
 }
 
+/** A run that saved no clips must not block the next attempt. */
+export async function clearAudioStarted(admin: SupabaseClient, situation: StoredDailySituation): Promise<void> {
+  const current = await readRow(admin, situation.day, situation.level);
+  const payload = payloadOf(current.row?.payload);
+  await save(admin, situation.day, situation.level, 'generated', {
+    ...payload,
+    audioStartedAt: null,
+  });
+}
+
 export async function saveSituationClip(admin: SupabaseClient, situation: StoredDailySituation, key: string, url: string): Promise<void> {
   const current = await readRow(admin, situation.day, situation.level);
   const payload = payloadOf(current.row?.payload);

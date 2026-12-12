@@ -212,6 +212,54 @@ html.dark .situation-choice[aria-pressed="true"] {
   color: #fff !important;
   border-color: #bfdbfe !important;
 }
+.situation-level {
+  border: 2px solid #0f172a;
+  background: #fff;
+  color: #0f172a;
+}
+.situation-level.is-selected,
+html.dark button.situation-level.is-selected,
+html[data-theme="retro95"] button.situation-level.is-selected {
+  background: #1d4ed8 !important;
+  color: #fff !important;
+  border-color: #1e3a8a !important;
+}
+.situation-select,
+.situation-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 2px solid #0f172a;
+  background: #fff;
+  color: #0f172a;
+  padding: 10px 12px;
+  font-weight: 700;
+  text-align: left;
+}
+.situation-menu {
+  margin-top: 4px;
+  max-height: 240px;
+  overflow: auto;
+  border: 2px solid #0f172a;
+  background: #fff;
+}
+.situation-option {
+  display: block;
+  border-width: 0 0 1px;
+  border-color: #cbd5e1;
+}
+.situation-option[aria-selected="true"],
+html[data-theme="retro95"] button.situation-option[aria-selected="true"] {
+  background: #1d4ed8 !important;
+  color: #fff !important;
+}
+html[data-theme="retro95"] button.situation-select,
+html[data-theme="retro95"] button.situation-option {
+  background: #fff !important;
+  color: #000 !important;
+}
 @media (prefers-reduced-motion: reduce) {
   .situation-wave.is-on span,
   .situation-turn {

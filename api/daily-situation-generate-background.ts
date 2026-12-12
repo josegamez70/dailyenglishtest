@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { todayMadrid } from '../dailyChallenge.ts';
 import { recordDailySituationAudio } from '../dailySituationAudio.ts';
 import { DAILY_SITUATION_AUDIO_CHUNK, situationClips } from '../dailySituation.ts';
-import { ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
+import { clearAudioStarted, ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
 import { dailyChallengeJobOk, geminiKey } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 import type { SituationLevel } from '../situations/types.ts';
@@ -39,7 +39,14 @@ export const handler = async (event: HandlerEvent) => {
   if (!url || !key) return { statusCode: 200, body: JSON.stringify({ ok: false, problems: ['no database'] }) };
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const day = todayMadrid();
-  const levels: SituationLevel[] = ['B1', 'B2', 'C1'];
+  let requested: SituationLevel = 'B1';
+  try {
+    const parsed = JSON.parse(event.body || '{}') as { level?: string };
+    if (parsed.level === 'B2' || parsed.level === 'C1') requested = parsed.level;
+  } catch {
+    requested = 'B1';
+  }
+  const levels: SituationLevel[] = [requested, ...(['B1', 'B2', 'C1'] as SituationLevel[]).filter((item) => item !== requested)];
   const ready: StoredDailySituation[] = [];
   for (const level of levels) {
     const ensured = await ensureDailySituation({
@@ -78,6 +85,7 @@ export const handler = async (event: HandlerEvent) => {
       maxClips: DAILY_SITUATION_AUDIO_CHUNK,
     });
     recorded += result.recorded;
+    if (result.recorded === 0) await clearAudioStarted(admin, situation);
     if (result.remaining > 0) more = true;
   }
   if (more && recorded > 0) {

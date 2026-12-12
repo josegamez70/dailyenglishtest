@@ -15,14 +15,13 @@ import {
   shuffleSituationOptions,
   situationMistakes,
   situationPercent,
-  situationQuiz,
   unitRandom,
   type SituationTurn,
 } from '../situations/engine';
 import type { SituationLevel, SituationOption, SituationScenario } from '../situations/types';
 import '../situationsPrototype.css';
 
-type Phase = 'pick' | 'talk' | 'quiz' | 'done';
+type Phase = 'pick' | 'talk' | 'done';
 
 let lineAudio: HTMLAudioElement | null = null;
 let speakSerial = 0;
@@ -106,15 +105,9 @@ function speakLine(text: string, audioKey: string, role: VoiceRole, onEnd: () =>
     if (lineAudio === audio) lineAudio = null;
     browserVoice(text, role, finish);
   };
-  void audio.play().catch((error: unknown) => {
+  void audio.play().catch(() => {
     if (lineAudio !== audio) return;
-    const name = error && typeof error === 'object' && 'name' in error ? String((error as { name?: string }).name) : '';
-    if (name === 'NotAllowedError' || name === 'AbortError') {
-      finish();
-      return;
-    }
-    lineAudio = null;
-    browserVoice(text, role, finish);
+    finish();
   });
 }
 
@@ -275,10 +268,21 @@ export function SituationsPage() {
     setReplyingId(null);
     if (nextEnding) {
       setEndingId(nextEnding.id);
-      setPhase('quiz');
+      setPhase('done');
       stopLine();
       setSpeaker(null);
       const percent = situationPercent(turns);
+      const correct = turns.filter((turn) => turn.quality === 'correct').length;
+      if (scenario.situationId === 'daily' && turns.length > 0) {
+        void completeDailySituation({
+          level: scenario.level,
+          endingId: nextEnding.id,
+          percent,
+          quizScore: correct,
+          quizTotal: turns.length,
+          missionAchieved: nextEnding.missionAchieved,
+        });
+      }
       void saveSituationCompletion({
         scenarioId: scenario.id,
         endingId: nextEnding.id,
@@ -372,26 +376,6 @@ export function SituationsPage() {
                 onLeave={() => { stopLine(); setPhase('pick'); }}
               />
             )}
-            {phase === 'quiz' && ending && (
-              <SituationQuiz
-                scenario={scenario}
-                turns={turns}
-                onAgain={() => (scenario.situationId === 'daily' ? openToday() : openScenario(scenario.id))}
-                onMenu={() => { stopLine(); setPhase('pick'); }}
-                onReview={() => setPhase('done')}
-                onScored={(quizScore, quizTotal) => {
-                  if (scenario.situationId !== 'daily' || !ending) return;
-                  void completeDailySituation({
-                    level: scenario.level,
-                    endingId: ending.id,
-                    percent: situationPercent(turns),
-                    quizScore,
-                    quizTotal,
-                    missionAchieved: ending.missionAchieved,
-                  });
-                }}
-              />
-            )}
             {phase === 'done' && ending && (
               <Summary
                 scenario={scenario}
@@ -427,6 +411,9 @@ function Selector({
   onPlay: (scenarioId: string) => void;
 }) {
   const cards = exampleCards();
+  const [exampleId, setExampleId] = useState('');
+  const [examplesOpen, setExamplesOpen] = useState(false);
+  const chosen = cards.find((card) => card.id === exampleId) ?? null;
   const ready = Boolean(today?.signedIn && today.situation && !today.finished);
   return (
     <div>
@@ -440,7 +427,7 @@ function Selector({
             type="button"
             aria-pressed={level === item}
             onClick={() => onLevel(item)}
-            className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold"
+            className={level === item ? 'situation-level is-selected px-3 py-2 text-sm font-bold' : 'situation-level px-3 py-2 text-sm font-bold'}
           >
             {item}
           </button>
@@ -456,39 +443,74 @@ function Selector({
           <p className="text-lg font-bold">{today.situation.title}</p>
           <p className="mt-1">{today.situation.mission}</p>
           {today.finished && (
-            <p className="mt-2">You finished today's situation. {today.finished.percent}% clear replies. Quiz {today.finished.quizScore}/{today.finished.quizTotal}.</p>
+            <p className="mt-2">You finished today's situation. {today.finished.quizScore} of {today.finished.quizTotal} replies were the clearest. {today.finished.missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}</p>
           )}
           {ready && <button type="button" onClick={onStart} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">Start</button>}
           {today.finished && <button type="button" onClick={onStart} className="mt-3 w-full border-2 border-slate-900 bg-white py-3 text-lg font-bold">See the visit</button>}
         </div>
       )}
       <h2 className="mt-6 text-xl font-bold">Examples</h2>
-      <ul className="mt-4 grid grid-cols-1 gap-3">
-        {cards.map((card) => (
-          <li key={card.id} className="situation-card p-3">
-            <img src={card.image} alt={card.imageAlt} className="h-28 w-full object-cover" />
-            <span className="mt-2 block text-lg font-bold">{card.title}</span>
-            <span className="block text-sm">{card.titleEs}</span>
-            <span className="mt-1 block text-sm">{card.mission}</span>
-            <span className="mt-2 flex flex-wrap gap-2">
-              {SITUATION_LEVELS.map((level) => {
-                const scenario = scenarioFor(card.id, level);
-                return (
+      <label className="mt-2 block text-sm font-bold" htmlFor="situation-examples">Choose an example</label>
+      <div className="situation-dropdown mt-1">
+        <button
+          id="situation-examples"
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={examplesOpen}
+          onClick={() => setExamplesOpen((open) => !open)}
+          className="situation-select"
+        >
+          <span>{chosen ? chosen.title : 'Choose an example'}</span>
+          <span aria-hidden="true">{examplesOpen ? '▴' : '▾'}</span>
+        </button>
+        {examplesOpen && (
+          <ul role="listbox" aria-label="Example situations" className="situation-menu">
+            {cards.map((card) => {
+              const playable = Boolean(scenarioFor(card.id, 'B1'));
+              return (
+                <li key={card.id} role="presentation">
                   <button
-                    key={level}
                     type="button"
-                    disabled={!scenario}
-                    onClick={scenario ? () => onPlay(scenario.id) : undefined}
-                    className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50"
+                    role="option"
+                    aria-selected={exampleId === card.id}
+                    onClick={() => {
+                      setExampleId(card.id);
+                      setExamplesOpen(false);
+                    }}
+                    className="situation-option"
                   >
-                    {scenario ? level : `${level} · Coming soon`}
+                    {card.title}{playable ? '' : ' · Coming soon'}
                   </button>
-                );
-              })}
-            </span>
-          </li>
-        ))}
-      </ul>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {chosen && (
+        <div className="situation-card mt-3 p-3">
+          <img src={chosen.image} alt={chosen.imageAlt} className="h-28 w-full object-cover" />
+          <span className="mt-2 block text-lg font-bold">{chosen.title}</span>
+          <span className="block text-sm">{chosen.titleEs}</span>
+          <span className="mt-1 block text-sm">{chosen.mission}</span>
+          <span className="mt-2 flex flex-wrap gap-2">
+            {SITUATION_LEVELS.map((item) => {
+              const scenario = scenarioFor(chosen.id, item);
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  disabled={!scenario}
+                  onClick={scenario ? () => onPlay(scenario.id) : undefined}
+                  className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50"
+                >
+                  {scenario ? item : `${item} · Coming soon`}
+                </button>
+              );
+            })}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -593,99 +615,9 @@ function Talk({
   );
 }
 
-function SituationQuiz({
-  scenario,
-  turns,
-  onAgain,
-  onMenu,
-  onReview,
-  onScored,
-}: {
-  scenario: SituationScenario;
-  turns: SituationTurn[];
-  onAgain: () => void;
-  onMenu: () => void;
-  onReview: () => void;
-  onScored?: (quizScore: number, quizTotal: number) => void;
-}) {
-  const questions = useMemo(() => situationQuiz(scenario, turns), [scenario, turns]);
-  const [index, setIndex] = useState(0);
-  const [picks, setPicks] = useState<string[]>([]);
-  const question = questions[index];
-  const picked = picks[index] ?? null;
-  const finished = questions.length > 0 && index >= questions.length;
-  const score = questions.reduce((sum, item, itemIndex) => {
-    const choice = item.choices.find((entry) => entry.id === picks[itemIndex]);
-    return sum + (choice?.correct ? 1 : 0);
-  }, 0);
-  if (!questions.length) {
-    return (
-      <div>
-        <BackButton onClick={onMenu} />
-        <h1 className="mt-2 text-2xl font-bold">Quiz</h1>
-        <p className="mt-2">This visit did not leave enough lines for a quiz.</p>
-        <button type="button" onClick={onAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Replay this situation</button>
-        <button type="button" onClick={onMenu} className="mt-2 w-full border-2 border-slate-900 bg-white py-2 font-bold">All situations</button>
-      </div>
-    );
-  }
-  if (finished || !question) {
-    return (
-      <div>
-        <BackButton onClick={onMenu} />
-        <h1 className="mt-2 text-2xl font-bold">Quiz score</h1>
-        <p className="mt-2 text-3xl font-bold">{score}/{questions.length}</p>
-        <p className="mt-2">You finished {scenario.title}. Replay the situation or go back to the list.</p>
-        <button type="button" onClick={onAgain} className="mt-4 w-full bg-blue-800 py-3 text-lg font-bold text-white">Replay this situation</button>
-        <button type="button" onClick={onMenu} className="mt-2 w-full border-2 border-slate-900 bg-white py-3 text-lg font-bold">All situations</button>
-        <button type="button" onClick={onReview} className="mt-2 w-full border-2 border-slate-900 bg-white py-3 font-bold">Review this visit</button>
-      </div>
-    );
-  }
-  return (
-    <div>
-      <BackButton onClick={onMenu} />
-      <p className="text-sm font-bold">Question {index + 1} of {questions.length}</p>
-      <h1 className="mt-2 text-xl font-bold">{question.prompt}</h1>
-      <div className="mt-3 flex flex-col gap-2">
-        {question.choices.map((choice) => {
-          const showCorrect = picked != null && choice.correct;
-          const showWrong = picked === choice.id && !choice.correct;
-          return (
-            <button
-              key={choice.id}
-              type="button"
-              disabled={picked != null}
-              data-quiz={showCorrect ? 'correct' : showWrong ? 'wrong' : undefined}
-              onClick={() => setPicks((current) => {
-                const next = [...current];
-                next[index] = choice.id;
-                return next;
-              })}
-              className="situation-choice flex items-start border-2 border-slate-900 bg-white px-3 py-3 text-left text-base font-semibold"
-            >
-              {(showCorrect || showWrong) && (
-                <span className="situation-mark" aria-hidden="true">{showCorrect ? '✓' : '✕'}</span>
-              )}
-              <span>{choice.text}</span>
-            </button>
-          );
-        })}
-      </div>
-      {picked && (
-        <button
-          type="button"
-          onClick={() => {
-            if (index + 1 === questions.length) onScored?.(score, questions.length);
-            setIndex((current) => current + 1);
-          }}
-          className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white"
-        >
-          {index + 1 === questions.length ? 'See score' : 'Next question'}
-        </button>
-      )}
-    </div>
-  );
+function betterReply(scenario: SituationScenario, turn: SituationTurn): string {
+  const node = scenario.nodes.find((item) => item.id === turn.nodeId);
+  return node?.options.find((item) => item.quality === 'correct')?.text ?? '';
 }
 
 function Summary({
@@ -712,20 +644,23 @@ function Summary({
   onMenu: () => void;
 }) {
   const mistakes = situationMistakes(turns);
+  const correct = turns.filter((turn) => turn.quality === 'correct').length;
   return (
     <div>
       <BackButton onClick={onMenu} />
-      <h1 className="mt-2 text-2xl font-bold">{endingTitle}</h1>
-      <p className="mt-2 text-3xl font-bold">{situationPercent(turns)}% clear replies</p>
+      <h1 className="mt-2 text-2xl font-bold">Mission evaluation</h1>
+      <p className="mt-1 text-lg font-bold">{endingTitle}</p>
+      <p className="mt-2 text-3xl font-bold">{correct} of {turns.length} replies were the clearest</p>
       <p className="mt-2 text-lg font-bold">{missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}</p>
       <p className="mt-1">{summary}</p>
-      <h2 className="mt-4 text-xl font-bold">What to repair</h2>
+      <h2 className="mt-4 text-xl font-bold">Steps to repair</h2>
       {mistakes.length === 0 ? <p className="mt-1">Every reply was the clearest one.</p> : (
-        <ol className="mt-2 list-decimal space-y-2 pl-5">
+        <ol className="mt-2 list-decimal space-y-3 pl-5">
           {mistakes.map((turn) => (
             <li key={`${turn.nodeId}-${turn.optionId}`}>
-              <p className="font-bold">{turn.text}</p>
-              <p>{turn.explanation}</p>
+              <p><span className="font-bold">You said:</span> {turn.text}</p>
+              <p className="mt-1"><span className="font-bold">A clearer reply:</span> {betterReply(scenario, turn)}</p>
+              <p className="mt-1">{turn.explanation}</p>
             </li>
           ))}
         </ol>
@@ -748,7 +683,11 @@ function Summary({
         {scenario.expressions.map((line) => <li key={line}>{line}</li>)}
       </ul>
       <p className="mt-4 text-sm">Writing and speaking are coming soon. Guided choices are the mode you just played.</p>
-      <button type="button" onClick={onAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Try this level again</button>
+      {scenario.situationId === 'daily' ? (
+        <p className="mt-3">Today's attempt is saved. One visit a day.</p>
+      ) : (
+        <button type="button" onClick={onAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Try this level again</button>
+      )}
       <button type="button" onClick={onMenu} className="mt-2 w-full border-2 border-slate-900 bg-white py-2 font-bold">All situations</button>
     </div>
   );
