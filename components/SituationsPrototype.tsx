@@ -5,6 +5,8 @@ import { DictionaryPopup, DefinedText } from './DefinedText';
 import { saveVocabularyWord } from '../vocabularyStore';
 import { getSupabase } from '../auth';
 import { exampleCards, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from '../situations/catalog';
+import { adventureById, adventureFor } from '../situations/adventures';
+import { SituationAdventure } from './SituationAdventure';
 import { saveSituationCompletion } from '../situationsStore';
 import { completeDailySituation, loadDailySituation, type DailySituationView } from '../dailySituationClient';
 import {
@@ -21,7 +23,7 @@ import {
 import type { SituationLevel, SituationOption, SituationScenario } from '../situations/types';
 import '../situationsPrototype.css';
 
-type Phase = 'pick' | 'talk' | 'done';
+type Phase = 'pick' | 'talk' | 'done' | 'adventure';
 
 let lineAudio: HTMLAudioElement | null = null;
 let speakSerial = 0;
@@ -142,6 +144,7 @@ export function SituationsPage() {
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [stepSeed, setStepSeed] = useState(1);
   const [todayLevel, setTodayLevel] = useState<SituationLevel>('B1');
+  const [adventureId, setAdventureId] = useState<string | null>(null);
   const [today, setToday] = useState<DailySituationView | null>(null);
   const [dailyPlay, setDailyPlay] = useState<SituationScenario | null>(null);
   const catalogScenario = useMemo(
@@ -351,6 +354,13 @@ export function SituationsPage() {
                 onLevel={setTodayLevel}
                 onStart={openToday}
                 onPlay={openScenario}
+                onPlayAdventure={(id) => { stopLine(); setAdventureId(id); setPhase('adventure'); }}
+              />
+            )}
+            {phase === 'adventure' && adventureId && adventureById(adventureId) && (
+              <SituationAdventure
+                adventure={adventureById(adventureId)!}
+                onLeave={() => { setPhase('pick'); }}
               />
             )}
             {phase === 'talk' && node && (
@@ -403,12 +413,14 @@ function Selector({
   onLevel,
   onStart,
   onPlay,
+  onPlayAdventure,
 }: {
   today: DailySituationView | null;
   level: SituationLevel;
   onLevel: (level: SituationLevel) => void;
   onStart: () => void;
   onPlay: (scenarioId: string) => void;
+  onPlayAdventure: (adventureId: string) => void;
 }) {
   const cards = exampleCards();
   const [exampleId, setExampleId] = useState('');
@@ -466,7 +478,7 @@ function Selector({
         {examplesOpen && (
           <ul role="listbox" aria-label="Example situations" className="situation-menu">
             {cards.map((card) => {
-              const playable = Boolean(scenarioFor(card.id, 'B1'));
+              const playable = Boolean(adventureFor(card.id, 'B1') || scenarioFor(card.id, 'B1'));
               return (
                 <li key={card.id} role="presentation">
                   <button
@@ -495,16 +507,18 @@ function Selector({
           <span className="mt-1 block text-sm">{chosen.mission}</span>
           <span className="mt-2 flex flex-wrap gap-2">
             {SITUATION_LEVELS.map((item) => {
-              const scenario = scenarioFor(chosen.id, item);
+              const adventure = adventureFor(chosen.id, item);
+              const scenario = adventure ? null : scenarioFor(chosen.id, item);
+              const readyLevel = Boolean(adventure || scenario);
               return (
                 <button
                   key={item}
                   type="button"
-                  disabled={!scenario}
-                  onClick={scenario ? () => onPlay(scenario.id) : undefined}
+                  disabled={!readyLevel}
+                  onClick={adventure ? () => onPlayAdventure(adventure.id) : scenario ? () => onPlay(scenario.id) : undefined}
                   className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50"
                 >
-                  {scenario ? item : `${item} · Coming soon`}
+                  {readyLevel ? item : `${item} · Coming soon`}
                 </button>
               );
             })}
