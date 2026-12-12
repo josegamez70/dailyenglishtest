@@ -39,24 +39,62 @@ export function dailyAvoidWindow(day: string): string[] {
   return freshWindow(day);
 }
 
-function mix(value: string): number {
-  let hash = 0;
-  for (const char of value) hash = (Math.imul(hash, 33) + char.charCodeAt(0)) >>> 0;
-  return hash;
+export type PastDailyAdventure = {
+  day: string;
+  level: SituationLevel;
+  title: string;
+  placeId: string;
+  adventure: Adventure;
+  clips: Record<string, string>;
+};
+
+/** Adventure rows from earlier days. Today's visit and older straight-line rows stay out. */
+export function pastDailyAdventures(
+  rows: readonly { madrid_day?: string; level?: string; payload?: unknown }[],
+  today: string,
+): PastDailyAdventure[] {
+  const items: PastDailyAdventure[] = [];
+  for (const row of rows) {
+    const day = String(row.madrid_day ?? '').slice(0, 10);
+    const level = row.level === 'B1' || row.level === 'B2' || row.level === 'C1' ? row.level : null;
+    if (!day || !level || day >= today) continue;
+    const payload = row.payload && typeof row.payload === 'object' ? row.payload as Record<string, unknown> : {};
+    if (payload.format !== 'adventure' || !payload.adventure || typeof payload.adventure !== 'object') continue;
+    const adventure = payload.adventure as Adventure;
+    const clips = payload.clips && typeof payload.clips === 'object' ? payload.clips as Record<string, string> : {};
+    items.push({
+      day,
+      level,
+      title: adventure.title || 'Situation',
+      placeId: typeof payload.placeId === 'string' ? payload.placeId : adventure.situationId,
+      adventure,
+      clips,
+    });
+  }
+  return items.sort((left, right) => right.day.localeCompare(left.day) || left.level.localeCompare(right.level));
+}
+
+export function pastAdventureLabel(entry: PastDailyAdventure): string {
+  const [year, month, date] = entry.day.split('-');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const name = months[Number(month) - 1] ?? month;
+  return `${Number(date)} ${name} ${year} · ${entry.title} · ${entry.level}`;
 }
 
 /**
- * A place that is not an example, and not already used by another level today.
+ * A random place that is not an example, and not already used by another level today.
  * This level's own places from the last 60 days are skipped while another
  * place is free. Nine places cannot cover sixty days, so a full window falls
- * back to any place that is still free today.
+ * back to any place that is still free today. The saved row keeps the choice.
  */
 export function chooseDailyPlace(
   day: string,
   level: string,
   recentPlaces: readonly string[],
   takenToday: readonly string[] = [],
+  random: () => number = Math.random,
 ) {
+  if (!day || !level) return null;
   const cards = dailyPlaceCards();
   const today = new Set(takenToday.map(freshKey));
   const freeToday = cards.filter((card) => !today.has(freshKey(card.id)) && !today.has(freshKey(card.title)));
@@ -65,7 +103,9 @@ export function chooseDailyPlace(
   const used = new Set(recentPlaces.map(freshKey));
   const open = pool.filter((card) => !used.has(freshKey(card.id)) && !used.has(freshKey(card.title)));
   const choices = open.length ? open : pool;
-  return choices[mix(`${day}|${level}|place`) % choices.length] ?? null;
+  const roll = random();
+  const index = Math.min(choices.length - 1, Math.max(0, Math.floor((Number.isFinite(roll) ? roll : 0) * choices.length)));
+  return choices[index] ?? null;
 }
 
 export function situationVoices(gender: 'female' | 'male'): { interlocutor: string; learner: string } {

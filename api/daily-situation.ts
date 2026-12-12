@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
 import { DAILY_ADVENTURE_REHEARSAL_DAY } from '../dailyAdventure.ts';
-import { dailyClipList, withPlacePhotos } from '../dailySituation.ts';
+import { dailyClipList, pastDailyAdventures, withPlacePhotos } from '../dailySituation.ts';
 import { audioLockFresh, ensureDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';
@@ -90,6 +90,20 @@ export default async (req: Request) => {
   const rehearsal = body.day === DAILY_ADVENTURE_REHEARSAL_DAY && previewHost(req);
   const day = rehearsal ? DAILY_ADVENTURE_REHEARSAL_DAY : todayMadrid();
   const level = levelOf(body.level);
+
+  if (body.action === 'archive') {
+    const today = todayMadrid();
+    const result = await admin
+      .from('daily_situations')
+      .select('madrid_day, level, payload')
+      .eq('source', 'generated')
+      .lt('madrid_day', today)
+      .order('madrid_day', { ascending: false })
+      .limit(120);
+    if (result.error) return json(200, { ok: false, signedIn: true, missing: bankUnavailable(result.error), archive: [] });
+    const rows = Array.isArray(result.data) ? result.data as { madrid_day?: string; level?: string; payload?: unknown }[] : [];
+    return json(200, { ok: true, signedIn: true, missing: false, archive: pastDailyAdventures(rows, today) });
+  }
 
   if (body.action === 'rehearse') {
     if (!rehearsal) return json(200, { ok: false, message: 'Rehearsal is only available on a deploy preview.' });

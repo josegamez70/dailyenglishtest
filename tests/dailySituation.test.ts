@@ -7,6 +7,8 @@ import {
   DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
   chooseDailyPlace,
+  pastDailyAdventures,
+  pastAdventureLabel,
   dailyPlaceCards,
   dailySituationProblems,
   dailySituationPrompt,
@@ -312,4 +314,17 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
     complete: async () => raw,
   });
   assert.equal(generated.ok && generated.format, 'adventure');
+  const first = dailyPlaceCards()[0];
+  assert.equal(chooseDailyPlace(DAY, 'B1', [], [], () => 0)?.id, first.id);
+  const other = chooseDailyPlace(DAY, 'B2', [], [first.id], () => 0);
+  assert.notEqual(other?.id, first.id);
+  const kept = pastDailyAdventures([
+    { madrid_day: '2026-12-11', level: 'B1', payload: { format: 'linear', scenario: { title: 'Old' } } },
+    { madrid_day: '2026-12-12', level: 'B1', payload: { format: 'adventure', placeId: 'pharmacy', adventure: parsed.adventure, clips: { a: 'https://example.test/a.mp3' } } },
+    { madrid_day: DAY, level: 'C1', payload: { format: 'adventure', adventure: parsed.adventure } },
+  ], '2026-12-13');
+  assert.equal(kept.length, 2);
+  assert.equal(kept[0]?.day, '2026-12-12');
+  assert.equal(kept[1]?.day, '2026-12-11');
+  assert.equal(pastAdventureLabel(kept[0]!), '12 Dec 2026 · At the Hotel · B1');
 });
