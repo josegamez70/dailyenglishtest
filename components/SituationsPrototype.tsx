@@ -644,30 +644,14 @@ function Selector({
             {SITUATION_LEVELS.map((item) => {
               const adventure = adventureFor(chosen.id, item);
               const scenario = scenarioFor(chosen.id, item);
-              if (adventure && scenario) {
-                return (
-                  <span key={item} className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => onPlay(scenario.id)} className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold">{item} Guiado</button>
-                    <button type="button" onClick={() => onPlayAdventure(adventure.id)} className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold">{item} Aventura</button>
-                  </span>
-                );
-              }
-              const readyLevel = Boolean(adventure || scenario);
               return (
-                <button
-                  key={item}
-                  type="button"
-                  disabled={!readyLevel}
-                  onClick={adventure ? () => onPlayAdventure(adventure.id) : scenario ? () => onPlay(scenario.id) : undefined}
-                  className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50"
-                >
-                  {readyLevel ? item : `${item} · Coming soon`}
-                </button>
+                <span key={item} className="flex flex-wrap gap-2">
+                  <button type="button" disabled={!scenario} onClick={() => scenario && onPlay(scenario.id)} className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50">{item} Guiado</button>
+                  <button type="button" disabled={!adventure} onClick={() => adventure && onPlayAdventure(adventure.id)} className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50">{item} Aventura</button>
+                </span>
               );
             })}
-            {SITUATION_LEVELS.some((item) => adventureFor(chosen.id, item) && scenarioFor(chosen.id, item)) && (
-              <span className="basis-full text-sm">{GUIDED_BLURB} {ADVENTURE_BLURB}</span>
-            )}
+            <span className="basis-full text-sm">{GUIDED_BLURB} {ADVENTURE_BLURB}</span>
           </span>
         </div>
       )}

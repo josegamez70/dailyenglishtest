@@ -5,7 +5,7 @@ import { adventureCharacters, adventureClips, checkAdventure } from '../situatio
 import { ADVENTURES } from '../situations/adventures/index.ts';
 
 test('hospital and airport adventures are complete conversations', () => {
-  assert.equal(ADVENTURES.length, 6);
+  assert.equal(ADVENTURES.length, 36);
   let characters = 0;
   for (const adventure of ADVENTURES) {
     const issues = checkAdventure(adventure);
@@ -17,9 +17,11 @@ test('hospital and airport adventures are complete conversations', () => {
   assert.equal(characters > 0, true);
 });
 
-test('the adventure player is only wired for hospital and airport', () => {
+test('every example can open Guiado or Aventura', () => {
   const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   const player = readFileSync(new URL('../components/SituationAdventure.tsx', import.meta.url), 'utf8');
+  assert.match(page, /Guiado/);
+  assert.match(page, /Aventura/);
   assert.match(page, /adventureFor/);
   assert.match(page, /SituationAdventure/);
   assert.match(page, /completeDailySituation/);

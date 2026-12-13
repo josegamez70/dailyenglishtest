@@ -5,6 +5,7 @@ import { RESTAURANT_B1 } from './restaurant.ts';
 import { RESTAURANT_B2, RESTAURANT_C1 } from './restaurantLevels.ts';
 import { AIRPORT_B1 } from './airport.ts';
 import { AIRPORT_B2, AIRPORT_C1 } from './airportLevels.ts';
+import { EXAMPLE_SCENARIOS } from './examplePack.ts';
 import type { SituationScenario } from './types.ts';
 
 export const SITUATION_SCENARIOS: SituationScenario[] = [
@@ -17,6 +18,7 @@ export const SITUATION_SCENARIOS: SituationScenario[] = [
   AIRPORT_B1,
   AIRPORT_B2,
   AIRPORT_C1,
+  ...EXAMPLE_SCENARIOS,
 ];
 
 export const SITUATION_LEVELS: SituationLevel[] = ['B1', 'B2', 'C1'];
