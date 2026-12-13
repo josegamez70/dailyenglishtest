@@ -55,8 +55,8 @@ export const handler = async (event: HandlerEvent) => {
       day,
       level,
       apiKey,
-      attempts: 3,
-      deadline: Date.now() + 90000,
+      attempts: 4,
+      deadline: Date.now() + 150000,
     });
     console.log(JSON.stringify({
       dailySituation: 'background',
@@ -83,7 +83,7 @@ export const handler = async (event: HandlerEvent) => {
       admin,
       env,
       situation,
-      maxClips: situation.adventure ? 48 : DAILY_SITUATION_AUDIO_CHUNK,
+      maxClips: situation.adventure && situation.scenario ? 56 : situation.adventure ? 48 : DAILY_SITUATION_AUDIO_CHUNK,
     });
     recorded += result.recorded;
     if (result.recorded === 0) await clearAudioStarted(admin, situation);

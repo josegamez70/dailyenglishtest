@@ -356,6 +356,8 @@ export function dailyAdventurePrompt(input: {
   day?: string;
   avoidMissions: readonly string[];
   problems?: readonly string[];
+  /** The guided script's mission, so both formats are the same visit. */
+  sameVisit?: string;
 }): string {
   const plan = placePlan(input.placeId || '');
   const learner = dailyLearnerName(input.day || 'today', input.level);
@@ -384,6 +386,7 @@ export function dailyAdventurePrompt(input: {
   const objectiveJson = plan.objectives.map((item) => `{"id":"${item.id}","text":"REPLACE"${item.main ? ',"main":true' : ''}}`).join(',');
   return `Write one branching English conversation for a learner at ${input.level}. ${tone}
 The place is ${input.placeTitle}. The staff member is a woman, a ${plan.role}. The visit is about: ${input.placeMission}
+${input.sameVisit ? `This is the same visit as the guided conversation. Keep this mission: ${input.sameVisit}` : ''}
 The learner's name is ${learner}. Write that name in at least one learner option. Never write brackets, [Your Name], braces, or any template placeholder.
 Do not set it in a bank, a restaurant, or an airport.
 ${care}

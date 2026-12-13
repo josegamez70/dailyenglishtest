@@ -5,6 +5,7 @@ import { generateLessonJson } from './api/generate.ts';
 import {
   generateDailySituation,
   type DailyAttempt,
+  type DailyFormat,
 } from './dailySituation.ts';
 import type { Adventure } from './situations/adventure.ts';
 import type { SituationLevel, SituationScenario } from './situations/types.ts';
@@ -13,7 +14,7 @@ export type StoredDailySituation = {
   day: string;
   level: SituationLevel;
   source: 'generated' | 'skipped';
-  format: 'adventure' | 'linear';
+  format: DailyFormat;
   scenario: SituationScenario | null;
   adventure: Adventure | null;
   placeId: string;
@@ -38,16 +39,15 @@ export function storedDailySituation(day: string, level: SituationLevel, row: Ro
   if (!row || (row.source !== 'generated' && row.source !== 'skipped')) return null;
   const payload = payloadOf(row.payload);
   const scenario = payload.scenario && typeof payload.scenario === 'object' ? payload.scenario as SituationScenario : null;
-  const adventure = payload.format === 'adventure' && payload.adventure && typeof payload.adventure === 'object'
-    ? payload.adventure as Adventure
-    : null;
+  const adventure = payload.adventure && typeof payload.adventure === 'object' ? payload.adventure as Adventure : null;
   const clips = payload.clips && typeof payload.clips === 'object' ? payload.clips as Record<string, string> : {};
+  const format: DailyFormat = scenario && adventure ? 'both' : adventure ? 'adventure' : 'linear';
   return {
     day,
     level,
     source: row.source,
-    format: adventure ? 'adventure' : 'linear',
-    scenario: row.source === 'generated' && !adventure ? scenario : null,
+    format,
+    scenario: row.source === 'generated' ? scenario : null,
     adventure: row.source === 'generated' ? adventure : null,
     placeId: typeof payload.placeId === 'string' ? payload.placeId : '',
     clips,
@@ -106,6 +106,8 @@ async function recentStored(admin: SupabaseClient, day: string, level: string): 
     places.push(placeId);
     const scenario = payload.scenario && typeof payload.scenario === 'object' ? payload.scenario as { mission?: unknown } : null;
     if (typeof scenario?.mission === 'string') missions.push(scenario.mission);
+    const adventure = payload.adventure && typeof payload.adventure === 'object' ? payload.adventure as { briefing?: unknown } : null;
+    if (typeof adventure?.briefing === 'string') missions.push(adventure.briefing);
   }
   return { places, takenToday, missions };
 }
@@ -160,18 +162,25 @@ export async function ensureDailySituation(input: {
       attempts: generated.attempts,
     };
   }
-  const adventure = generated.format === 'adventure' ? generated.adventure : null;
-  const payload = adventure
-    ? { format: 'adventure', version: 1, placeId: generated.placeId, adventure, clips: {}, audioStartedAt: null }
-    : { format: 'linear', placeId: generated.placeId, scenario: generated.scenario, clips: {}, audioStartedAt: null };
+  const adventure = generated.adventure;
+  const scenario = generated.scenario;
+  const payload = {
+    format: generated.format,
+    version: 1,
+    placeId: generated.placeId,
+    ...(scenario ? { scenario } : {}),
+    ...(adventure ? { adventure } : {}),
+    clips: {},
+    audioStartedAt: null,
+  };
   await save(input.admin, input.day, input.level, 'generated', payload);
   return {
     situation: {
       day: input.day,
       level: input.level,
       source: 'generated',
-      format: adventure ? 'adventure' : 'linear',
-      scenario: adventure ? null : generated.scenario,
+      format: generated.format,
+      scenario,
       adventure,
       placeId: generated.placeId,
       clips: {},

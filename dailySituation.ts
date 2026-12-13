@@ -91,17 +91,24 @@ export function situationClips(scenario: SituationScenario): { key: string; text
   return clips;
 }
 
-/** Adventure visits always use Ava for the desk and Andrew for the learner. */
+/** Guided clips first, then the adventure. Keys do not overlap, so one map holds both. */
 export function dailyClipList(input: { scenario?: SituationScenario | null; adventure?: Adventure | null }): { key: string; text: string; voice: string }[] {
-  if (input.adventure) {
-    return adventureClips(input.adventure).map((clip) => ({
-      key: clip.key,
-      text: clip.text,
-      voice: clip.voice === 'learner' ? AZURE_VOICE_MALE : AZURE_VOICE_FEMALE,
-    }));
+  const clips: { key: string; text: string; voice: string }[] = [];
+  const seen = new Set<string>();
+  const add = (key: string, text: string, voice: string) => {
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    clips.push({ key, text, voice });
+  };
+  if (input.scenario) {
+    for (const clip of situationClips(input.scenario)) add(clip.key, clip.text, clip.voice);
   }
-  if (input.scenario) return situationClips(input.scenario);
-  return [];
+  if (input.adventure) {
+    for (const clip of adventureClips(input.adventure)) {
+      add(clip.key, clip.text, clip.voice === 'learner' ? AZURE_VOICE_MALE : AZURE_VOICE_FEMALE);
+    }
+  }
+  return clips;
 }
 
 export function spokenCharacters(scenario: SituationScenario): number {
@@ -406,14 +413,23 @@ export function dailySituationProblems(scenario: SituationScenario, input: {
   return problems;
 }
 
+export type DailyFormat = 'both' | 'adventure' | 'linear';
+
 export type DailyGeneration = {
   ok: true;
-  format: 'adventure' | 'linear';
+  format: DailyFormat;
   adventure: Adventure | null;
   scenario: SituationScenario | null;
   placeId: string;
   attempts: DailyAttempt[];
 } | { ok: false; problems: string[]; attempts: DailyAttempt[] };
+
+/** One model call stays on the guided script. More calls split between the guided script and the tree. */
+export function dailyAttemptSplit(attempts: number): { linear: number; adventure: number } {
+  if (attempts <= 1) return { linear: 1, adventure: 0 };
+  const adventure = Math.floor(attempts / 2);
+  return { linear: attempts - adventure, adventure };
+}
 
 export async function generateDailySituation(input: {
   level: SituationLevel;
@@ -426,58 +442,70 @@ export async function generateDailySituation(input: {
 }): Promise<DailyGeneration> {
   const place = chooseDailyPlace(input.day, input.level, input.recentPlaces, input.takenToday ?? []);
   if (!place) return { ok: false, problems: ['place'], attempts: [] };
-  const attempts = input.attempts ?? DAILY_SITUATION_ATTEMPTS;
+  const split = dailyAttemptSplit(input.attempts ?? DAILY_SITUATION_ATTEMPTS);
   const tried: DailyAttempt[] = [];
-  let problems: string[] = [];
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const fallback = attempt === attempts - 1;
-    let raw = '';
+  const context = {
+    day: input.day,
+    level: input.level,
+    placeId: place.id,
+    avoidMissions: input.avoidMissions,
+  };
+  let scenario: SituationScenario | null = null;
+  let adventure: Adventure | null = null;
+  let linearProblems: string[] = [];
+  let adventureProblems: string[] = [];
+  const note = (ok: boolean, problems: string[]) => {
+    tried.push({ attempt: tried.length + 1, ok, problems });
+  };
+  for (let index = 0; index < split.linear && !scenario; index += 1) {
     try {
-      raw = await input.complete(fallback
-        ? dailySituationPrompt({
-          level: input.level,
-          placeTitle: place.title,
-          placeMission: place.mission,
-          avoidMissions: [...input.avoidMissions, ...problems],
-        })
-        : dailyAdventurePrompt({
-          level: input.level,
-          day: input.day,
-          placeId: place.id,
-          placeTitle: place.title,
-          placeMission: place.mission,
-          avoidMissions: input.avoidMissions,
-          problems,
-        }));
-    } catch {
-      problems = ['model'];
-      tried.push({ attempt: attempt + 1, ok: false, problems });
-      continue;
-    }
-    const context = {
-      day: input.day,
-      level: input.level,
-      placeId: place.id,
-      avoidMissions: input.avoidMissions,
-    };
-    if (!fallback) {
-      const adventure = parseDailyAdventure(raw, context);
-      if (adventure.adventure) {
-        tried.push({ attempt: attempt + 1, ok: true, problems: [] });
-        return { ok: true, format: 'adventure', adventure: adventure.adventure, scenario: null, placeId: place.id, attempts: tried };
+      const raw = await input.complete(dailySituationPrompt({
+        level: input.level,
+        placeTitle: place.title,
+        placeMission: place.mission,
+        avoidMissions: [...input.avoidMissions, ...linearProblems],
+      }));
+      const parsed = parseDailySituation(raw, context);
+      if (parsed.scenario) {
+        scenario = parsed.scenario;
+        note(true, []);
+      } else {
+        linearProblems = parsed.problems.slice(0, 8);
+        note(false, linearProblems);
       }
-      problems = adventure.problems.slice(0, 8);
-      tried.push({ attempt: attempt + 1, ok: false, problems });
-      continue;
+    } catch {
+      linearProblems = ['model'];
+      note(false, linearProblems);
     }
-    const parsed = parseDailySituation(raw, context);
-    if (!parsed.scenario) {
-      problems = (fallback ? parsed.problems : problems).slice(0, 8);
-      tried.push({ attempt: attempt + 1, ok: false, problems });
-      continue;
-    }
-    tried.push({ attempt: attempt + 1, ok: true, problems: [] });
-    return { ok: true, format: 'linear', adventure: null, scenario: parsed.scenario, placeId: place.id, attempts: tried };
   }
-  return { ok: false, problems, attempts: tried };
+  for (let index = 0; index < split.adventure && !adventure; index += 1) {
+    try {
+      const raw = await input.complete(dailyAdventurePrompt({
+        level: input.level,
+        day: input.day,
+        placeId: place.id,
+        placeTitle: place.title,
+        placeMission: scenario?.mission || place.mission,
+        sameVisit: scenario?.mission,
+        avoidMissions: input.avoidMissions,
+        problems: adventureProblems,
+      }));
+      const parsed = parseDailyAdventure(raw, context);
+      if (parsed.adventure) {
+        adventure = parsed.adventure;
+        note(true, []);
+      } else {
+        adventureProblems = parsed.problems.slice(0, 8);
+        note(false, adventureProblems);
+      }
+    } catch {
+      adventureProblems = ['model'];
+      note(false, adventureProblems);
+    }
+  }
+  if (!scenario && !adventure) {
+    return { ok: false, problems: [...linearProblems, ...adventureProblems].slice(0, 8), attempts: tried };
+  }
+  const format: DailyFormat = scenario && adventure ? 'both' : adventure ? 'adventure' : 'linear';
+  return { ok: true, format, adventure, scenario, placeId: place.id, attempts: tried };
 }

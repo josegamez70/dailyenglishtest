@@ -21,7 +21,7 @@ export type DailySituationView = {
   situation: SituationScenario | null;
   adventure?: Adventure | null;
   clips?: Record<string, string>;
-  format?: 'adventure' | 'linear';
+  format?: 'both' | 'adventure' | 'linear';
   rehearse?: string;
   archive?: PastDailyAdventure[];
   finished: DailyFinish | null;
@@ -52,8 +52,8 @@ export function loadDailySituation(level: SituationLevel, day?: string): Promise
   return postSituation({ action: 'load', level, ...(day ? { day } : {}) });
 }
 
-export function rehearseDailySituation(level: SituationLevel): Promise<DailySituationView> {
-  return postSituation({ action: 'rehearse', level, day: '2099-01-15' });
+export function rehearseDailySituation(level: SituationLevel, day = '2099-01-15'): Promise<DailySituationView> {
+  return postSituation({ action: 'rehearse', level, day });
 }
 
 export async function loadDailyArchive(): Promise<PastDailyAdventure[]> {

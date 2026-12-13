@@ -232,7 +232,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(schedule, /5 22,23 \* \* \*/);
   assert.match(schedule, /madridMidnightHour/);
   assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
-  assert.match(background, /attempts: 3/);
+  assert.match(background, /attempts: 4/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
   assert.match(background, /DAILY_SITUATION_AUDIO_CHUNK/);
@@ -249,6 +249,9 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(client.includes('AZURE_SPEECH_KEY'), false);
   assert.match(api, /ensureDailySituation/);
   assert.match(page, /Today's situation/);
+  assert.match(page, /Guiado/);
+  assert.match(page, /Aventura/);
+  assert.match(page, /scoreDaily/);
   assert.match(page, /Examples/);
   assert.match(page, /<BackButton /);
   assert.match(sql, /create table if not exists public\.daily_situations/);
@@ -262,6 +265,8 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(api, /isDailyRehearsalDay/);
   const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
   assert.match(store, /\.order\('madrid_day', \{ ascending: false \}\)/);
+  assert.match(store, /scenario && adventure \? 'both'/);
+  assert.match(store, /scenario: row\.source === 'generated' \? scenario : null/);
 });
 
 test('a daily adventure tree validates and stays inside the free Azure allowance', async () => {
@@ -336,6 +341,28 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
     complete: async () => raw,
   });
   assert.equal(generated.ok && generated.format, 'adventure');
+  const guided = parseDailySituation(sampleRaw(), { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
+  assert.ok(guided.scenario);
+  const bothClips = dailyClipList({ scenario: guided.scenario, adventure: parsed.adventure });
+  assert.equal(bothClips.length, 24 + clips.length);
+  let call = 0;
+  const both = await generateDailySituation({
+    level: 'B1',
+    day: '2099-01-15',
+    recentPlaces: [],
+    avoidMissions: [],
+    attempts: 4,
+    complete: async (prompt) => {
+      call += 1;
+      return prompt.includes('REPLACE') ? raw : sampleRaw();
+    },
+  });
+  assert.equal(both.ok && both.format, 'both');
+  assert.equal(call, 2);
+  if (both.ok) {
+    assert.equal(both.scenario?.situationId, 'daily');
+    assert.equal(both.adventure?.situationId, both.placeId);
+  }
   const first = dailyPlaceCards()[0];
   assert.equal(chooseDailyPlace(DAY, 'B1', [], [], () => 0)?.id, first.id);
   const other = chooseDailyPlace(DAY, 'B2', [], [first.id], () => 0);
