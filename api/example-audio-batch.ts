@@ -4,7 +4,7 @@ import { situationLineSsml } from '../dailySituation.ts';
 import { freshExampleClips } from '../situations/examplePack.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 
-const GAP_MS = 3200;
+const GAP_MS = 250;
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -45,6 +45,7 @@ export default async (req: Request) => {
       region,
       ssml: speech.ssml,
       spokenCharacters: speech.spokenCharacters,
+      maxAttempts: 2,
     });
     if (!audio.ok) return json(200, { ok: false, offset, total: clips.length, saved, status: audio.status });
     const path = `example-build/${clip.folder}/${clip.key}.mp3`;
