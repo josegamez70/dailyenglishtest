@@ -176,7 +176,7 @@ export default async (req: Request) => {
   let audioJob: 'accepted' | 'skipped' | 'failed' | 'waiting' = 'waiting';
   if (situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
     // Accept the job only. The lock is written when recording actually starts.
-    audioJob = await startDailySituationJob(env, req.url, level);
+    audioJob = await startDailySituationJob(env, req.url, level, rehearsalDay);
   }
   const done = finished.attempt;
   return json(200, {

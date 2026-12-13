@@ -148,44 +148,29 @@ export function placePlan(placeId: string): PlacePlan {
 }
 
 function shape(level: SituationLevel): NodeShape[] {
+  // Three different graphs. Shortest path is 6 turns, longest stays under 10.
+  // B1: ask first, then an obvious hitch that is also the listening turn.
+  // B2: settle the request, then a separate change, then a listening plan.
+  // C1: the change arrives before the terms, and the listening turn comes after.
   if (level === 'C1') {
     return [
       { id: 'arrive', timeout: 1, options: [
         { quality: 'optimal', next: 'twist', sets: ['main'] },
         { quality: 'acceptable', next: 'aim' },
-        { quality: 'needs-clarification', next: 'aim' },
       ] },
       { id: 'aim', timeout: 0, options: [
-        { quality: 'optimal', next: 'twist', sets: ['main'] },
-        { quality: 'acceptable', next: 'aim-clear' },
-      ] },
-      { id: 'aim-clear', timeout: 0, options: [
         { quality: 'optimal', next: 'twist', sets: ['main'] },
         { quality: 'acceptable', next: 'twist', sets: ['main'] },
       ] },
       { id: 'twist', timeout: 1, complication: true, options: [
         { quality: 'optimal', next: 'terms' },
-        { quality: 'acceptable', next: 'twist-talk' },
         { quality: 'needs-clarification', next: 'twist-talk' },
       ] },
       { id: 'twist-talk', timeout: 0, options: [
         { quality: 'optimal', next: 'terms', sets: ['extra'] },
-        { quality: 'acceptable', next: 'hard-step' },
+        { quality: 'acceptable', next: 'terms' },
       ] },
-      { id: 'hard-step', timeout: 0, options: [
-        { quality: 'optimal', next: 'hard-note' },
-        { quality: 'acceptable', next: 'hard-note' },
-      ] },
-      { id: 'hard-note', timeout: 0, options: [
-        { quality: 'optimal', next: 'close-hard' },
-        { quality: 'acceptable', next: 'close-hard' },
-      ] },
-      { id: 'terms', timeout: 1, options: [
-        { quality: 'optimal', next: 'agree', sets: ['extra'] },
-        { quality: 'acceptable', next: 'agree', sets: ['extra'] },
-        { quality: 'ineffective', next: 'terms-fix' },
-      ] },
-      { id: 'terms-fix', timeout: 0, options: [
+      { id: 'terms', timeout: 0, options: [
         { quality: 'optimal', next: 'agree', sets: ['extra'] },
         { quality: 'acceptable', next: 'agree', sets: ['extra'] },
       ] },
@@ -202,7 +187,6 @@ function shape(level: SituationLevel): NodeShape[] {
         { quality: 'acceptable', next: 'partial' },
       ] },
       { id: 'close-hard', timeout: 1, options: [
-        { quality: 'optimal', next: 'done', sets: ['finish'] },
         { quality: 'acceptable', next: 'partial', sets: ['finish'] },
         { quality: 'ineffective', next: 'failed' },
       ] },
@@ -213,37 +197,22 @@ function shape(level: SituationLevel): NodeShape[] {
       { id: 'greet', timeout: 1, options: [
         { quality: 'optimal', next: 'book', sets: ['main'] },
         { quality: 'acceptable', next: 'which' },
-        { quality: 'needs-clarification', next: 'which' },
       ] },
       { id: 'which', timeout: 0, options: [
         { quality: 'optimal', next: 'book', sets: ['main'] },
-        { quality: 'acceptable', next: 'which-more' },
-      ] },
-      { id: 'which-more', timeout: 0, options: [
-        { quality: 'optimal', next: 'book', sets: ['main'] },
         { quality: 'acceptable', next: 'book', sets: ['main'] },
       ] },
-      { id: 'book', timeout: 1, options: [
-        { quality: 'optimal', next: 'change', sets: ['extra'] },
-        { quality: 'acceptable', next: 'change', sets: ['extra'] },
-        { quality: 'ineffective', next: 'book-fix' },
-      ] },
-      { id: 'book-fix', timeout: 0, options: [
+      { id: 'book', timeout: 0, options: [
         { quality: 'optimal', next: 'change', sets: ['extra'] },
         { quality: 'acceptable', next: 'change', sets: ['extra'] },
       ] },
       { id: 'change', timeout: 1, complication: true, options: [
         { quality: 'optimal', next: 'plan' },
-        { quality: 'acceptable', next: 'change-help' },
         { quality: 'needs-clarification', next: 'change-help' },
       ] },
       { id: 'change-help', timeout: 0, options: [
         { quality: 'optimal', next: 'plan', sets: ['finish'] },
-        { quality: 'acceptable', next: 'late-step' },
-      ] },
-      { id: 'late-step', timeout: 0, options: [
-        { quality: 'optimal', next: 'wrap-late' },
-        { quality: 'acceptable', next: 'wrap-late' },
+        { quality: 'acceptable', next: 'plan' },
       ] },
       { id: 'plan', timeout: 0, listening: true, options: [
         { quality: 'optimal', next: 'note' },
@@ -258,7 +227,6 @@ function shape(level: SituationLevel): NodeShape[] {
         { quality: 'acceptable', next: 'partial' },
       ] },
       { id: 'wrap-late', timeout: 1, options: [
-        { quality: 'optimal', next: 'done', sets: ['finish'] },
         { quality: 'acceptable', next: 'partial', sets: ['finish'] },
         { quality: 'ineffective', next: 'failed' },
       ] },
@@ -266,31 +234,24 @@ function shape(level: SituationLevel): NodeShape[] {
   }
   return [
     { id: 'hello', timeout: 1, options: [
-      { quality: 'optimal', next: 'details', sets: ['main'] },
-      { quality: 'acceptable', next: 'clarify' },
+      { quality: 'optimal', next: 'ask', sets: ['main'] },
       { quality: 'needs-clarification', next: 'clarify' },
     ] },
     { id: 'clarify', timeout: 0, options: [
-      { quality: 'optimal', next: 'details', sets: ['main'] },
-      { quality: 'acceptable', next: 'details', sets: ['main'] },
+      { quality: 'optimal', next: 'ask', sets: ['main'] },
+      { quality: 'acceptable', next: 'ask', sets: ['main'] },
     ] },
-    { id: 'details', timeout: 1, options: [
-      { quality: 'optimal', next: 'record', sets: ['extra'] },
-      { quality: 'acceptable', next: 'record', sets: ['extra'] },
-      { quality: 'ineffective', next: 'details-again' },
-    ] },
-    { id: 'details-again', timeout: 0, options: [
+    { id: 'ask', timeout: 0, options: [
       { quality: 'optimal', next: 'record', sets: ['extra'] },
       { quality: 'acceptable', next: 'record', sets: ['extra'] },
     ] },
     { id: 'record', timeout: 0, options: [
       { quality: 'optimal', next: 'hitch' },
-      { quality: 'acceptable', next: 'hitch-help' },
+      { quality: 'acceptable', next: 'hitch' },
     ] },
     { id: 'hitch', timeout: 1, complication: true, listening: true, options: [
       { quality: 'optimal', next: 'confirm' },
-      { quality: 'acceptable', next: 'hitch-help' },
-      { quality: 'ineffective', next: 'hitch-help' },
+      { quality: 'needs-clarification', next: 'hitch-help' },
     ] },
     { id: 'hitch-help', timeout: 0, options: [
       { quality: 'optimal', next: 'confirm', sets: ['finish'] },
@@ -305,7 +266,6 @@ function shape(level: SituationLevel): NodeShape[] {
       { quality: 'acceptable', next: 'partial' },
     ] },
     { id: 'close-muddy', timeout: 1, options: [
-      { quality: 'optimal', next: 'done', sets: ['finish'] },
       { quality: 'acceptable', next: 'partial', sets: ['finish'] },
       { quality: 'ineffective', next: 'failed' },
     ] },
@@ -341,20 +301,39 @@ function limits(level: SituationLevel): { staff: number; option: number } {
   return { staff: 100, option: 70 };
 }
 
-function nodeText(record: Record<string, unknown>, id: string, level: SituationLevel): { text: string; options: { text: string; review: string }[] } | null {
+function plain(value: unknown): string {
+  if (typeof value === 'string') return value.replace(/\s+/g, ' ').trim();
+  if (!value || typeof value !== 'object') return '';
+  const row = value as Record<string, unknown>;
+  for (const key of ['en', 'text', 'line', 'speech']) {
+    if (typeof row[key] === 'string' && row[key].trim()) return row[key].replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
+function words(value: string): number {
+  return value.split(/\s+/).filter(Boolean).length;
+}
+
+function nodeText(record: Record<string, unknown>, id: string, level: SituationLevel): { text: string; full: string; options: { text: string; full: string; review: string }[] } | null {
   const raw = nodesOf(record)[id];
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
   const max = limits(level);
-  const text = clip(row.text, max.staff) || clip(row.line, max.staff) || clip(row.speech, max.staff);
-  const optionsRaw = Array.isArray(row.options) ? row.options : [];
+  const full = plain(row.text) || plain(row.line) || plain(row.speech) || plain(row.en);
+  const text = clip(full, max.staff);
+  const optionsRaw = Array.isArray(row.options) ? row.options : Array.isArray(row.choices) ? row.choices : Array.isArray(row.replies) ? row.replies : [];
   const options = optionsRaw.map((item) => {
-    if (typeof item === 'string') return { text: clip(item, max.option), review: '' };
-    if (!item || typeof item !== 'object') return { text: '', review: '' };
+    if (typeof item === 'string') {
+      const optionFull = plain(item);
+      return { text: clip(optionFull, max.option), full: optionFull, review: '' };
+    }
+    if (!item || typeof item !== 'object') return { text: '', full: '', review: '' };
     const option = item as Record<string, unknown>;
-    return { text: clip(option.text, max.option), review: clip(option.review, 180) };
+    const optionFull = plain(option.text) || plain(option.line) || plain(option.en) || plain(option.speech);
+    return { text: clip(optionFull, max.option), full: optionFull, review: clip(option.review, 180) };
   });
-  return { text, options };
+  return { text, full, options };
 }
 
 function listeningOf(record: Record<string, unknown>): AdventureListening | null {
@@ -383,30 +362,77 @@ export function dailyAdventurePrompt(input: {
   const graph = shape(input.level);
   const max = limits(input.level);
   const tone = input.level === 'C1'
-    ? 'C1: longer sentences, precise vocabulary, and polite nuance. The complication is subtle, not a trick. Do not sound stiff.'
+    ? 'C1: staff lines of 16 to 28 words, with precise words and a polite hedge such as I am afraid or we would need to. The change is subtle. Options are 12 to 22 words.'
     : input.level === 'B2'
-      ? 'B2: polite natural English, with connectors such as could you and I am afraid. One practical complication.'
-      : 'B1: short everyday sentences, mostly under 12 words. Simple language is correct. The complication is obvious.';
+      ? 'B2: staff lines of 12 to 20 words. Use could you and I am afraid. Options are 8 to 16 words. The change is practical and clear.'
+      : 'B1: staff lines of 6 to 12 words. Everyday words only. Options are 4 to 10 words. The change is obvious, and the learner can answer it in one short line.';
   const care = plan.care
     ? 'This is a medical visit. Never refuse care, and never say the learner is denied treatment. A failed path only means a detail is still missing, and the desk is still open.'
     : 'A failed path means the main goal is not finished yet. The place is still open.';
   const avoided = input.avoidMissions.filter(Boolean).slice(0, 8).map((item) => `- ${item}`).join('\n');
   const problems = (input.problems ?? []).filter(Boolean).slice(0, 8).join(', ');
-  const slots = graph.map((node) => `${node.id} (${node.options.length} options${node.complication ? ', only after the change' : ''}${node.id.startsWith('close') || node.id.startsWith('wrap') ? ', closing line for this path only' : ''})`).join('; ');
+  const flow = input.level === 'C1'
+    ? 'The change is heard before the terms are agreed. The listening question comes after the terms.'
+    : input.level === 'B2'
+      ? 'The request is settled first. The change comes next, and the listening question is a later planning turn.'
+      : 'The learner states the request first. The change and the listening question are the same later turn.';
   const objectives = plan.objectives.map((item) => `${item.id}${item.main ? ' main' : ''}: ${item.text}`).join('; ');
+  const nodes = graph.map((node) => {
+    const options = node.options.map(() => '{"text":"REPLACE","review":"REPLACE"}').join(',');
+    return `"${node.id}":{"text":"REPLACE","options":[${options}]}`;
+  }).join(',');
+  const objectiveJson = plan.objectives.map((item) => `{"id":"${item.id}","text":"REPLACE"${item.main ? ',"main":true' : ''}}`).join(',');
   return `Write one branching English conversation for a learner at ${input.level}. ${tone}
 The place is ${input.placeTitle}. The staff member is a woman, a ${plan.role}. The visit is about: ${input.placeMission}
-The learner's name is ${learner}. When a line needs the learner's name, write ${learner}. Never write brackets, [Your Name], or any template placeholder.
+The learner's name is ${learner}. Write that name in at least one learner option. Never write brackets, [Your Name], braces, or any template placeholder.
 Do not set it in a bank, a restaurant, or an airport.
 ${care}
-The complication to use: ${plan.complication}
-Objectives, use these ids: ${objectives}.
-Return JSON only, with "format":"adventure".
-Include briefing, character {name, role, gender female}, objectives with those ids, vocabulary (4 words that appear in the spoken lines), expressions, listening {prompt, 3 choices, answer}, complication, summaries {done, partial, failed}, and nodes.
-Node ids for this level only: ${slots}.
-The two closing nodes are different endings. Each closing line must follow what happened on the path that reaches it. Do not greet again there.
-Each option is {"text":"","review":""}. The first option is the clearest, the next is acceptable, and a third is weaker. Staff lines under ${max.staff} characters. Options under ${max.option} characters.
+The complication to use, in the words of this place: ${plan.complication}
+${flow}
+Objectives for this place only: ${objectives}. Do not use clinic, name, or seat unless that id is in this list.
+Staff lines under ${max.staff} characters. Options under ${max.option} characters.
+Return this JSON only. Keep every node id and the same number of options. Replace every REPLACE with a real sentence. The word REPLACE must not remain.
+The two closing nodes are different endings. Each closing line must follow what happened on that path. Do not greet again there.
+Each vocabulary word must appear as a whole word in a staff line or an option.
+{"format":"adventure","briefing":"REPLACE","character":{"name":"REPLACE","role":"${plan.role}","gender":"female"},"objectives":[${objectiveJson}],"vocabulary":[{"word":"REPLACE","meaning":"REPLACE","example":"REPLACE"},{"word":"REPLACE","meaning":"REPLACE","example":"REPLACE"},{"word":"REPLACE","meaning":"REPLACE","example":"REPLACE"},{"word":"REPLACE","meaning":"REPLACE","example":"REPLACE"}],"expressions":["REPLACE"],"listening":{"prompt":"REPLACE","choices":["REPLACE","REPLACE","REPLACE"],"answer":"REPLACE"},"complication":"REPLACE","summaries":{"done":"REPLACE","partial":"REPLACE","failed":"REPLACE"},"nodes":{${nodes}}}
 ${avoided ? `Do not repeat these missions:\n${avoided}\n` : ''}${problems ? `Fix these problems from the last try: ${problems}` : ''}`;
+}
+
+const VOCAB_SKIP = new Set(['about', 'after', 'again', 'could', 'please', 'there', 'their', 'would', 'should', 'hello', 'thanks', 'thank', 'today', 'something', 'with', 'your', 'have', 'this', 'that', 'from', 'they', 'them', 'what', 'when', 'where', 'which', 'need', 'want', 'just', 'like', 'going', 'really', 'still', 'right', 'because']);
+
+function wordHeard(word: string, heard: string): boolean {
+  const safe = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${safe}\\b`, 'i').test(heard);
+}
+
+/** Keeps vocabulary that is actually spoken, and fills the rest from those lines. */
+function vocabularyFrom(raw: unknown, heard: string): { word: string; meaning: string; example: string }[] {
+  const kept: { word: string; meaning: string; example: string }[] = [];
+  const used = new Set<string>();
+  const rows = Array.isArray(raw) ? raw : [];
+  for (const item of rows) {
+    if (!item || typeof item !== 'object' || kept.length >= 6) continue;
+    const row = item as Record<string, unknown>;
+    const word = clip(row.word, 40);
+    const meaning = clip(row.meaning, 120);
+    const example = clip(row.example, 140);
+    const key = word.toLowerCase();
+    if (!word || !meaning || !example || used.has(key)) continue;
+    if (PLACEHOLDER.test(`${word} ${meaning} ${example}`) || /\bREPLACE\b/.test(`${word} ${meaning} ${example}`)) continue;
+    if (!wordHeard(word, heard)) continue;
+    used.add(key);
+    kept.push({ word, meaning, example });
+  }
+  const found = heard.toLowerCase().match(/[a-z][a-z']{4,}/g) ?? [];
+  for (const word of found) {
+    if (kept.length >= 4) break;
+    if (VOCAB_SKIP.has(word) || used.has(word)) continue;
+    if (LEARNER_NAMES.some((name) => name.toLowerCase() === word)) continue;
+    used.add(word);
+    const sentence = heard.split('\n').find((line) => wordHeard(word, line)) || heard;
+    kept.push({ word, meaning: 'Used in this visit.', example: clip(sentence, 140) });
+  }
+  return kept;
 }
 
 export function parseDailyAdventure(raw: string, input: {
@@ -454,6 +480,9 @@ export function parseDailyAdventure(raw: string, input: {
   const problems: string[] = [];
   const drafts: NodeDraft[] = [];
   const spoken: string[] = [];
+  const fullLines: string[] = [];
+  const staffWords: number[] = [];
+  const optionWords: number[] = [];
   for (const node of graph) {
     const filled = nodeText(record, node.id, input.level);
     if (!filled || !filled.text) {
@@ -465,6 +494,8 @@ export function parseDailyAdventure(raw: string, input: {
       continue;
     }
     spoken.push(filled.text);
+    fullLines.push(filled.full);
+    staffWords.push(words(filled.full));
     drafts.push({
       id: node.id,
       text: filled.text,
@@ -474,6 +505,8 @@ export function parseDailyAdventure(raw: string, input: {
       options: node.options.map((slot, index) => {
         const option = filled.options[index];
         spoken.push(option.text);
+        fullLines.push(option.full);
+        optionWords.push(words(option.full));
         return {
           text: option.text,
           quality: slot.quality,
@@ -485,10 +518,17 @@ export function parseDailyAdventure(raw: string, input: {
     });
   }
   if (problems.length) return { adventure: null, problems };
-  if (spoken.some((line) => PLACEHOLDER.test(line))) problems.push('placeholder');
-  if (!spoken.some((line) => line.includes(learner))) problems.push('learner name');
+  const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+  if (fullLines.some((line) => PLACEHOLDER.test(line) || /\bREPLACE\b/.test(line))) problems.push('placeholder');
+  if (!fullLines.some((line) => line.toLowerCase().includes(learner.toLowerCase()))) problems.push('learner name');
+  const staffAverage = average(staffWords);
+  const optionAverage = average(optionWords);
+  if (input.level === 'B1' && (staffAverage > 16 || optionAverage > 14)) problems.push('too long');
+  if (input.level === 'B2' && (staffAverage < 8 || staffAverage > 24)) problems.push('register');
+  if (input.level === 'C1' && staffAverage < 12) problems.push('register');
   const closing = drafts.filter((node) => /close|wrap/.test(node.id));
-  if (closing.length >= 2 && closing[0].text === closing[1].text) problems.push('closing lines');
+  if (closing.length >= 2 && closing[0].text.trim().toLowerCase() === closing[1].text.trim().toLowerCase()) problems.push('closing lines');
+  if (closing.some((node) => /^(hi|hello|good morning|good afternoon|good evening)\b/i.test(node.text))) problems.push('closing lines');
   const objectivesRaw = Array.isArray(record.objectives) ? record.objectives : [];
   const objectiveText = new Map<string, string>();
   for (const item of objectivesRaw) {
@@ -503,21 +543,9 @@ export function parseDailyAdventure(raw: string, input: {
     text: objectiveText.get(item.id) || item.text,
     main: Boolean(item.main),
   }));
-  const vocabulary = Array.isArray(record.vocabulary) ? record.vocabulary.flatMap((item) => {
-    if (!item || typeof item !== 'object') return [];
-    const row = item as Record<string, unknown>;
-    const word = clip(row.word, 40);
-    const meaning = clip(row.meaning, 120);
-    const example = clip(row.example, 140);
-    if (!word || !meaning || !example) return [];
-    return [{ word, meaning, example }];
-  }).slice(0, 6) : [];
-  if (vocabulary.length < 4) problems.push('vocabulary');
   const heard = spoken.join('\n');
-  for (const item of vocabulary) {
-    const word = item.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (!new RegExp(`\\b${word}\\b`, 'i').test(heard)) problems.push(`word ${item.word}`);
-  }
+  const vocabulary = vocabularyFrom(record.vocabulary, heard);
+  if (vocabulary.length < 4) problems.push('vocabulary');
   const expressions = Array.isArray(record.expressions)
     ? record.expressions.map((item) => clip(item, 140)).filter(Boolean).slice(0, 6)
     : [];

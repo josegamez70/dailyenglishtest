@@ -23,7 +23,7 @@ import {
   spokenCharacters,
 } from '../dailySituation.ts';
 import { pastAdventureLabel, pastDailyAdventures } from '../dailyArchive.ts';
-import { adventureShape, dailyAdventureMonthlyEstimate, dailyLearnerName, parseDailyAdventure } from '../dailyAdventure.ts';
+import { adventureShape, dailyAdventureMonthlyEstimate, dailyAdventurePrompt, dailyLearnerName, parseDailyAdventure, placePlan } from '../dailyAdventure.ts';
 import { exampleCards, scenarioFor, SITUATION_CARDS } from '../situations/catalog.ts';
 import { situationQuiz } from '../situations/engine.ts';
 import type { SituationTurn } from '../situations/engine.ts';
@@ -240,7 +240,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(schedule.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('recordDailySituationAudio'), false);
-  assert.match(api, /await startDailySituationJob\(env, req\.url, level\)/);
+  assert.match(api, /await startDailySituationJob\(env, req\.url, level, rehearsalDay\)/);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * 3 * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.match(audio, /synthesizeNeuralMp3/);
@@ -299,6 +299,21 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
   const parsed = parseDailyAdventure(raw, { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
   assert.ok(parsed.adventure, parsed.adventure ? '' : parsed.problems.join(', '));
   if (!parsed.adventure) return;
+  assert.deepEqual(parsed.adventure.objectives.map((item) => item.id), ['booking', 'room', 'key']);
+  assert.deepEqual(placePlan('pharmacy').objectives.map((item) => item.id), ['symptom', 'medicine', 'counter']);
+  assert.notDeepEqual(placePlan('pharmacy').objectives.map((item) => item.id), placePlan('car').objectives.map((item) => item.id));
+  const prompt = dailyAdventurePrompt({
+    level: 'B1',
+    day: '2099-01-16',
+    placeId: 'pharmacy',
+    placeTitle: 'At the Pharmacy',
+    placeMission: 'Ask for something for a cold.',
+    avoidMissions: [],
+  });
+  assert.match(prompt, new RegExp(dailyLearnerName('2099-01-16', 'B1')));
+  assert.match(prompt, /"id":"symptom"/);
+  assert.match(prompt, /REPLACE/);
+  assert.equal(prompt.includes('"id":"clinic"'), false);
   const blocked = JSON.parse(raw) as { nodes: Record<string, { options: { text: string }[] }> };
   const firstId = adventureShape('B1')[0].id;
   blocked.nodes[firstId].options[0].text = 'My name is [Your Name].';

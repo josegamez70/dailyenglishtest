@@ -56,7 +56,7 @@ export const handler = async (event: HandlerEvent) => {
       level,
       apiKey,
       attempts: 3,
-      deadline: Date.now() + 50000,
+      deadline: Date.now() + 90000,
     });
     console.log(JSON.stringify({
       dailySituation: 'background',
