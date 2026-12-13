@@ -25,7 +25,7 @@ export async function startDailySituationJob(env: EnvMap, requestUrl = '', level
       headers: { 'x-daily-situation-secret': secret, 'content-type': 'application/json' },
       body: JSON.stringify({
         ...(level === 'B1' || level === 'B2' || level === 'C1' ? { level } : {}),
-        ...(day === '2099-01-15' ? { day } : {}),
+        ...( /^2099-\d{2}-\d{2}$/.test(day) ? { day } : {}),
       }),
       signal: AbortSignal.timeout(8000),
     });

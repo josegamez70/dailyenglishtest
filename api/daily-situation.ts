@@ -1,7 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
-import { DAILY_ADVENTURE_REHEARSAL_DAY } from '../dailyAdventure.ts';
-import { pastDailyAdventures } from '../dailyArchive.ts';
+import { isDailyRehearsalDay, pastDailyAdventures } from '../dailyArchive.ts';
 import { dailyClipList, withPlacePhotos } from '../dailySituation.ts';
 import { audioLockFresh, ensureDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
@@ -88,8 +87,8 @@ export default async (req: Request) => {
   } catch {
     body = {};
   }
-  const rehearsal = body.day === DAILY_ADVENTURE_REHEARSAL_DAY && previewHost(req);
-  const day = rehearsal ? DAILY_ADVENTURE_REHEARSAL_DAY : todayMadrid();
+  const rehearsalDay = isDailyRehearsalDay(body.day) && previewHost(req) ? body.day : '';
+  const day = rehearsalDay || todayMadrid();
   const level = levelOf(body.level);
 
   if (body.action === 'archive') {
@@ -107,8 +106,8 @@ export default async (req: Request) => {
   }
 
   if (body.action === 'rehearse') {
-    if (!rehearsal) return json(200, { ok: false, message: 'Rehearsal is only available on a deploy preview.' });
-    const audioJob = await startDailySituationJob(env, req.url, level, DAILY_ADVENTURE_REHEARSAL_DAY);
+    if (!rehearsalDay) return json(200, { ok: false, message: 'Rehearsal is only available on a deploy preview.' });
+    const audioJob = await startDailySituationJob(env, req.url, level, rehearsalDay);
     return json(200, { ok: true, signedIn: true, missing: false, day, level, situation: null, adventure: null, rehearse: audioJob, finished: null });
   }
 
@@ -167,7 +166,7 @@ export default async (req: Request) => {
     apiKey: geminiKey(env),
     attempts: 2,
     deadline: Date.now() + 18000,
-    readOnly: rehearsal,
+    readOnly: Boolean(rehearsalDay),
   });
   if (ensured.missing) {
     return json(200, { ok: true, signedIn: true, missing: true, day, level, situation: null, finished: null });

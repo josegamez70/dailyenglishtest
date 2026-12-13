@@ -90,7 +90,7 @@ async function claim(admin: SupabaseClient, day: string, level: string): Promise
 
 async function recentStored(admin: SupabaseClient, day: string, level: string): Promise<{ places: string[]; takenToday: string[]; missions: string[] }> {
   const days = new Set(freshWindow(day));
-  const result = await admin.from('daily_situations').select('madrid_day, level, payload').limit(200);
+  const result = await admin.from('daily_situations').select('madrid_day, level, payload').order('madrid_day', { ascending: false }).limit(200);
   if (result.error || !Array.isArray(result.data)) return { places: [], takenToday: [], missions: [] };
   const places: string[] = [];
   const takenToday: string[] = [];

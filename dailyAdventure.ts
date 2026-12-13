@@ -22,59 +22,300 @@ type NodeShape = {
   options: Slot[];
 };
 
-/** The same branching shape as the Hospital example. The model writes the lines, not the paths. */
-const SHAPE: NodeShape[] = [
-  { id: 'open', timeout: 1, options: [
-    { quality: 'optimal', next: 'name', sets: ['clinic'] },
-    { quality: 'acceptable', next: 'detail' },
-    { quality: 'needs-clarification', next: 'detail' },
-  ] },
-  { id: 'detail', timeout: 0, options: [
-    { quality: 'optimal', next: 'name', sets: ['clinic'] },
-    { quality: 'acceptable', next: 'name', sets: ['clinic'] },
-  ] },
-  { id: 'name', timeout: 1, options: [
-    { quality: 'optimal', next: 'proof', sets: ['name'] },
-    { quality: 'acceptable', next: 'proof', sets: ['name'] },
-    { quality: 'ineffective', next: 'nameAgain' },
-  ] },
-  { id: 'nameAgain', timeout: 0, options: [
-    { quality: 'optimal', next: 'proof', sets: ['name'] },
-    { quality: 'acceptable', next: 'proof', sets: ['name'] },
-  ] },
-  { id: 'proof', timeout: 1, options: [
-    { quality: 'optimal', next: 'snag' },
-    { quality: 'acceptable', next: 'snag' },
-    { quality: 'needs-clarification', next: 'proofHelp' },
-  ] },
-  { id: 'proofHelp', timeout: 0, options: [
-    { quality: 'optimal', next: 'snag', sets: ['clinic', 'name'] },
-    { quality: 'acceptable', next: 'snag', sets: ['name'] },
-  ] },
-  { id: 'snag', timeout: 1, complication: true, options: [
-    { quality: 'optimal', next: 'place' },
-    { quality: 'acceptable', next: 'fix' },
-    { quality: 'needs-clarification', next: 'fix' },
-  ] },
-  { id: 'fix', timeout: 0, options: [
-    { quality: 'optimal', next: 'place', sets: ['name'] },
-    { quality: 'acceptable', next: 'place' },
-  ] },
-  { id: 'place', timeout: 1, listening: true, options: [
-    { quality: 'optimal', next: 'close', sets: ['seat'] },
-    { quality: 'acceptable', next: 'closeWrong' },
-    { quality: 'ineffective', next: 'closeWrong' },
-  ] },
-  { id: 'close', timeout: 0, options: [
-    { quality: 'optimal', next: 'done', sets: ['seat'] },
-    { quality: 'acceptable', next: 'partial' },
-  ] },
-  { id: 'closeWrong', timeout: 1, options: [
-    { quality: 'optimal', next: 'done', sets: ['seat'] },
-    { quality: 'acceptable', next: 'partial', sets: ['seat'] },
-    { quality: 'ineffective', next: 'failed' },
-  ] },
-];
+const LEARNER_NAMES = ['Alex', 'Sam', 'Jordan', 'Riley', 'Casey', 'Taylor'] as const;
+
+const PLACEHOLDER = /\[[^\]]+\]|\{[^}]+\}|\bplaceholder\b|\byour name\b/i;
+
+type PlacePlan = {
+  role: string;
+  care: boolean;
+  complication: string;
+  objectives: { id: string; text: string; main?: boolean }[];
+};
+
+const PLACE_PLANS: Record<string, PlacePlan> = {
+  pharmacy: {
+    role: 'pharmacist',
+    care: true,
+    complication: 'The usual medicine is unavailable or would make the learner drowsy. Offer a real alternative. Do not refuse care.',
+    objectives: [
+      { id: 'symptom', text: 'Say what is wrong.', main: true },
+      { id: 'medicine', text: 'Agree a suitable medicine.' },
+      { id: 'counter', text: 'Finish at the right counter.' },
+    ],
+  },
+  doctor: {
+    role: 'doctor',
+    care: true,
+    complication: 'The next step is a test or a later appointment, not a refusal. The visit still continues.',
+    objectives: [
+      { id: 'symptom', text: 'Describe the symptom.', main: true },
+      { id: 'history', text: 'Give the useful background.' },
+      { id: 'next', text: 'Leave knowing the next step.' },
+    ],
+  },
+  hospital: {
+    role: 'receptionist',
+    care: true,
+    complication: 'The clinic desk has moved or the list is under another name. Care is not refused.',
+    objectives: [
+      { id: 'clinic', text: 'Name the clinic.', main: true },
+      { id: 'booking', text: 'Give the appointment details.' },
+      { id: 'waiting', text: 'Wait where the nurse can call you.' },
+    ],
+  },
+  hotel: {
+    role: 'receptionist',
+    care: false,
+    complication: 'The booked room type has changed, or breakfast is at a different time. The stay can still go ahead.',
+    objectives: [
+      { id: 'booking', text: 'Give the booking name and date.', main: true },
+      { id: 'room', text: 'Sort out the room.' },
+      { id: 'key', text: 'Leave with the check-in done.' },
+    ],
+  },
+  travel: {
+    role: 'travel agent',
+    care: false,
+    complication: 'One detail of the trip has changed, such as the time or the hotel. The booking can still be made.',
+    objectives: [
+      { id: 'trip', text: 'Say where and when you want to go.', main: true },
+      { id: 'budget', text: 'Give the practical limit.' },
+      { id: 'confirm', text: 'Leave with the booking clear.' },
+    ],
+  },
+  university: {
+    role: 'student office adviser',
+    care: false,
+    complication: 'The deadline or the form has changed. The request can still be made.',
+    objectives: [
+      { id: 'course', text: 'Name the course or the form.', main: true },
+      { id: 'deadline', text: 'Deal with the date.' },
+      { id: 'office', text: 'Leave knowing where to go next.' },
+    ],
+  },
+  car: {
+    role: 'rental agent',
+    care: false,
+    complication: 'The booked car is a different model, or the insurance needs a decision. The rental can still happen.',
+    objectives: [
+      { id: 'booking', text: 'Identify the booking.', main: true },
+      { id: 'insurance', text: 'Decide the insurance.' },
+      { id: 'pickup', text: 'Leave with the keys or the next step.' },
+    ],
+  },
+  interview: {
+    role: 'interviewer',
+    care: false,
+    complication: 'One question is more specific than expected. The interview still continues.',
+    objectives: [
+      { id: 'role', text: 'Show you understand the role.', main: true },
+      { id: 'experience', text: 'Give a relevant example.' },
+      { id: 'close', text: 'End the interview clearly.' },
+    ],
+  },
+  shopping: {
+    role: 'shop assistant',
+    care: false,
+    complication: 'The size or the colour is unavailable. Another real option is on the shelf.',
+    objectives: [
+      { id: 'item', text: 'Say what you are looking for.', main: true },
+      { id: 'fit', text: 'Sort out the size or the fit.' },
+      { id: 'pay', text: 'Finish the purchase or the return.' },
+    ],
+  },
+};
+
+/** Same learner on every retry for this day and level. */
+export function dailyLearnerName(day: string, level: string): string {
+  let hash = 0;
+  const value = `${day}|${level}|learner`;
+  for (const char of value) hash = (Math.imul(hash, 33) + char.charCodeAt(0)) >>> 0;
+  return LEARNER_NAMES[hash % LEARNER_NAMES.length];
+}
+
+export function placePlan(placeId: string): PlacePlan {
+  return PLACE_PLANS[placeId] ?? {
+    role: 'staff member',
+    care: false,
+    complication: 'One practical detail has changed. The visit can still be finished.',
+    objectives: [
+      { id: 'purpose', text: 'Say what you came for.', main: true },
+      { id: 'detail', text: 'Give the detail she asks for.' },
+      { id: 'finish', text: 'Leave with the visit finished.' },
+    ],
+  };
+}
+
+function shape(level: SituationLevel): NodeShape[] {
+  if (level === 'C1') {
+    return [
+      { id: 'arrive', timeout: 1, options: [
+        { quality: 'optimal', next: 'twist', sets: ['main'] },
+        { quality: 'acceptable', next: 'aim' },
+        { quality: 'needs-clarification', next: 'aim' },
+      ] },
+      { id: 'aim', timeout: 0, options: [
+        { quality: 'optimal', next: 'twist', sets: ['main'] },
+        { quality: 'acceptable', next: 'aim-clear' },
+      ] },
+      { id: 'aim-clear', timeout: 0, options: [
+        { quality: 'optimal', next: 'twist', sets: ['main'] },
+        { quality: 'acceptable', next: 'twist', sets: ['main'] },
+      ] },
+      { id: 'twist', timeout: 1, complication: true, options: [
+        { quality: 'optimal', next: 'terms' },
+        { quality: 'acceptable', next: 'twist-talk' },
+        { quality: 'needs-clarification', next: 'twist-talk' },
+      ] },
+      { id: 'twist-talk', timeout: 0, options: [
+        { quality: 'optimal', next: 'terms', sets: ['extra'] },
+        { quality: 'acceptable', next: 'hard-step' },
+      ] },
+      { id: 'hard-step', timeout: 0, options: [
+        { quality: 'optimal', next: 'hard-note' },
+        { quality: 'acceptable', next: 'hard-note' },
+      ] },
+      { id: 'hard-note', timeout: 0, options: [
+        { quality: 'optimal', next: 'close-hard' },
+        { quality: 'acceptable', next: 'close-hard' },
+      ] },
+      { id: 'terms', timeout: 1, options: [
+        { quality: 'optimal', next: 'agree', sets: ['extra'] },
+        { quality: 'acceptable', next: 'agree', sets: ['extra'] },
+        { quality: 'ineffective', next: 'terms-fix' },
+      ] },
+      { id: 'terms-fix', timeout: 0, options: [
+        { quality: 'optimal', next: 'agree', sets: ['extra'] },
+        { quality: 'acceptable', next: 'agree', sets: ['extra'] },
+      ] },
+      { id: 'agree', timeout: 0, listening: true, options: [
+        { quality: 'optimal', next: 'confirm' },
+        { quality: 'acceptable', next: 'confirm' },
+      ] },
+      { id: 'confirm', timeout: 0, options: [
+        { quality: 'optimal', next: 'close-plain', sets: ['finish'] },
+        { quality: 'acceptable', next: 'close-hard' },
+      ] },
+      { id: 'close-plain', timeout: 0, options: [
+        { quality: 'optimal', next: 'done', sets: ['finish'] },
+        { quality: 'acceptable', next: 'partial' },
+      ] },
+      { id: 'close-hard', timeout: 1, options: [
+        { quality: 'optimal', next: 'done', sets: ['finish'] },
+        { quality: 'acceptable', next: 'partial', sets: ['finish'] },
+        { quality: 'ineffective', next: 'failed' },
+      ] },
+    ];
+  }
+  if (level === 'B2') {
+    return [
+      { id: 'greet', timeout: 1, options: [
+        { quality: 'optimal', next: 'book', sets: ['main'] },
+        { quality: 'acceptable', next: 'which' },
+        { quality: 'needs-clarification', next: 'which' },
+      ] },
+      { id: 'which', timeout: 0, options: [
+        { quality: 'optimal', next: 'book', sets: ['main'] },
+        { quality: 'acceptable', next: 'which-more' },
+      ] },
+      { id: 'which-more', timeout: 0, options: [
+        { quality: 'optimal', next: 'book', sets: ['main'] },
+        { quality: 'acceptable', next: 'book', sets: ['main'] },
+      ] },
+      { id: 'book', timeout: 1, options: [
+        { quality: 'optimal', next: 'change', sets: ['extra'] },
+        { quality: 'acceptable', next: 'change', sets: ['extra'] },
+        { quality: 'ineffective', next: 'book-fix' },
+      ] },
+      { id: 'book-fix', timeout: 0, options: [
+        { quality: 'optimal', next: 'change', sets: ['extra'] },
+        { quality: 'acceptable', next: 'change', sets: ['extra'] },
+      ] },
+      { id: 'change', timeout: 1, complication: true, options: [
+        { quality: 'optimal', next: 'plan' },
+        { quality: 'acceptable', next: 'change-help' },
+        { quality: 'needs-clarification', next: 'change-help' },
+      ] },
+      { id: 'change-help', timeout: 0, options: [
+        { quality: 'optimal', next: 'plan', sets: ['finish'] },
+        { quality: 'acceptable', next: 'late-step' },
+      ] },
+      { id: 'late-step', timeout: 0, options: [
+        { quality: 'optimal', next: 'wrap-late' },
+        { quality: 'acceptable', next: 'wrap-late' },
+      ] },
+      { id: 'plan', timeout: 0, listening: true, options: [
+        { quality: 'optimal', next: 'note' },
+        { quality: 'acceptable', next: 'note' },
+      ] },
+      { id: 'note', timeout: 0, options: [
+        { quality: 'optimal', next: 'wrap-clear', sets: ['finish'] },
+        { quality: 'acceptable', next: 'wrap-late' },
+      ] },
+      { id: 'wrap-clear', timeout: 0, options: [
+        { quality: 'optimal', next: 'done', sets: ['finish'] },
+        { quality: 'acceptable', next: 'partial' },
+      ] },
+      { id: 'wrap-late', timeout: 1, options: [
+        { quality: 'optimal', next: 'done', sets: ['finish'] },
+        { quality: 'acceptable', next: 'partial', sets: ['finish'] },
+        { quality: 'ineffective', next: 'failed' },
+      ] },
+    ];
+  }
+  return [
+    { id: 'hello', timeout: 1, options: [
+      { quality: 'optimal', next: 'details', sets: ['main'] },
+      { quality: 'acceptable', next: 'clarify' },
+      { quality: 'needs-clarification', next: 'clarify' },
+    ] },
+    { id: 'clarify', timeout: 0, options: [
+      { quality: 'optimal', next: 'details', sets: ['main'] },
+      { quality: 'acceptable', next: 'details', sets: ['main'] },
+    ] },
+    { id: 'details', timeout: 1, options: [
+      { quality: 'optimal', next: 'record', sets: ['extra'] },
+      { quality: 'acceptable', next: 'record', sets: ['extra'] },
+      { quality: 'ineffective', next: 'details-again' },
+    ] },
+    { id: 'details-again', timeout: 0, options: [
+      { quality: 'optimal', next: 'record', sets: ['extra'] },
+      { quality: 'acceptable', next: 'record', sets: ['extra'] },
+    ] },
+    { id: 'record', timeout: 0, options: [
+      { quality: 'optimal', next: 'hitch' },
+      { quality: 'acceptable', next: 'hitch-help' },
+    ] },
+    { id: 'hitch', timeout: 1, complication: true, listening: true, options: [
+      { quality: 'optimal', next: 'confirm' },
+      { quality: 'acceptable', next: 'hitch-help' },
+      { quality: 'ineffective', next: 'hitch-help' },
+    ] },
+    { id: 'hitch-help', timeout: 0, options: [
+      { quality: 'optimal', next: 'confirm', sets: ['finish'] },
+      { quality: 'acceptable', next: 'confirm' },
+    ] },
+    { id: 'confirm', timeout: 0, options: [
+      { quality: 'optimal', next: 'close-clear', sets: ['finish'] },
+      { quality: 'acceptable', next: 'close-muddy' },
+    ] },
+    { id: 'close-clear', timeout: 0, options: [
+      { quality: 'optimal', next: 'done', sets: ['finish'] },
+      { quality: 'acceptable', next: 'partial' },
+    ] },
+    { id: 'close-muddy', timeout: 1, options: [
+      { quality: 'optimal', next: 'done', sets: ['finish'] },
+      { quality: 'acceptable', next: 'partial', sets: ['finish'] },
+      { quality: 'ineffective', next: 'failed' },
+    ] },
+  ];
+}
+
+/** The graph for this level. B1, B2, and C1 do not share node ids. */
+export function adventureShape(level: SituationLevel): NodeShape[] {
+  return shape(level);
+}
 
 function clip(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
@@ -94,17 +335,24 @@ function nodesOf(record: Record<string, unknown>): Record<string, unknown> {
   return nodes && typeof nodes === 'object' ? nodes as Record<string, unknown> : {};
 }
 
-function nodeText(record: Record<string, unknown>, id: string): { text: string; options: { text: string; review: string }[] } | null {
+function limits(level: SituationLevel): { staff: number; option: number } {
+  if (level === 'C1') return { staff: 180, option: 130 };
+  if (level === 'B2') return { staff: 140, option: 100 };
+  return { staff: 100, option: 70 };
+}
+
+function nodeText(record: Record<string, unknown>, id: string, level: SituationLevel): { text: string; options: { text: string; review: string }[] } | null {
   const raw = nodesOf(record)[id];
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
-  const text = clip(row.text, 140) || clip(row.line, 140) || clip(row.speech, 140);
+  const max = limits(level);
+  const text = clip(row.text, max.staff) || clip(row.line, max.staff) || clip(row.speech, max.staff);
   const optionsRaw = Array.isArray(row.options) ? row.options : [];
   const options = optionsRaw.map((item) => {
-    if (typeof item === 'string') return { text: clip(item, 90), review: '' };
+    if (typeof item === 'string') return { text: clip(item, max.option), review: '' };
     if (!item || typeof item !== 'object') return { text: '', review: '' };
     const option = item as Record<string, unknown>;
-    return { text: clip(option.text, 90), review: clip(option.review, 180) };
+    return { text: clip(option.text, max.option), review: clip(option.review, 180) };
   });
   return { text, options };
 }
@@ -125,34 +373,39 @@ export function dailyAdventurePrompt(input: {
   level: SituationLevel;
   placeTitle: string;
   placeMission: string;
+  placeId?: string;
+  day?: string;
   avoidMissions: readonly string[];
   problems?: readonly string[];
 }): string {
+  const plan = placePlan(input.placeId || '');
+  const learner = dailyLearnerName(input.day || 'today', input.level);
+  const graph = shape(input.level);
+  const max = limits(input.level);
   const tone = input.level === 'C1'
-    ? 'Natural C1 English. The difficulty is nuance and vocabulary, not stiff formality.'
+    ? 'C1: longer sentences, precise vocabulary, and polite nuance. The complication is subtle, not a trick. Do not sound stiff.'
     : input.level === 'B2'
-      ? 'Natural B2 English. One real complication.'
-      : 'Short, clear B1 sentences. Simple language is not a mistake.';
-  const care = /doctor|hospital|pharmac/i.test(`${input.placeTitle} ${input.placeMission}`)
-    ? 'This is a medical visit. Never refuse care, and never say the learner is denied treatment. A failed path only means a name or a place is still missing, and the desk is still open.'
+      ? 'B2: polite natural English, with connectors such as could you and I am afraid. One practical complication.'
+      : 'B1: short everyday sentences, mostly under 12 words. Simple language is correct. The complication is obvious.';
+  const care = plan.care
+    ? 'This is a medical visit. Never refuse care, and never say the learner is denied treatment. A failed path only means a detail is still missing, and the desk is still open.'
     : 'A failed path means the main goal is not finished yet. The place is still open.';
   const avoided = input.avoidMissions.filter(Boolean).slice(0, 8).map((item) => `- ${item}`).join('\n');
   const problems = (input.problems ?? []).filter(Boolean).slice(0, 8).join(', ');
-  const slots = SHAPE.map((node) => `${node.id}: ${node.options.length} options`).join('; ');
+  const slots = graph.map((node) => `${node.id} (${node.options.length} options${node.complication ? ', only after the change' : ''}${node.id.startsWith('close') || node.id.startsWith('wrap') ? ', closing line for this path only' : ''})`).join('; ');
+  const objectives = plan.objectives.map((item) => `${item.id}${item.main ? ' main' : ''}: ${item.text}`).join('; ');
   return `Write one branching English conversation for a learner at ${input.level}. ${tone}
-The place is ${input.placeTitle}. The visit is about: ${input.placeMission}
+The place is ${input.placeTitle}. The staff member is a woman, a ${plan.role}. The visit is about: ${input.placeMission}
+The learner's name is ${learner}. When a line needs the learner's name, write ${learner}. Never write brackets, [Your Name], or any template placeholder.
 Do not set it in a bank, a restaurant, or an airport.
-The staff member is a woman. Use a fictional full name. character.gender must be female.
 ${care}
+The complication to use: ${plan.complication}
+Objectives, use these ids: ${objectives}.
 Return JSON only, with "format":"adventure".
-Include briefing (one or two sentences, no best answers), character {name, role, gender}, objectives (exactly 3: id clinic with main true, id name, id seat), vocabulary (4 items with word, meaning, example; each word must appear in a spoken line), expressions (3 short lines), listening {prompt, choices of 3, answer equal to one choice}, complication (a short change, such as a move or a new time), summaries {done, partial, failed}, and nodes.
-Node ids and option counts are fixed: ${slots}.
-Put nodes in an object keyed by those ids, not an array. Example:
-{"format":"adventure","briefing":"You need help at the desk.","character":{"name":"Maya Chen","role":"Receptionist","gender":"female"},"objectives":[{"id":"clinic","text":"Say why you came.","main":true},{"id":"name","text":"Give your name."},{"id":"seat","text":"Wait where she says."}],"complication":"The desk has moved.","listening":{"prompt":"Where should you wait?","choices":["By the window","At the door","Outside"],"answer":"By the window"},"summaries":{"done":"You are on the list.","partial":"One step is still open.","failed":"The desk is still open if you give your name."},"vocabulary":[{"word":"appointment","meaning":"a booked time","example":"I have an appointment."}],"expressions":["Could you help me?"],"nodes":{"open":{"text":"Good morning. How can I help?","options":[{"text":"I have an appointment.","review":"You named the visit."},{"text":"I need some help.","review":"She still needs the reason."},{"text":"I am not sure.","review":"She cannot find the booking from that."}]}}}
-Copy every node id. open, name, proof, snag, place, and closeWrong have 3 options. The others have 2.
-Each option is {"text":"","review":""}. review is one sentence for the results screen, not a label like "A strong reply".
-The first option is the clearest line, the next is acceptable, and a third, when present, is weaker or needs a clarification. Every line must be something a person could really say.
-Keep each staff line under 120 characters and each option under 80 characters.
+Include briefing, character {name, role, gender female}, objectives with those ids, vocabulary (4 words that appear in the spoken lines), expressions, listening {prompt, 3 choices, answer}, complication, summaries {done, partial, failed}, and nodes.
+Node ids for this level only: ${slots}.
+The two closing nodes are different endings. Each closing line must follow what happened on the path that reaches it. Do not greet again there.
+Each option is {"text":"","review":""}. The first option is the clearest, the next is acceptable, and a third is weaker. Staff lines under ${max.staff} characters. Options under ${max.option} characters.
 ${avoided ? `Do not repeat these missions:\n${avoided}\n` : ''}${problems ? `Fix these problems from the last try: ${problems}` : ''}`;
 }
 
@@ -190,54 +443,66 @@ export function parseDailyAdventure(raw: string, input: {
       credit: 'Original scene generated for this prototype. It is not a stock photo.',
     },
   };
+  const plan = placePlan(place.id);
+  const graph = shape(input.level);
+  const learner = dailyLearnerName(input.day, input.level);
+  const objectiveIds = {
+    main: plan.objectives.find((item) => item.main)?.id || plan.objectives[0].id,
+    extra: plan.objectives.find((item) => !item.main)?.id || plan.objectives[1].id,
+    finish: plan.objectives[plan.objectives.length - 1].id,
+  };
   const problems: string[] = [];
   const drafts: NodeDraft[] = [];
   const spoken: string[] = [];
-  for (const shape of SHAPE) {
-    const filled = nodeText(record, shape.id);
+  for (const node of graph) {
+    const filled = nodeText(record, node.id, input.level);
     if (!filled || !filled.text) {
-      problems.push(`${shape.id} text`);
+      problems.push(`${node.id} text`);
       continue;
     }
-    if (filled.options.length < shape.options.length || filled.options.slice(0, shape.options.length).some((option) => !option.text)) {
-      problems.push(`${shape.id} options`);
+    if (filled.options.length < node.options.length || filled.options.slice(0, node.options.length).some((option) => !option.text)) {
+      problems.push(`${node.id} options`);
       continue;
     }
     spoken.push(filled.text);
     drafts.push({
-      id: shape.id,
+      id: node.id,
       text: filled.text,
-      timeout: shape.timeout,
-      complication: shape.complication ? (clip(record.complication, 80) || 'Something at the desk has changed.') : undefined,
-      listening: shape.listening ? listeningOf(record) ?? undefined : undefined,
-      options: shape.options.map((slot, index) => {
+      timeout: node.timeout,
+      complication: node.complication ? (clip(record.complication, 80) || plan.complication.slice(0, 80)) : undefined,
+      listening: node.listening ? listeningOf(record) ?? undefined : undefined,
+      options: node.options.map((slot, index) => {
         const option = filled.options[index];
         spoken.push(option.text);
         return {
           text: option.text,
           quality: slot.quality,
           next: slot.next,
-          sets: slot.sets,
+          sets: slot.sets?.map((set) => objectiveIds[set as keyof typeof objectiveIds] || set),
           review: option.review || 'This line leaves out a fact she still needs.',
         };
       }),
     });
   }
   if (problems.length) return { adventure: null, problems };
+  if (spoken.some((line) => PLACEHOLDER.test(line))) problems.push('placeholder');
+  if (!spoken.some((line) => line.includes(learner))) problems.push('learner name');
+  const closing = drafts.filter((node) => /close|wrap/.test(node.id));
+  if (closing.length >= 2 && closing[0].text === closing[1].text) problems.push('closing lines');
   const objectivesRaw = Array.isArray(record.objectives) ? record.objectives : [];
   const objectiveText = new Map<string, string>();
   for (const item of objectivesRaw) {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
-    const id = clip(row.id, 20);
+    const id = clip(row.id, 24);
     const text = clip(row.text, 120);
     if (id && text) objectiveText.set(id, text);
   }
-  const objectives = [
-    { id: 'clinic', text: objectiveText.get('clinic') || 'Tell her what you came for.', main: true },
-    { id: 'name', text: objectiveText.get('name') || 'Give your name.', main: false },
-    { id: 'seat', text: objectiveText.get('seat') || 'Finish in the place she names.', main: false },
-  ];
+  const objectives = plan.objectives.map((item) => ({
+    id: item.id,
+    text: objectiveText.get(item.id) || item.text,
+    main: Boolean(item.main),
+  }));
   const vocabulary = Array.isArray(record.vocabulary) ? record.vocabulary.flatMap((item) => {
     if (!item || typeof item !== 'object') return [];
     const row = item as Record<string, unknown>;
@@ -272,7 +537,7 @@ export function parseDailyAdventure(raw: string, input: {
     },
     scene: art.scene,
     objectives,
-    start: 'open',
+    start: graph[0].id,
     nodes: buildNodes(`daily-${input.level.toLowerCase()}`, drafts),
     outcomes: [
       { id: 'done', kind: 'accomplished', title: 'MISSION ACCOMPLISHED', summary: clip(summaries.done, 280) || 'You finished the visit, and the main goal is done.' },
@@ -302,8 +567,8 @@ export function dailyAdventureMonthlyEstimate(charsPerLevel: number) {
   };
 }
 
-export function adventureClipCount(): number {
-  return SHAPE.reduce((sum, node) => sum + 1 + node.options.length, 0);
+export function adventureClipCount(level: SituationLevel = 'B1'): number {
+  return shape(level).reduce((sum, node) => sum + 1 + node.options.length, 0);
 }
 
 export function sampleAdventureCharacters(adventure: Adventure): number {

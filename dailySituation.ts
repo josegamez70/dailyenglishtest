@@ -442,6 +442,8 @@ export async function generateDailySituation(input: {
         })
         : dailyAdventurePrompt({
           level: input.level,
+          day: input.day,
+          placeId: place.id,
           placeTitle: place.title,
           placeMission: place.mission,
           avoidMissions: input.avoidMissions,

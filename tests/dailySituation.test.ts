@@ -23,7 +23,7 @@ import {
   spokenCharacters,
 } from '../dailySituation.ts';
 import { pastAdventureLabel, pastDailyAdventures } from '../dailyArchive.ts';
-import { dailyAdventureMonthlyEstimate, parseDailyAdventure } from '../dailyAdventure.ts';
+import { adventureShape, dailyAdventureMonthlyEstimate, dailyLearnerName, parseDailyAdventure } from '../dailyAdventure.ts';
 import { exampleCards, scenarioFor, SITUATION_CARDS } from '../situations/catalog.ts';
 import { situationQuiz } from '../situations/engine.ts';
 import type { SituationTurn } from '../situations/engine.ts';
@@ -259,20 +259,22 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(sql.toLowerCase().includes('alter table public.test_results'), false);
   assert.match(toml, /\[functions\."daily-situation-generate-background"\]\n  timeout = 900/);
   assert.match(schedule, /CONTEXT/);
-  assert.match(api, /DAILY_ADVENTURE_REHEARSAL_DAY/);
+  assert.match(api, /isDailyRehearsalDay/);
+  const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
+  assert.match(store, /\.order\('madrid_day', \{ ascending: false \}\)/);
 });
 
 test('a daily adventure tree validates and stays inside the free Azure allowance', async () => {
-  const counts: Record<string, number> = {
-    open: 3, detail: 2, name: 3, nameAgain: 2, proof: 3, proofHelp: 2, snag: 3, fix: 2, place: 3, close: 2, closeWrong: 3,
-  };
+  const learner = dailyLearnerName('2099-01-15', 'B1');
   const nodes: Record<string, unknown> = {};
-  for (const [id, count] of Object.entries(counts)) {
-    nodes[id] = {
-      text: id === 'place' ? 'Please wait by the window with your appointment letter.' : `Can I have your name for the ${id} step?`,
-      options: Array.from({ length: count }, (_, index) => ({ text: `Line ${id} ${index} about the letter.`, review: 'She still needs one detail.' })),
+  for (const node of adventureShape('B1')) {
+    nodes[node.id] = {
+      text: node.listening ? 'Please wait by the window with your appointment letter.' : `Can I help ${learner} with the ${node.id} step?`,
+      options: node.options.map((_, index) => ({ text: `${learner}, line ${node.id} ${index} about the letter.`, review: 'She still needs one detail.' })),
     };
   }
+  assert.notEqual(adventureShape('B1').map((node) => node.id).join(), adventureShape('B2').map((node) => node.id).join());
+  assert.notEqual(adventureShape('B2').map((node) => node.id).join(), adventureShape('C1').map((node) => node.id).join());
   const raw = JSON.stringify({
     format: 'adventure',
     briefing: 'Ask the receptionist for help with your visit.',
@@ -284,7 +286,7 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
     ],
     vocabulary: [
       { word: 'appointment', meaning: 'a booked time', example: 'I have an appointment.' },
-      { word: 'name', meaning: 'what people call you', example: 'My name is Maya.' },
+      { word: 'help', meaning: 'to assist someone', example: 'Can I help you?' },
       { word: 'window', meaning: 'the glass in the wall', example: 'Sit by the window.' },
       { word: 'letter', meaning: 'a written note', example: 'Here is the letter.' },
     ],
@@ -297,8 +299,14 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
   const parsed = parseDailyAdventure(raw, { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
   assert.ok(parsed.adventure, parsed.adventure ? '' : parsed.problems.join(', '));
   if (!parsed.adventure) return;
+  const blocked = JSON.parse(raw) as { nodes: Record<string, { options: { text: string }[] }> };
+  const firstId = adventureShape('B1')[0].id;
+  blocked.nodes[firstId].options[0].text = 'My name is [Your Name].';
+  const rejected = parseDailyAdventure(JSON.stringify(blocked), { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
+  assert.equal(rejected.adventure, null);
+  assert.ok(rejected.adventure === null && rejected.problems.includes('placeholder'));
   const clips = dailyClipList({ adventure: parsed.adventure });
-  assert.equal(clips.length, 39);
+  assert.equal(clips.length, adventureShape('B1').reduce((sum, node) => sum + 1 + node.options.length, 0));
   assert.equal(clips[0]?.voice, AZURE_VOICE_FEMALE);
   assert.equal(clips[1]?.voice, AZURE_VOICE_MALE);
   const month = dailyAdventureMonthlyEstimate(4000);

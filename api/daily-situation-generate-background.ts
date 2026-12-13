@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { todayMadrid } from '../dailyChallenge.ts';
 import { recordDailySituationAudio } from '../dailySituationAudio.ts';
-import { DAILY_ADVENTURE_REHEARSAL_DAY } from '../dailyAdventure.ts';
+import { isDailyRehearsalDay } from '../dailyArchive.ts';
 import { DAILY_SITUATION_AUDIO_CHUNK, dailyClipList } from '../dailySituation.ts';
 import { clearAudioStarted, ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
 import { dailyChallengeJobOk, geminiKey } from '../dailyChallengeStore.ts';
@@ -43,7 +43,7 @@ export const handler = async (event: HandlerEvent) => {
   try {
     const parsed = JSON.parse(event.body || '{}') as { level?: string; day?: string };
     if (parsed.level === 'B2' || parsed.level === 'C1') requested = parsed.level;
-    if (parsed.day === DAILY_ADVENTURE_REHEARSAL_DAY) day = parsed.day;
+    if (isDailyRehearsalDay(parsed.day)) day = parsed.day;
   } catch {
     requested = 'B1';
   }

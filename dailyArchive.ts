@@ -36,6 +36,11 @@ export function pastDailyAdventures(
   return items.sort((left, right) => right.day.localeCompare(left.day) || left.level.localeCompare(right.level));
 }
 
+/** Preview rehearsals use a 2099 date so they cannot take tonight's real row. */
+export function isDailyRehearsalDay(value: unknown): value is string {
+  return typeof value === 'string' && /^2099-\d{2}-\d{2}$/.test(value);
+}
+
 export function pastAdventureLabel(entry: PastDailyAdventure): string {
   const [year, month, date] = entry.day.split('-');
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
