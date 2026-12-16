@@ -9,6 +9,7 @@ import {
   shareStepCorrectAnswer,
   shareStepUserAnswer,
 } from '../shareGrammar';
+import { ShareFunnel } from './ShareFunnel';
 import { ShareGrammarQuestion } from './ShareGrammarQuestion';
 import { recordScoredLesson } from '../legendsRecord';
 import { saveTestResult } from '../studyStore';
@@ -138,6 +139,7 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
   const open = challengeShareOpen(day);
   const steps = useMemo(() => stepsFrom(card), [card]);
   const [signedIn, setSignedIn] = useState(false);
+  const [authKnown, setAuthKnown] = useState(false);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
   const [draft, setDraft] = useState<string[]>([]);
@@ -169,9 +171,15 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
     if (!supabase) return undefined;
     let ignore = false;
     void supabase.auth.getSession().then(({ data }) => {
-      if (!ignore) setSignedIn(Boolean(data.session?.user));
+      if (ignore) return;
+      setSignedIn(Boolean(data.session?.user));
+      setAuthKnown(true);
     });
     return () => { ignore = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!getSupabase()) setAuthKnown(true);
   }, []);
 
   useEffect(() => {
@@ -273,6 +281,7 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
 
   return (
     <main className="mx-auto min-h-screen max-w-xl px-4 py-6">
+      <ShareFunnel authReady={authKnown} started={started} finished={finished} score={yours} signedIn={signedIn} />
       <a href="https://dailyenglishtest.es" className="text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
       <h1 className="mt-2 text-2xl font-bold">Daily challenge</h1>
       <p className="mt-1 text-base">{level} · {day}</p>

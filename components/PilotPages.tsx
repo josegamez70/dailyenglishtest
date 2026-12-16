@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { accessToken, sendMagicLink } from '../auth';
 import { BackButton } from './BackButton';
+import { AdminShareOpens } from './ShareOpenStats';
 import { PILOT_COHORT_LIMIT, PILOT_STORAGE_KEY, isPilotCode, pilotAcademyHref, pilotActiveNotice } from '../pilotAccess';
 
 const EXAMPLE_CODE = 'EXAMPLE-NOT-A-REAL-INVITE';
@@ -335,6 +336,7 @@ export function PilotAdminPage({ signedIn }: { signedIn: boolean }) {
         ))}
       </ul>
       {note && <p className="mt-4 text-base font-semibold" role="status">{note}</p>}
+      {!example && <AdminShareOpens />}
     </main>
   );
 }

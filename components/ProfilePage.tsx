@@ -8,6 +8,7 @@ import { AcademyProfileSection } from './AcademyProfileSection';
 import { PilotStatusBanner } from './PilotPages';
 import { BackButton } from './BackButton';
 import { soundEffectsEnabled, writeSoundEffects } from '../effects';
+import { AdminShareOpens, MyShareOpens } from './ShareOpenStats';
 
 import { type ThemeChoice } from '../themeChoice';
 
@@ -274,6 +275,8 @@ export function ProfilePage({
       <p className="text-base font-semibold" role="status">{busy || dirty ? 'Saving...' : 'Saved'}</p>
       {note && <p className="text-base">{note}</p>}
     </form>
+    {userId && <MyShareOpens />}
+    {userId && <AdminShareOpens />}
     <AcademyProfileSection plan={plan} academyRole={academyRole} academyName={academyName} onChanged={onAcademyChanged} />
     </div>
   );

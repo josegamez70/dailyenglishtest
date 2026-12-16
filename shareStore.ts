@@ -1,6 +1,14 @@
 import { getSupabase } from './auth';
 import { profileHandle } from './profileHandle';
 import { publicLesson, resolvePublishedShare, shareIdFromPath, type ShareCard } from './shareChallenge';
+import {
+  normalizeShareStats,
+  shareOpenQuery,
+  visitorDedupeKey,
+  withShareChannel,
+  type ShareChannel,
+  type ShareStat,
+} from './shareOpens';
 
 const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHARE_CODE = /^[abcdefghjkmnpqrstuvwxyz23456789]{7}$/;
@@ -76,6 +84,67 @@ export async function publishShareLink(link: { line: string; url?: string; card?
     shortUrl,
     fallbackUrl: link.url,
     legacyUrl,
+  });
+}
+
+/** Remember which channel this link was shared on. A failed save keeps the original link. */
+export async function stampShareUrl(url: string, channel: ShareChannel): Promise<string> {
+  let ref = '';
+  try { ref = shareIdFromPath(new URL(url).pathname); } catch { return url; }
+  if (!ref) return url;
+  const supabase = getSupabase();
+  if (!supabase) return url;
+  const { data, error } = await supabase.rpc('record_exercise_share', {
+    p_share_ref: ref,
+    p_channel: channel,
+  });
+  if (error || typeof data !== 'string' || !data) return url;
+  return withShareChannel(url, data, channel);
+}
+
+export async function loadMyShareStats(): Promise<ShareStat[] | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('my_exercise_share_stats');
+  if (error) return null;
+  return normalizeShareStats(data);
+}
+
+/** Start, finish, or signup. The same browser key counts once per step. Link previews never call this. */
+export async function logExerciseShareEvent(input: {
+  shareId: string;
+  channel: ShareChannel;
+  kind: 'start' | 'complete' | 'signup';
+  signedIn: boolean;
+  score: number | null;
+}): Promise<void> {
+  const open = shareOpenQuery(`?s=${input.shareId}&c=${input.channel}`);
+  if (!open || typeof window === 'undefined') return;
+  const supabase = getSupabase();
+  if (!supabase) return;
+  const dedupeKey = visitorDedupeKey(window.localStorage);
+  await supabase.rpc('log_exercise_share_event', {
+    p_share_id: open.shareId,
+    p_channel: open.channel,
+    p_kind: input.kind,
+    p_dedupe_key: dedupeKey,
+    p_signed_in: input.signedIn,
+    p_score: input.kind === 'complete' ? input.score : null,
+  });
+}
+
+/** Called from the open page after it has loaded. Link previews never reach this. */
+export async function logExerciseShareOpen(input: { shareId: string; channel: ShareChannel; signedIn: boolean }): Promise<void> {
+  const open = shareOpenQuery(`?s=${input.shareId}&c=${input.channel}`);
+  if (!open || typeof window === 'undefined') return;
+  const supabase = getSupabase();
+  if (!supabase) return;
+  const dedupeKey = visitorDedupeKey(window.localStorage);
+  await supabase.rpc('log_exercise_share_open', {
+    p_share_id: open.shareId,
+    p_channel: open.channel,
+    p_dedupe_key: dedupeKey,
+    p_signed_in: input.signedIn,
   });
 }
 

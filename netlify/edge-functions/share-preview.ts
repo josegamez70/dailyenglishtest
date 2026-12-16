@@ -13,6 +13,7 @@ function html(pageUrl: string, copy: { title: string; description: string }): Re
 }
 
 export default async (req: Request) => {
+  // Link previews stop here. Opens are counted in the browser after the page loads.
   if (!isInviteCrawler(req.headers.get('user-agent') || '')) return;
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';

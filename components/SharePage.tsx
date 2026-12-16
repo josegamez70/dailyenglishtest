@@ -4,7 +4,9 @@ import { recordScoredLesson } from '../legendsRecord';
 import { ChallengeSharePlay } from './ChallengeSharePlay';
 import { ShareGrammarQuestion } from './ShareGrammarQuestion';
 import { decodeShare, resultComparison, senderResultLine, type ShareCard } from '../shareChallenge';
-import { loadSharedExercise } from '../shareStore';
+import { loadSharedExercise, logExerciseShareOpen } from '../shareStore';
+import { shareOpenQuery } from '../shareOpens';
+import { ShareFunnel } from './ShareFunnel';
 import { presentChunks, presentOptions } from '../grammarSet';
 import {
   answerMatchesShareStep,
@@ -133,9 +135,11 @@ export function SharePage({ id = '' }: { id?: string }) {
   const [card, setCard] = useState<ShareCard | null>(() => (id ? null : decodeShare(window.location.hash.replace(/^#/, ''))));
   const [loading, setLoading] = useState(Boolean(id));
   const [signedIn, setSignedIn] = useState(false);
+  const [authKnown, setAuthKnown] = useState(false);
   const [progressNote, setProgressNote] = useState<string | null>(null);
   const [lessonNote, setLessonNote] = useState<string | null>(null);
   const recorded = useRef(false);
+  const loggedOpen = useRef(false);
   const steps = useMemo(() => (card ? stepsFrom(card) : []), [card]);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
@@ -169,10 +173,27 @@ export function SharePage({ id = '' }: { id?: string }) {
     if (!supabase) return undefined;
     let ignore = false;
     void supabase.auth.getSession().then(({ data }) => {
-      if (!ignore) setSignedIn(Boolean(data.session?.user));
+      if (ignore) return;
+      setSignedIn(Boolean(data.session?.user));
+      setAuthKnown(true);
     });
     return () => { ignore = true; };
   }, []);
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (supabase) return undefined;
+    setAuthKnown(true);
+    return undefined;
+  }, []);
+
+  useEffect(() => {
+    if (!card || !authKnown || loggedOpen.current || typeof window === 'undefined') return;
+    const open = shareOpenQuery(window.location.search);
+    if (!open) return;
+    loggedOpen.current = true;
+    void logExerciseShareOpen({ shareId: open.shareId, channel: open.channel, signedIn });
+  }, [card, authKnown, signedIn]);
 
   useEffect(() => {
     if (!card || card.mode !== 'listening') return undefined;
@@ -283,6 +304,7 @@ export function SharePage({ id = '' }: { id?: string }) {
 
   return (
     <main className="mx-auto min-h-screen max-w-xl px-4 py-6">
+      <ShareFunnel authReady={authKnown} started={showPassage ? started : answers.length > 0} finished={finished} score={yours} signedIn={signedIn} />
       <a href="https://dailyenglishtest.es" className="text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
       <h1 className="mt-2 text-2xl font-bold">{card.title}</h1>
       <p className="mt-3 text-lg font-semibold">{challenge}</p>
