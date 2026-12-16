@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { claimUsername } from '../usernameClaim';
 import { profileHandle } from '../profileHandle';
 import { encodeShare, shareIdFromPath, type ShareCard } from '../shareChallenge';
-import { shareReportLines, type ShareChannel } from '../shareOpens';
-import { loadMyShareStats, publishShareLink, stampShareUrl } from '../shareStore';
+import { shareReportLines, shareSheet, type ShareChannel } from '../shareOpens';
+import { loadMyShareStats, prepareShareTags, publishShareLink } from '../shareStore';
 
 export type ShareLink = { line: string; url?: string; card?: ShareCard };
 
@@ -53,8 +53,7 @@ export function ShareMenu({
   const [failed, setFailed] = useState(false);
   const [opens, setOpens] = useState<string[]>([]);
   const [opensTick, setOpensTick] = useState(0);
-  const readyRef = useRef(ready);
-  readyRef.current = ready;
+  const [tagged, setTagged] = useState<Partial<Record<ShareChannel, string>>>({});
   useEffect(() => {
     const current = offerRef.current;
     if (!current) {
@@ -72,10 +71,22 @@ export function ShareMenu({
     });
     return () => { ignore = true; };
   }, [offerKey]);
-  const whatsApp = ready ? `https://wa.me/?text=${encodeURIComponent(`${ready.line}\n${ready.url}`)}` : '';
-  const email = ready ? `mailto:?subject=${encodeURIComponent('Can you beat my English score?')}&body=${encodeURIComponent(`${ready.line}\n\n${ready.url}`)}` : '';
   const native = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const readyUrl = ready?.url ?? '';
+  const sheet = ready ? shareSheet({ line: ready.line, url: ready.url, tagged }) : null;
+  useEffect(() => {
+    if (!readyUrl) {
+      setTagged({});
+      return undefined;
+    }
+    let ignore = false;
+    void prepareShareTags(readyUrl).then((next) => {
+      if (ignore) return;
+      setTagged(next);
+      setOpensTick((current) => current + 1);
+    });
+    return () => { ignore = true; };
+  }, [readyUrl]);
   useEffect(() => {
     if (!readyUrl) {
       setOpens([]);
@@ -96,37 +107,24 @@ export function ShareMenu({
     return () => { ignore = true; };
   }, [readyUrl, opensTick]);
 
-  const refreshOpens = () => setOpensTick((current) => current + 1);
-
-  const openChannel = async (channel: ShareChannel) => {
-    const current = readyRef.current;
+  const shareNative = () => {
+    const current = sheet;
     if (!current) return;
-    const url = await stampShareUrl(current.url, channel);
-    refreshOpens();
-    if (channel === 'wa') {
-      window.open(`https://wa.me/?text=${encodeURIComponent(`${current.line}\n${url}`)}`, '_blank', 'noopener');
-      return;
-    }
-    if (channel === 'email') {
-      window.location.href = `mailto:?subject=${encodeURIComponent('Can you beat my English score?')}&body=${encodeURIComponent(`${current.line}\n\n${url}`)}`;
-      return;
-    }
-    if (channel === 'link') {
-      try {
-        await navigator.clipboard.writeText(`${current.line}\n${url}`);
-        setNote('Link copied.');
-      } catch {
-        setNote('Copy was blocked by the browser.');
-      }
-      return;
-    }
-    try {
-      await navigator.share({ title: 'Daily English Test', text: current.line, url });
-    } catch (error: unknown) {
+    void navigator.share(current.native).catch((error: unknown) => {
       const name = error && typeof error === 'object' && 'name' in error ? String((error as { name?: string }).name) : '';
       if (name === 'AbortError') return;
       setNote('Use WhatsApp or email instead.');
-    }
+    });
+  };
+
+  const copyLink = () => {
+    const current = sheet;
+    if (!current) return;
+    void navigator.clipboard.writeText(current.copy).then(() => {
+      setNote('Link copied.');
+    }).catch(() => {
+      setNote('Copy was blocked by the browser.');
+    });
   };
 
   const saveName = async () => {
@@ -176,38 +174,36 @@ export function ShareMenu({
       {open && saved && prepared && !offer && <p className="mt-2 text-base">This exercise is too long to share as a link.</p>}
       {open && saved && prepared && offer && !ready && !failed && <p className="mt-2 text-base">Making the link...</p>}
       {failed && <p className="mt-2 text-base" role="alert">The link could not be saved. Try again.</p>}
-      {open && ready && (
+      {open && sheet && (
         <div className="mt-2 flex flex-col gap-2">
           <p className="text-base">{ready.line}</p>
-          <a href={ready.url} className="break-all text-base underline">{ready.url}</a>
+          <a href={sheet.shownUrl} className="break-all text-base underline">{sheet.shownUrl}</a>
           {native && (
             <button
               type="button"
-              onClick={() => { void openChannel('other'); }}
+              onClick={shareNative}
               className="rounded-lg bg-blue-700 px-4 py-3 text-lg font-bold text-white hover:bg-blue-800"
             >
               Share on this phone
             </button>
           )}
           <a
-            href={whatsApp}
+            href={sheet.whatsApp}
             target="_blank"
             rel="noreferrer"
-            onClick={(event) => { event.preventDefault(); void openChannel('wa'); }}
             className="rounded-lg bg-green-700 px-4 py-3 text-center text-lg font-bold text-white hover:bg-green-800"
           >
             WhatsApp
           </a>
           <a
-            href={email}
-            onClick={(event) => { event.preventDefault(); void openChannel('email'); }}
+            href={sheet.email}
             className="rounded-lg border-2 border-slate-900 px-4 py-3 text-center text-lg font-bold text-slate-900 hover:bg-slate-100 dark:border-slate-100 dark:text-slate-50"
           >
             Email
           </a>
           <button
             type="button"
-            onClick={() => { void openChannel('link'); }}
+            onClick={copyLink}
             className="rounded-lg border-2 border-slate-900 px-4 py-3 text-lg font-bold text-slate-900 hover:bg-slate-100 dark:border-slate-100 dark:text-slate-50"
           >
             Copy link

@@ -75,8 +75,11 @@ test('a share link carries the exercise, the score, and the @, and nothing priva
   assert.equal(api.includes('createSignedUrl'), false);
   assert.match(api, /isListeningAudioPath/);
   const menu = readFileSync(new URL('../components/ShareMenu.tsx', import.meta.url), 'utf8');
-  assert.match(menu, /wa\.me/);
-  assert.match(menu, /mailto:/);
+  assert.match(menu, /sheet\.whatsApp/);
+  assert.match(menu, /sheet\.email/);
+  const opens = readFileSync(new URL('../shareOpens.ts', import.meta.url), 'utf8');
+  assert.match(opens, /wa\.me/);
+  assert.match(opens, /mailto:/);
   assert.match(menu, /navigator\.share/);
   assert.match(menu, /Choose a username/);
   assert.match(menu, /claimUsername/);
