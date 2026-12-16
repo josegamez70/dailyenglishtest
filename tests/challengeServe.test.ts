@@ -161,7 +161,7 @@ test('a fallback reading stays near the level band instead of the whole article'
   assert.match(rehearse, /rehearsalDayOk/);
   assert.match(rehearse, /useCurrentHistory/);
   assert.match(rehearse, /piecesFor/);
-  assert.equal(rehearse.includes('CONTEXT'), false);
+  assert.match(rehearse, /'CONTEXT'/);
 });
 
 test('every catalog topic used in 60 days no longer blocks a new story, and a long reading can fold into two parts', () => {
