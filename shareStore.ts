@@ -3,6 +3,7 @@ import { profileHandle } from './profileHandle';
 import { publicLesson, resolvePublishedShare, shareIdFromPath, type ShareCard } from './shareChallenge';
 import {
   normalizeShareStats,
+  SHARE_CHANNELS,
   shareOpenQuery,
   visitorDedupeKey,
   withShareChannel,
@@ -85,6 +86,16 @@ export async function publishShareLink(link: { line: string; url?: string; card?
     fallbackUrl: link.url,
     legacyUrl,
   });
+}
+
+/** Save one share row per channel before the learner taps a button. A failed save is omitted. */
+export async function prepareShareTags(url: string): Promise<Partial<Record<ShareChannel, string>>> {
+  const tagged: Partial<Record<ShareChannel, string>> = {};
+  await Promise.all(SHARE_CHANNELS.map(async (channel) => {
+    const next = await stampShareUrl(url, channel);
+    if (next !== url) tagged[channel] = next;
+  }));
+  return tagged;
 }
 
 /** Remember which channel this link was shared on. A failed save keeps the original link. */

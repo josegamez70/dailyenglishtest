@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 import {
   SHARE_OPEN_WINDOW_MS,
   SHARE_VISITOR_KEY,
+  emptyFunnel,
   normalizeShareTotals,
   shareChannel,
   shareFunnelLine,
   shareOpenDue,
   shareOpenQuery,
   shareReportLines,
+  shareSheet,
   visitorDedupeKey,
   withShareChannel,
 } from '../shareOpens.ts';
@@ -81,18 +83,54 @@ test('the same browser counts once inside 24 hours and again after that', () => 
   }).exercises[0]?.title, 'Science');
 });
 
+test('each share path uses its tagged link, and a missing tag still shares', () => {
+  const line = '@jmgamezATB got 5/5 in 1:15 — can you beat it?';
+  const plain = 'https://dailyenglishtest.es/s/uh5wcw9';
+  const tagged = {
+    wa: withShareChannel(plain, 'aaaaaaa', 'wa'),
+    email: withShareChannel(plain, 'bbbbbbb', 'email'),
+    link: withShareChannel(plain, 'ccccccc', 'link'),
+    other: withShareChannel(plain, 'ddddddd', 'other'),
+  };
+  const sheet = shareSheet({ line, url: plain, tagged });
+  assert.equal(sheet.shownUrl, tagged.link);
+  assert.deepEqual(sheet.native, { title: 'Daily English Test', text: line, url: tagged.other });
+  assert.equal(sheet.copy, `${line}\n${tagged.link}`);
+  assert.equal(decodeURIComponent(new URL(sheet.whatsApp).searchParams.get('text') ?? ''), `${line}\n${tagged.wa}`);
+  assert.equal(decodeURIComponent(new URL(sheet.email).searchParams.get('body') ?? ''), `${line}\n\n${tagged.email}`);
+  const plainSheet = shareSheet({ line, url: plain });
+  assert.equal(plainSheet.shownUrl, plain);
+  assert.equal(plainSheet.native.url, plain);
+  assert.equal(plainSheet.copy, `${line}\n${plain}`);
+  assert.equal(decodeURIComponent(new URL(plainSheet.whatsApp).searchParams.get('text') ?? '').includes('?s='), false);
+  assert.equal(decodeURIComponent(new URL(plainSheet.email).searchParams.get('body') ?? ''), `${line}\n\n${plain}`);
+  assert.equal(shareFunnelLine(emptyFunnel()), 'Abierto 0 · Empezado 0 · Completado 0 · Registros 0');
+  assert.deepEqual(shareReportLines({ funnel: emptyFunnel(), channels: {} }), [
+    'Abierto 0 · Empezado 0 · Completado 0 · Registros 0',
+  ]);
+});
+
 test('opens are counted in the browser, and the sharer still has WhatsApp, email, and the phone share', () => {
   const menu = readFileSync(new URL('../components/ShareMenu.tsx', import.meta.url), 'utf8');
   const page = readFileSync(new URL('../components/SharePage.tsx', import.meta.url), 'utf8');
   const preview = readFileSync(new URL('../netlify/edge-functions/share-preview.ts', import.meta.url), 'utf8');
   const sql = readFileSync(new URL('../supabase/migrations/20261220_exercise_share_opens.sql', import.meta.url), 'utf8');
-  assert.match(menu, /wa\.me/);
-  assert.match(menu, /mailto:/);
+  assert.match(menu, /sheet\.whatsApp/);
+  assert.match(menu, /sheet\.email/);
+  assert.match(readFileSync(new URL('../shareOpens.ts', import.meta.url), 'utf8'), /wa\.me/);
+  assert.match(readFileSync(new URL('../shareOpens.ts', import.meta.url), 'utf8'), /mailto:/);
   assert.match(menu, /navigator\.share/);
   assert.match(menu, /Copy link/);
   assert.equal(menu.includes('Estado de WhatsApp'), false);
   assert.equal(menu.includes('wa_status'), false);
-  assert.match(menu, /stampShareUrl/);
+  assert.match(menu, /prepareShareTags/);
+  assert.match(menu, /shareSheet\(/);
+  assert.match(menu, /navigator\.share\(current\.native\)/);
+  assert.equal(menu.includes('await stampShareUrl'), false);
+  assert.equal(menu.includes('await prepareShareTags'), false);
+  const profile = readFileSync(new URL('../components/ShareOpenStats.tsx', import.meta.url), 'utf8');
+  assert.equal(profile.includes('opened > 0'), false);
+  assert.equal(profile.includes('opened === 0'), false);
   const funnelSql = readFileSync(new URL('../supabase/migrations/20261221_exercise_share_funnel.sql', import.meta.url), 'utf8');
   const dropSql = readFileSync(new URL('../supabase/migrations/20261222_drop_share_status_channel.sql', import.meta.url), 'utf8');
   assert.match(dropSql, /check \(channel in \('wa', 'email', 'link', 'other'\)\)/);

@@ -90,6 +90,32 @@ export function shareFunnelLine(funnel: FunnelCounts): string {
   return `Abierto ${Math.max(0, Math.floor(funnel.opened))} · Empezado ${Math.max(0, Math.floor(funnel.started))} · ${completed} · Registros ${Math.max(0, Math.floor(funnel.signups))}`;
 }
 
+export type ShareSheet = {
+  shownUrl: string;
+  whatsApp: string;
+  email: string;
+  native: { title: string; text: string; url: string };
+  copy: string;
+};
+
+/** One message per channel. A missing tag keeps the plain link so sharing still works. */
+export function shareSheet(input: {
+  line: string;
+  url: string;
+  tagged?: Partial<Record<ShareChannel, string>>;
+}): ShareSheet {
+  const pick = (channel: ShareChannel) => input.tagged?.[channel] || input.url;
+  const line = input.line;
+  const emailBody = `${line}\n\n${pick('email')}`;
+  return {
+    shownUrl: pick('link'),
+    whatsApp: `https://wa.me/?text=${encodeURIComponent(`${line}\n${pick('wa')}`)}`,
+    email: `mailto:?subject=${encodeURIComponent('Can you beat my English score?')}&body=${encodeURIComponent(emailBody)}`,
+    native: { title: 'Daily English Test', text: line, url: pick('other') },
+    copy: `${line}\n${pick('link')}`,
+  };
+}
+
 export function shareReportLines(stat: { funnel: FunnelCounts; channels: Partial<ChannelFunnels> }): string[] {
   const lines = [shareFunnelLine(stat.funnel)];
   for (const channel of SHARE_CHANNELS) {
