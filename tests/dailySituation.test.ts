@@ -6,6 +6,7 @@ import {
   AZURE_NEURAL_FREE_PER_MINUTE,
   DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
+  assignDailyPlaces,
   chooseDailyPlace,
   dailyPlaceCards,
   dailySituationProblems,
@@ -39,9 +40,9 @@ function node(id: string, text: string, nextCorrect: string) {
     id,
     text,
     options: [
-      option(`${id}-clear`, `Yes, I can do that for ${id}.`, 'correct', nextCorrect),
-      option(`${id}-possible`, `Maybe later for ${id}.`, 'partial', 'stopped'),
-      option(`${id}-problem`, `That is your problem on ${id}.`, 'wrong', 'stopped'),
+      option(`${id}-clear`, 'Yes, I can do that.', 'correct', nextCorrect),
+      option(`${id}-possible`, 'Maybe later.', 'partial', 'stopped'),
+      option(`${id}-problem`, 'That is your problem.', 'wrong', 'stopped'),
     ],
   };
 }
@@ -232,7 +233,8 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(schedule, /5 22,23 \* \* \*/);
   assert.match(schedule, /madridMidnightHour/);
   assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
-  assert.match(background, /attempts: 4/);
+  assert.match(background, /attempts: 6/);
+  assert.match(background, /loadDailyPlacePlan/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
   assert.match(background, /DAILY_SITUATION_AUDIO_CHUNK/);
@@ -275,7 +277,7 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
   for (const node of adventureShape('B1')) {
     nodes[node.id] = {
       text: node.listening ? 'Please wait by the window with your appointment letter.' : `Can I help ${learner} with the ${node.id} step?`,
-      options: node.options.map((_, index) => ({ text: `${learner}, line ${node.id} ${index} about the letter.`, review: 'She still needs one detail.' })),
+      options: node.options.map((_, index) => ({ text: index === 0 ? 'I need help with the letter.' : 'I think the letter can wait.', review: 'She still needs one detail.' })),
     };
   }
   assert.notEqual(adventureShape('B1').map((node) => node.id).join(), adventureShape('B2').map((node) => node.id).join());
@@ -340,7 +342,8 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
     attempts: 2,
     complete: async () => raw,
   });
-  assert.equal(generated.ok && generated.format, 'adventure');
+  assert.equal(generated.ok && generated.format, 'both');
+  if (generated.ok) assert.equal(generated.guidedFrom, 'path');
   const guided = parseDailySituation(sampleRaw(), { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
   assert.ok(guided.scenario);
   const bothClips = dailyClipList({ scenario: guided.scenario, adventure: parsed.adventure });
@@ -363,6 +366,10 @@ test('a daily adventure tree validates and stays inside the free Azure allowance
     assert.equal(both.scenario?.situationId, 'daily');
     assert.equal(both.adventure?.situationId, both.placeId);
   }
+  const assigned = assignDailyPlaces(DAY, { B1: [], B2: [], C1: [] });
+  assert.ok(assigned);
+  assert.equal(new Set(assigned ? [assigned.B1, assigned.B2, assigned.C1] : []).size, 3);
+  assert.deepEqual(assignDailyPlaces(DAY, { B1: [], B2: [], C1: [] }), assigned);
   const first = dailyPlaceCards()[0];
   assert.equal(chooseDailyPlace(DAY, 'B1', [], [], () => 0)?.id, first.id);
   const other = chooseDailyPlace(DAY, 'B2', [], [first.id], () => 0);

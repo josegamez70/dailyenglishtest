@@ -3,7 +3,7 @@ import { todayMadrid } from '../dailyChallenge.ts';
 import { recordDailySituationAudio } from '../dailySituationAudio.ts';
 import { isDailyRehearsalDay } from '../dailyArchive.ts';
 import { DAILY_SITUATION_AUDIO_CHUNK, dailyClipList } from '../dailySituation.ts';
-import { clearAudioStarted, ensureDailySituation, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
+import { clearAudioStarted, ensureDailySituation, loadDailyPlacePlan, markAudioStarted, type StoredDailySituation } from '../dailySituationStore.ts';
 import { dailyChallengeJobOk, geminiKey } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 import type { SituationLevel } from '../situations/types.ts';
@@ -48,6 +48,7 @@ export const handler = async (event: HandlerEvent) => {
     requested = 'B1';
   }
   const levels: SituationLevel[] = [requested, ...(['B1', 'B2', 'C1'] as SituationLevel[]).filter((item) => item !== requested)];
+  const places = await loadDailyPlacePlan(admin, day);
   const ready: StoredDailySituation[] = [];
   for (const level of levels) {
     const ensured = await ensureDailySituation({
@@ -55,15 +56,18 @@ export const handler = async (event: HandlerEvent) => {
       day,
       level,
       apiKey,
-      attempts: 4,
-      deadline: Date.now() + 150000,
+      attempts: 6,
+      deadline: Date.now() + 200000,
+      placeId: places?.[level],
     });
     console.log(JSON.stringify({
       dailySituation: 'background',
       day,
       level,
       source: ensured.situation?.source ?? '',
-      title: ensured.situation?.scenario?.title ?? '',
+      format: ensured.situation?.format ?? '',
+      placeId: ensured.situation?.placeId ?? '',
+      title: ensured.situation?.scenario?.title ?? ensured.situation?.adventure?.title ?? '',
       missing: ensured.missing,
     }));
     if (ensured.situation) ready.push(ensured.situation);

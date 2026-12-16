@@ -3,6 +3,7 @@ import { bankUnavailable } from './exerciseBank.ts';
 import { freshWindow } from './challengeFresh.ts';
 import { generateLessonJson } from './api/generate.ts';
 import {
+  assignDailyPlaces,
   generateDailySituation,
   type DailyAttempt,
   type DailyFormat,
@@ -120,6 +121,21 @@ async function save(admin: SupabaseClient, day: string, level: string, source: '
     .eq('level', level);
 }
 
+/** The three places for this day, fixed before any level starts generating. */
+export async function loadDailyPlacePlan(admin: SupabaseClient, day: string): Promise<Record<SituationLevel, string> | null> {
+  const levels = ['B1', 'B2', 'C1'] as const;
+  const recentByLevel = { B1: [] as string[], B2: [] as string[], C1: [] as string[] };
+  const saved: Partial<Record<SituationLevel, string>> = {};
+  for (const level of levels) {
+    const current = await readRow(admin, day, level);
+    const stored = storedDailySituation(day, level, current.row);
+    if (stored?.placeId) saved[level] = stored.placeId;
+    const recent = await recentStored(admin, day, level);
+    recentByLevel[level] = recent.places;
+  }
+  return assignDailyPlaces(day, recentByLevel, saved);
+}
+
 /** One shared visit for the day and level. A pending row keeps a second request from generating too. */
 export async function ensureDailySituation(input: {
   admin: SupabaseClient;
@@ -128,6 +144,7 @@ export async function ensureDailySituation(input: {
   apiKey: string;
   attempts?: number;
   deadline: number;
+  placeId?: string;
   /** A rehearsal day is read back, not generated on the page request. */
   readOnly?: boolean;
 }): Promise<{ situation: StoredDailySituation | null; missing: boolean; created: boolean; attempts: DailyAttempt[] }> {
@@ -151,6 +168,7 @@ export async function ensureDailySituation(input: {
     takenToday: recent.takenToday,
     avoidMissions: recent.missions,
     attempts: input.attempts,
+    placeId: input.placeId,
     complete: (prompt) => generateLessonJson(input.apiKey, prompt, input.deadline),
   });
   if (!generated.ok) {
@@ -170,6 +188,9 @@ export async function ensureDailySituation(input: {
     placeId: generated.placeId,
     ...(scenario ? { scenario } : {}),
     ...(adventure ? { adventure } : {}),
+    ...(generated.guidedFrom ? { guidedFrom: generated.guidedFrom } : {}),
+    ...(generated.guidedProblems.length ? { guidedProblems: generated.guidedProblems } : {}),
+    ...(generated.adventureProblems.length ? { adventureProblems: generated.adventureProblems } : {}),
     clips: {},
     audioStartedAt: null,
   };

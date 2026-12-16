@@ -27,6 +27,7 @@ const LEARNER_NAMES = ['Alex', 'Sam', 'Jordan', 'Riley', 'Casey', 'Taylor'] as c
 const PLACEHOLDER = /\[[^\]]+\]|\{[^}]+\}|\bplaceholder\b|\byour name\b/i;
 
 type PlacePlan = {
+  name: string;
   role: string;
   care: boolean;
   complication: string;
@@ -35,6 +36,7 @@ type PlacePlan = {
 
 const PLACE_PLANS: Record<string, PlacePlan> = {
   pharmacy: {
+    name: 'Rosa Diaz',
     role: 'pharmacist',
     care: true,
     complication: 'The usual medicine is unavailable or would make the learner drowsy. Offer a real alternative. Do not refuse care.',
@@ -45,6 +47,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   doctor: {
+    name: 'Ana Costa',
     role: 'doctor',
     care: true,
     complication: 'The next step is a test or a later appointment, not a refusal. The visit still continues.',
@@ -55,6 +58,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   hospital: {
+    name: 'Maya Chen',
     role: 'receptionist',
     care: true,
     complication: 'The clinic desk has moved or the list is under another name. Care is not refused.',
@@ -65,6 +69,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   hotel: {
+    name: 'Laura Bennett',
     role: 'receptionist',
     care: false,
     complication: 'The booked room type has changed, or breakfast is at a different time. The stay can still go ahead.',
@@ -75,6 +80,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   travel: {
+    name: 'Elena Vargas',
     role: 'travel agent',
     care: false,
     complication: 'One detail of the trip has changed, such as the time or the hotel. The booking can still be made.',
@@ -85,6 +91,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   university: {
+    name: 'Elena Ruiz',
     role: 'student office adviser',
     care: false,
     complication: 'The deadline or the form has changed. The request can still be made.',
@@ -95,6 +102,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   car: {
+    name: 'Nora Ellis',
     role: 'rental agent',
     care: false,
     complication: 'The booked car is a different model, or the insurance needs a decision. The rental can still happen.',
@@ -105,6 +113,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   interview: {
+    name: 'Hannah Cole',
     role: 'interviewer',
     care: false,
     complication: 'One question is more specific than expected. The interview still continues.',
@@ -115,6 +124,7 @@ const PLACE_PLANS: Record<string, PlacePlan> = {
     ],
   },
   shopping: {
+    name: 'Mia Santos',
     role: 'shop assistant',
     care: false,
     complication: 'The size or the colour is unavailable. Another real option is on the shelf.',
@@ -136,6 +146,7 @@ export function dailyLearnerName(day: string, level: string): string {
 
 export function placePlan(placeId: string): PlacePlan {
   return PLACE_PLANS[placeId] ?? {
+    name: 'Maya Chen',
     role: 'staff member',
     care: false,
     complication: 'One practical detail has changed. The visit can still be finished.',
@@ -281,6 +292,26 @@ function clip(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
+const BUZZWORDS = /\b(synergy|synergies|delineate|delineates|leverage|leverages|utilize|utilizes|paradigm|stakeholder|stakeholders|bandwidth|ideate|operationalize|circle back|touch base|deep dive|low-hanging)\b/i;
+
+/** A spoken line must be a finished sentence, not a slice that stops mid-word. */
+export function spokenLineIssue(text: string, max: number): 'too long' | 'cut off' | 'buzzword' | null {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (!line || line.length > max) return line.length > max ? 'too long' : 'cut off';
+  if (BUZZWORDS.test(line)) return 'buzzword';
+  if (!/[.?!]["']?$/.test(line)) return 'cut off';
+  if (/[A-Za-z]-$/.test(line)) return 'cut off';
+  return null;
+}
+
+/** The learner may say their name only to introduce themselves. */
+export function learnerNameIssue(line: string, name: string): boolean {
+  const safe = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp(`\\b${safe}\\b`, 'i').test(line)) return false;
+  const rest = line.replace(new RegExp(`\\b(?:I am|I'm|My name is)\\s+${safe}\\b`, 'gi'), '');
+  return new RegExp(`\\b${safe}\\b`, 'i').test(rest);
+}
+
 function nodesOf(record: Record<string, unknown>): Record<string, unknown> {
   const nodes = record.nodes;
   if (Array.isArray(nodes)) {
@@ -295,10 +326,10 @@ function nodesOf(record: Record<string, unknown>): Record<string, unknown> {
   return nodes && typeof nodes === 'object' ? nodes as Record<string, unknown> : {};
 }
 
-function limits(level: SituationLevel): { staff: number; option: number } {
-  if (level === 'C1') return { staff: 180, option: 130 };
-  if (level === 'B2') return { staff: 140, option: 100 };
-  return { staff: 100, option: 70 };
+export function dailyLineLimits(level: SituationLevel): { staff: number; option: number } {
+  if (level === 'C1') return { staff: 320, option: 240 };
+  if (level === 'B2') return { staff: 220, option: 180 };
+  return { staff: 140, option: 110 };
 }
 
 function plain(value: unknown): string {
@@ -315,23 +346,22 @@ function words(value: string): number {
   return value.split(/\s+/).filter(Boolean).length;
 }
 
-function nodeText(record: Record<string, unknown>, id: string, level: SituationLevel): { text: string; full: string; options: { text: string; full: string; review: string }[] } | null {
+function nodeText(record: Record<string, unknown>, id: string): { text: string; full: string; options: { text: string; full: string; review: string }[] } | null {
   const raw = nodesOf(record)[id];
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
-  const max = limits(level);
   const full = plain(row.text) || plain(row.line) || plain(row.speech) || plain(row.en);
-  const text = clip(full, max.staff);
+  const text = full;
   const optionsRaw = Array.isArray(row.options) ? row.options : Array.isArray(row.choices) ? row.choices : Array.isArray(row.replies) ? row.replies : [];
   const options = optionsRaw.map((item) => {
     if (typeof item === 'string') {
       const optionFull = plain(item);
-      return { text: clip(optionFull, max.option), full: optionFull, review: '' };
+      return { text: optionFull, full: optionFull, review: '' };
     }
     if (!item || typeof item !== 'object') return { text: '', full: '', review: '' };
     const option = item as Record<string, unknown>;
     const optionFull = plain(option.text) || plain(option.line) || plain(option.en) || plain(option.speech);
-    return { text: clip(optionFull, max.option), full: optionFull, review: clip(option.review, 180) };
+    return { text: optionFull, full: optionFull, review: plain(option.review) };
   });
   return { text, full, options };
 }
@@ -340,10 +370,10 @@ function listeningOf(record: Record<string, unknown>): AdventureListening | null
   const raw = record.listening;
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
-  const prompt = clip(row.prompt, 120);
-  const choices = Array.isArray(row.choices) ? row.choices.map((item) => clip(item, 80)).filter(Boolean).slice(0, 3) : [];
-  while (choices.length < 3) choices.push(`Choice ${choices.length + 1}`);
-  let answer = clip(row.answer, 80);
+  const prompt = plain(row.prompt);
+  const choices = Array.isArray(row.choices) ? row.choices.map((item) => plain(item)).filter(Boolean).slice(0, 3) : [];
+  while (choices.length < 3) choices.push(`Choice ${choices.length + 1}.`);
+  let answer = plain(row.answer);
   if (!choices.includes(answer)) answer = choices[0];
   return { prompt: prompt || 'What did she ask you to do?', choices: choices as [string, string, string], answer };
 }
@@ -362,11 +392,10 @@ export function dailyAdventurePrompt(input: {
   const plan = placePlan(input.placeId || '');
   const learner = dailyLearnerName(input.day || 'today', input.level);
   const graph = shape(input.level);
-  const max = limits(input.level);
   const tone = input.level === 'C1'
-    ? 'C1: staff lines of 16 to 28 words, with precise words and a polite hedge such as I am afraid or we would need to. The change is subtle. Options are 12 to 22 words.'
+    ? 'C1: staff lines of 16 to 28 words. Natural, idiomatic, educated English, with real nuance and polite implication. Options are 12 to 22 words. Do not use corporate buzzwords such as synergy, leverage, delineate, paradigm, stakeholder, or utilize.'
     : input.level === 'B2'
-      ? 'B2: staff lines of 12 to 20 words. Use could you and I am afraid. Options are 8 to 16 words. The change is practical and clear.'
+      ? 'B2: staff lines of 12 to 18 words. Polite and practical, with could you and I am afraid. Options are 8 to 14 words. One clear everyday problem. Simpler than C1, and no jargon.'
       : 'B1: staff lines of 6 to 12 words. Everyday words only. Options are 4 to 10 words. The change is obvious, and the learner can answer it in one short line.';
   const care = plan.care
     ? 'This is a medical visit. Never refuse care, and never say the learner is denied treatment. A failed path only means a detail is still missing, and the desk is still open.'
@@ -385,15 +414,15 @@ export function dailyAdventurePrompt(input: {
   }).join(',');
   const objectiveJson = plan.objectives.map((item) => `{"id":"${item.id}","text":"REPLACE"${item.main ? ',"main":true' : ''}}`).join(',');
   return `Write one branching English conversation for a learner at ${input.level}. ${tone}
-The place is ${input.placeTitle}. The staff member is a woman, a ${plan.role}. The visit is about: ${input.placeMission}
+The place is ${input.placeTitle}. The staff member is ${plan.name}, a woman, a ${plan.role}. Use that name for her. The visit is about: ${input.placeMission}
 ${input.sameVisit ? `This is the same visit as the guided conversation. Keep this mission: ${input.sameVisit}` : ''}
-The learner's name is ${learner}. Write that name in at least one learner option. Never write brackets, [Your Name], braces, or any template placeholder.
+The learner's name is ${learner}. The learner speaks in the first person (I, me, my). Do not write ${learner} in a learner line except in "My name is ${learner}" or "I am ${learner}". Never write brackets, [Your Name], braces, or any template placeholder.
+Finish every spoken line with a full stop or a question mark. Do not stop mid-word. Do not write a line longer than the word counts above.
 Do not set it in a bank, a restaurant, or an airport.
 ${care}
 The complication to use, in the words of this place: ${plan.complication}
 ${flow}
 Objectives for this place only: ${objectives}. Do not use clinic, name, or seat unless that id is in this list.
-Staff lines under ${max.staff} characters. Options under ${max.option} characters.
 Return this JSON only. Keep every node id and the same number of options. Replace every REPLACE with a real sentence. The word REPLACE must not remain.
 The two closing nodes are different endings. Each closing line must follow what happened on that path. Do not greet again there.
 Each vocabulary word must appear as a whole word in a staff line or an option.
@@ -460,9 +489,9 @@ export function parseDailyAdventure(raw: string, input: {
   }
   const place = SITUATION_CARDS.find((card) => card.id === input.placeId);
   if (!place || EXAMPLE_PLACES.has(place.id)) return { adventure: null, problems: ['place'] };
-  const character = record.character && typeof record.character === 'object' ? record.character as Record<string, unknown> : {};
-  const name = clip(character.name, 60) || 'Maya Chen';
-  const role = clip(character.role, 60) || 'Staff';
+  const plan = placePlan(place.id);
+  const name = plan.name;
+  const role = plan.role;
   const art = {
     portrait: `/situations/${place.id}-female.jpg`,
     portraitCredit: `Portrait of ${name} generated for this prototype. She is a fictional character, not a real person.`,
@@ -472,7 +501,6 @@ export function parseDailyAdventure(raw: string, input: {
       credit: 'Original scene generated for this prototype. It is not a stock photo.',
     },
   };
-  const plan = placePlan(place.id);
   const graph = shape(input.level);
   const learner = dailyLearnerName(input.day, input.level);
   const objectiveIds = {
@@ -487,13 +515,27 @@ export function parseDailyAdventure(raw: string, input: {
   const staffWords: number[] = [];
   const optionWords: number[] = [];
   for (const node of graph) {
-    const filled = nodeText(record, node.id, input.level);
+    const filled = nodeText(record, node.id);
     if (!filled || !filled.text) {
       problems.push(`${node.id} text`);
       continue;
     }
     if (filled.options.length < node.options.length || filled.options.slice(0, node.options.length).some((option) => !option.text)) {
       problems.push(`${node.id} options`);
+      continue;
+    }
+    const staffIssue = spokenLineIssue(filled.full, dailyLineLimits(input.level).staff);
+    if (staffIssue) {
+      problems.push(staffIssue);
+      continue;
+    }
+    const optionIssue = filled.options.slice(0, node.options.length).map((option) => spokenLineIssue(option.full, dailyLineLimits(input.level).option)).find(Boolean);
+    if (optionIssue) {
+      problems.push(optionIssue);
+      continue;
+    }
+    if (filled.options.slice(0, node.options.length).some((option) => learnerNameIssue(option.full, learner))) {
+      problems.push('third person');
       continue;
     }
     spoken.push(filled.text);
@@ -503,7 +545,7 @@ export function parseDailyAdventure(raw: string, input: {
       id: node.id,
       text: filled.text,
       timeout: node.timeout,
-      complication: node.complication ? (clip(record.complication, 80) || plan.complication.slice(0, 80)) : undefined,
+      complication: node.complication ? (plain(record.complication) || plan.complication) : undefined,
       listening: node.listening ? listeningOf(record) ?? undefined : undefined,
       options: node.options.map((slot, index) => {
         const option = filled.options[index];
@@ -523,12 +565,11 @@ export function parseDailyAdventure(raw: string, input: {
   if (problems.length) return { adventure: null, problems };
   const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
   if (fullLines.some((line) => PLACEHOLDER.test(line) || /\bREPLACE\b/.test(line))) problems.push('placeholder');
-  if (!fullLines.some((line) => line.toLowerCase().includes(learner.toLowerCase()))) problems.push('learner name');
   const staffAverage = average(staffWords);
   const optionAverage = average(optionWords);
-  if (input.level === 'B1' && (staffAverage > 16 || optionAverage > 14)) problems.push('too long');
-  if (input.level === 'B2' && (staffAverage < 8 || staffAverage > 24)) problems.push('register');
-  if (input.level === 'C1' && staffAverage < 12) problems.push('register');
+  if (input.level === 'B1' && (staffAverage > 14 || optionAverage > 12)) problems.push('too long');
+  if (input.level === 'B2' && staffAverage > 20) problems.push('register');
+  if (input.level === 'C1' && staffAverage < 16) problems.push('register');
   const closing = drafts.filter((node) => /close|wrap/.test(node.id));
   if (closing.length >= 2 && closing[0].text.trim().toLowerCase() === closing[1].text.trim().toLowerCase()) problems.push('closing lines');
   if (closing.some((node) => /^(hi|hello|good morning|good afternoon|good evening)\b/i.test(node.text))) problems.push('closing lines');
