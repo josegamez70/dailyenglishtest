@@ -211,7 +211,7 @@ test('examples keep every catalog card, with the playable three first', () => {
   ]);
   assert.equal(cards.length, SITUATION_CARDS.length);
   for (const id of ['travel', 'doctor', 'hospital', 'hotel', 'pharmacy', 'interview', 'car', 'university', 'shopping']) {
-    assert.equal(scenarioFor(id, 'B1'), null);
+    assert.equal(scenarioFor(id, 'B1')?.id, `${id}-b1`);
   }
   const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   assert.match(page, /exampleCards\(\)/);

@@ -35,7 +35,7 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.ok(scenarioFor('airport', 'B1'));
   assert.ok(scenarioFor('airport', 'B2'));
   assert.ok(scenarioFor('airport', 'C1'));
-  assert.equal(scenarioFor('hotel', 'B1'), null);
+  assert.equal(scenarioFor('hotel', 'B1')?.id, 'hotel-b1');
   const manifest = JSON.parse(readFileSync(new URL('../docs/situations-audio-manifest.json', import.meta.url), 'utf8'));
   const fresh = [];
   const pending = [];

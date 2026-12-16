@@ -134,7 +134,7 @@ export function SituationAdventure({
     let voiced = false;
     const fail = () => {
       if (settled || serial.current !== mine || voiced) return;
-      if (clips) {
+      if (spoken) {
         voiced = true;
         browserVoice(spoken, finish);
         return;
