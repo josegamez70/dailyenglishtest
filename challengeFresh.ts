@@ -31,19 +31,20 @@ export function freshKey(value: string): string {
   return value.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-/** A catalog topic that has not been used in the recent window. */
+/** A catalog topic that has not been used in the recent window. `fresh` is false when every topic was already used. */
 export function freshTopic(
   day: string,
   level: string,
   recentTopics: readonly string[],
-): { value: string; label: string } {
+): { value: string; label: string; fresh: boolean } {
   const catalog = readingCatalogTopics();
   const used = new Set(recentTopics.map(freshKey).filter(Boolean));
   const open = catalog.filter((topic) => !used.has(freshKey(topic.value)) && !used.has(freshKey(topic.label)));
   const pool = open.length ? open : catalog;
   let mix = 0;
   for (const char of `${day}|${level}`) mix = (mix * 33 + char.charCodeAt(0)) >>> 0;
-  return pool[mix % pool.length] ?? catalog[0];
+  const topic = pool[mix % pool.length] ?? catalog[0];
+  return { ...topic, fresh: open.length > 0 };
 }
 
 export function freshWindow(day: string): string[] {
@@ -52,14 +53,21 @@ export function freshWindow(day: string): string[] {
   return days;
 }
 
+/** A few words outside the asked-for band still counts. The model often overshoots a narrow C1 band. */
+export function readingWordSlack(level: 'B1' | 'B2' | 'C1'): [number, number] {
+  const [low, high] = CHALLENGE_READING_WORDS[level];
+  return [Math.max(80, low - 20), high + 40];
+}
+
 export function challengeReadingProblems(
   piece: ReadingBankPiece,
   recent: { titles: readonly string[]; topics: readonly string[] },
+  options?: { allowRepeatTopic?: boolean },
 ): string[] {
   const problems = readingBankProblems(piece).filter((item) => !item.startsWith('words '));
   const words = countWords(piece.story);
-  const window = CHALLENGE_READING_WORDS[piece.level === 'B2' || piece.level === 'C1' ? piece.level : 'B1'];
-  if (words < window[0] || words > window[1]) problems.push(`words ${words}`);
+  const [low, high] = readingWordSlack(piece.level === 'B2' || piece.level === 'C1' ? piece.level : 'B1');
+  if (words < low || words > high) problems.push(`words ${words}`);
   const paragraphs = piece.story.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   if (paragraphs.length !== 2) problems.push('paragraphs');
   const slice = readingChallengeSlice(piece.story, piece.quiz);
@@ -68,7 +76,7 @@ export function challengeReadingProblems(
   if (recent.titles.some((item) => freshKey(item) === title)) problems.push('repeat title');
   const topicLabel = readingCatalogTopics().find((item) => item.value === piece.topic)?.label ?? piece.topic;
   const topicKeys = new Set([freshKey(piece.topic), freshKey(topicLabel)]);
-  if (recent.topics.some((item) => topicKeys.has(freshKey(item)))) problems.push('repeat topic');
+  if (!options?.allowRepeatTopic && recent.topics.some((item) => topicKeys.has(freshKey(item)))) problems.push('repeat topic');
   return problems;
 }
 
@@ -89,13 +97,24 @@ function tidyStory(story: string): string {
   return parts.join('\n\n');
 }
 
+/** The challenge shows two paragraphs. A draft with another shape is split into two by its sentences. */
+export function twoParagraphStory(story: string): string {
+  const clean = tidyStory(story);
+  const parts = clean.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 2) return clean;
+  const sentences = clean.replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/).map((item) => item.trim()).filter(Boolean);
+  if (sentences.length < 4) return clean;
+  const mid = Math.ceil(sentences.length / 2);
+  return `${sentences.slice(0, mid).join(' ')}\n\n${sentences.slice(mid).join(' ')}`;
+}
+
 function looseSentence(value: string): string {
   return value.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/g, '').toLowerCase();
 }
 
 /** Pull supporting sentences and answers onto the story so a near miss still counts. */
 export function fitFreshPiece(piece: ReadingBankPiece): ReadingBankPiece {
-  const story = tidyStory(piece.story);
+  const story = twoParagraphStory(piece.story);
   const sentences = story.split(/(?<=[.!?])\s+/).map((item) => item.trim()).filter(Boolean);
   const quiz = piece.quiz.map((item) => {
     const options = item.options.map((option) => option.replace(/\s+/g, ' ').trim());

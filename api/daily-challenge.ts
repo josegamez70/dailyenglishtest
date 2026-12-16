@@ -11,16 +11,17 @@ import {
   gradeQuestions,
   listeningLevelForChallenge,
   challengeVocabulary,
-  readingChallengeSlice,
+  readingWideSlice,
   todayMadrid,
   type ChallengeLevel,
   type ChallengeReportItem,
 } from '../dailyChallenge.ts';
 import { presentChunks, presentOptions, type GrammarExerciseType, type GrammarLevel } from '../grammarSet.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
-import { CHALLENGE_DEDUP_AFTER, pickChallengeRow } from '../challengePick.ts';
+import { CHALLENGE_DEDUP_AFTER, pickChallengeRow, pickLeastServed, READING_SERVED_DAYS, SKILL_SERVED_DAYS, type ServedMark } from '../challengePick.ts';
 import { freshWindow } from '../challengeFresh.ts';
-import { ensureDailyReading, geminiKey, type StoredReading } from '../dailyChallengeStore.ts';
+import { ensureDailyBankPiece, ensureDailyReading, geminiKey, readServedMarks, retryDue, type StoredReading } from '../dailyChallengeStore.ts';
+import { nudgeDailyChallenge } from './daily-challenge-schedule.ts';
 import { levelAccess } from '../levelProgress.ts';
 import { LEVEL_UNLOCKS_ENABLED } from '../levelUnlocks.ts';
 
@@ -77,7 +78,7 @@ function readingOf(row: BankRow) {
     supportingSentence: item.supportingSentence,
     why: challengeWhy(item),
   }));
-  const slice = readingChallengeSlice(lesson.story, quiz);
+  const slice = readingWideSlice(lesson.story, quiz);
   if (!slice) return null;
   return {
     title: lesson.title,
@@ -159,6 +160,36 @@ function bankReading(day: string, level: ChallengeLevel, rows: BankRow[]) {
   return row ? readingOf(row) : null;
 }
 
+function servedBankReading(day: string, rows: BankRow[], served: ServedMark[]) {
+  const ordered = [...rows].sort((left, right) => readingWordCount(right) - readingWordCount(left));
+  const row = pickLeastServed({
+    day,
+    rows: ordered,
+    served,
+    windowDays: READING_SERVED_DAYS,
+    near: false,
+    id: (item) => item.id,
+    title: (item) => readingOf(item)?.title ?? '',
+    opening: (item) => readingOf(item)?.story ?? '',
+    usable: (item) => readingOf(item) != null,
+  });
+  if (!row) return null;
+  const piece = readingOf(row);
+  return piece ? { ...piece, bankId: row.id } : null;
+}
+
+function listeningOpening(row: BankRow): string {
+  const piece = listeningParsed(row);
+  if (!piece) return '';
+  return (piece.dialogue[0]?.line || piece.story || '').slice(0, 280);
+}
+
+function grammarOpening(row: BankRow): string {
+  const piece = grammarOf(row);
+  const first = piece?.items[0] as { prompt?: string } | undefined;
+  return (first?.prompt || piece?.title || '').slice(0, 280);
+}
+
 function recentReadingAvoid(day: string, level: ChallengeLevel, rows: BankRow[]): { titles: string[]; topics: string[] } {
   const titles: string[] = [];
   const topics: string[] = [];
@@ -176,7 +207,7 @@ export async function piecesFor(
   admin: SupabaseClient,
   day: string,
   level: ChallengeLevel,
-  fresh: { apiKey: string; attempts: number; deadline: number },
+  fresh: { apiKey: string; attempts: number; deadline: number; attemptBudgetMs?: number; replaceBank?: boolean },
 ) {
   const [readingRows, listeningRows, grammarRows] = await Promise.all([
     pool(admin, 'reading', level),
@@ -184,46 +215,99 @@ export async function piecesFor(
     pool(admin, 'grammar', level),
   ]);
   if (!readingRows || !listeningRows || !grammarRows) return null;
-  // Short practice texts stay out of this pool. The index is then the same as it was
-  // when every reading row was a long piece, so today and tomorrow do not move.
-  const longReadings = readingRows.filter((row) => readingWordCount(row) >= 200);
-  const fallback = bankReading(day, level, longReadings);
-  const avoid = recentReadingAvoid(day, level, longReadings);
+  const longReadings = readingRows;
+  const servedReadings = await readServedMarks(admin, day, level, 'reading');
+  const fallback = day > CHALLENGE_DEDUP_AFTER
+    ? servedBankReading(day, longReadings, servedReadings)
+    : bankReading(day, level, readingRows.filter((row) => readingWordCount(row) >= 200));
+  const avoid = recentReadingAvoid(day, level, readingRows.filter((row) => readingWordCount(row) >= 200));
   const ensured = await ensureDailyReading({
     admin,
     day,
     level,
     apiKey: fresh.apiKey,
-    avoidTitles: avoid.titles,
+    avoidTitles: [...avoid.titles, ...servedReadings.map((item) => item.title)],
     avoidTopics: avoid.topics,
     bank: fallback as StoredReading | null,
     attempts: fresh.attempts,
     deadline: fresh.deadline,
+    attemptBudgetMs: fresh.attemptBudgetMs,
+    replaceBank: fresh.replaceBank,
   });
   const reading = ensured.reading ?? fallback;
-  const listeningRow = pickChallengeRow({
+  const storedListening = await ensureDailyBankPiece({
+    admin,
     day,
     level,
     kind: 'listening',
-    rows: listeningRows,
-    id: (row) => row.content_hash,
-    usable: (row) => listeningSlice(row) != null,
+    choose: (served) => {
+      const row = pickLeastServed({
+        day,
+        rows: listeningRows,
+        served,
+        windowDays: SKILL_SERVED_DAYS,
+        near: true,
+        id: (item) => item.id,
+        title: (item) => listeningSlice(item)?.title ?? '',
+        opening: (item) => listeningOpening(item),
+        usable: (item) => listeningSlice(item) != null,
+      });
+      if (!row) return null;
+      const piece = listeningSlice(row);
+      return piece ? { bankId: row.id, title: piece.title, opening: listeningOpening(row) } : null;
+    },
   });
+  const listeningRow = storedListening
+    ? listeningRows.find((row) => row.id === storedListening.bankId) ?? null
+    : pickChallengeRow({
+      day,
+      level,
+      kind: 'listening',
+      rows: listeningRows,
+      id: (row) => row.content_hash,
+      usable: (row) => listeningSlice(row) != null,
+    });
   if (listeningRow) await respeakStaleDialogue(admin, listeningRow);
   const listeningPiece = listeningRow ? listeningSlice(listeningRow) : null;
   const listening = listeningPiece ? { ...listeningPiece, bankId: listeningRow?.id ?? '' } : null;
-  const grammarRow = pickChallengeRow({
+  const storedGrammar = await ensureDailyBankPiece({
+    admin,
     day,
     level,
     kind: 'grammar',
-    rows: grammarRows,
-    id: (row) => row.content_hash,
-    usable: (row) => grammarOf(row) != null,
+    choose: (served) => {
+      const row = pickLeastServed({
+        day,
+        rows: grammarRows,
+        served,
+        windowDays: SKILL_SERVED_DAYS,
+        near: true,
+        id: (item) => item.id,
+        title: (item) => grammarOf(item)?.title ?? '',
+        opening: (item) => grammarOpening(item),
+        usable: (item) => grammarOf(item) != null,
+      });
+      if (!row) return null;
+      const piece = grammarOf(row);
+      return piece ? { bankId: row.id, title: piece.title, opening: grammarOpening(row) } : null;
+    },
   });
+  const grammarRow = storedGrammar
+    ? grammarRows.find((row) => row.id === storedGrammar.bankId) ?? null
+    : pickChallengeRow({
+      day,
+      level,
+      kind: 'grammar',
+      rows: grammarRows,
+      id: (row) => row.content_hash,
+      usable: (row) => grammarOf(row) != null,
+    });
   return {
     reading,
     listening,
     grammar: grammarRow ? grammarOf(grammarRow) : null,
+    readingSource: ensured.source,
+    readingRetryAt: ensured.reading?.retryAt ?? '',
   };
 }
 
@@ -378,9 +462,11 @@ export default async (req: Request) => {
 
   const built = await piecesFor(admin, day, level, {
     apiKey: geminiKey(env),
-    attempts: 2,
-    deadline: Date.now() + 18000,
+    attempts: 0,
+    deadline: Date.now(),
+    replaceBank: false,
   });
+  if (built?.readingSource === 'bank' && retryDue(built.readingRetryAt)) nudgeDailyChallenge();
   if (!built || !built.reading || !built.listening || !built.grammar) {
     return json(200, { ok: false, message: "Today's challenge is not ready yet." });
   }
