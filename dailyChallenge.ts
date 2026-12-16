@@ -81,6 +81,26 @@ export function readingChallengeSlice<T extends { supportingSentence?: string }>
   return null;
 }
 
+/**
+ * Two paragraphs, or a long reading folded into two chunks so more of the bank can be served.
+ * Supporting sentences still have to sit inside those chunks.
+ */
+export function readingWideSlice<T extends { supportingSentence?: string }>(
+  story: string,
+  quiz: readonly T[],
+): { story: string; quiz: T[] } | null {
+  const direct = readingChallengeSlice(story, quiz);
+  if (direct) return direct;
+  const paragraphs = storyParagraphs(story);
+  if (paragraphs.length < 3 || quiz.length < CHALLENGE_PART_COUNT) return null;
+  for (let cut = 1; cut < paragraphs.length; cut += 1) {
+    const folded = [paragraphs.slice(0, cut).join(' '), paragraphs.slice(cut).join(' ')].join('\n\n');
+    const slice = readingChallengeSlice(folded, quiz);
+    if (slice) return slice;
+  }
+  return null;
+}
+
 export type ChallengeVocabWord = {
   term: string;
   meaning: string;

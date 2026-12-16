@@ -272,3 +272,7 @@
 # One reading, returned in the response. Stays under the synchronous limit.
 [functions."daily-challenge-dry-run"]
   timeout = 26
+
+# Preview rehearsal of one future day. Three model tries, then the bank pieces.
+[functions."daily-challenge-rehearse"]
+  timeout = 180

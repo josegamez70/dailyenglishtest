@@ -21,7 +21,8 @@ function modelProblem(error: unknown): string {
   if (/deadline/i.test(message)) return 'deadline';
   if (/too long|CLIENT_TIMEOUT|504/i.test(message)) return 'timeout';
   if (/busy|429|503/i.test(message)) return 'busy';
-  return 'model';
+  if (/EMPTY_MODEL_OUTPUT/i.test(message)) return 'empty';
+  return message ? `model ${message.slice(0, 80)}` : 'model';
 }
 
 function labelFor(value: string): string {
@@ -44,7 +45,7 @@ function publish(piece: ReadingBankPiece): GeneratedReading | null {
 /** Up to three model calls. The caller supplies the model so tests can fake it. */
 export async function generateDailyReading(input: {
   level: 'B1' | 'B2' | 'C1';
-  topic: { value: string; label: string };
+  topic: { value: string; label: string; fresh?: boolean };
   avoidTitles: readonly string[];
   avoidTopics: readonly string[];
   complete: (prompt: string) => Promise<string>;
@@ -75,7 +76,9 @@ export async function generateDailyReading(input: {
       console.log(JSON.stringify({ dailyChallenge: 'attempt', level: input.level, attempt: attempt + 1, ok: false, problems }));
       continue;
     }
-    problems = challengeReadingProblems(piece, { titles: input.avoidTitles, topics: input.avoidTopics });
+    problems = challengeReadingProblems(piece, { titles: input.avoidTitles, topics: input.avoidTopics }, {
+      allowRepeatTopic: input.topic.fresh === false,
+    });
     if (problems.length) {
       const listed = problems.slice(0, 8);
       tried.push({ attempt: attempt + 1, ok: false, problems: listed });

@@ -65,7 +65,7 @@ test('the topic avoids ones used in the last 60 days, and 4 December stays on th
   assert.match(sql, /revoke all on public\.daily_challenges from public, anon, authenticated/);
   assert.equal(sql.toLowerCase().includes('update public.exercise_bank'), false);
   const schedule = readFileSync(new URL('../api/daily-challenge-schedule.ts', import.meta.url), 'utf8');
-  assert.match(schedule, /5 22,23 \* \* \*/);
+  assert.match(schedule, /5,35 22,23 \* \* \*/);
   const made = awaitGenerate();
   return made;
 
@@ -137,7 +137,7 @@ test('the dry-run endpoint returns the reading and does not write a row', () => 
   assert.match(prompt, /200 to 250 words/);
   assert.match(prompt, /exactly two paragraphs/);
   const long = samplePiece();
-  const extra = Array.from({ length: 4 }, (_, index) => sentence(index + 20)).join(' ');
+  const extra = Array.from({ length: 10 }, (_, index) => sentence(index + 20)).join(' ');
   long.story = `${long.story}\n\n${extra}`;
   assert.ok(challengeReadingProblems(long, { titles: [], topics: [] }).some((item) => item.startsWith('words ')));
   const dry = readFileSync(new URL('../api/daily-challenge-dry-run.ts', import.meta.url), 'utf8');

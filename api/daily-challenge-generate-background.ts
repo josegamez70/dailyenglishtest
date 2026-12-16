@@ -21,7 +21,7 @@ function header(event: HandlerEvent, name: string): string {
 
 /**
  * Builds today's three readings, or returns one reading without saving when dryRun is true.
- * Listening and grammar stay on the bank rotation.
+ * Listening and grammar are saved on the same daily row so later bank growth cannot reshuffle them.
  */
 export const handler = async (event: HandlerEvent) => {
   const env = runtimeEnv();
@@ -79,13 +79,16 @@ export const handler = async (event: HandlerEvent) => {
     const built = await piecesFor(admin, day, item, {
       apiKey,
       attempts: 3,
-      deadline: Date.now() + 50000,
+      deadline: Date.now() + 150000,
+      attemptBudgetMs: 40000,
+      replaceBank: true,
     });
     console.log(JSON.stringify({
       dailyChallenge: 'background',
       day,
       level: item,
       reading: built?.reading?.title ?? '',
+      source: built?.readingSource ?? '',
     }));
   }
   return { statusCode: 202, body: '' };
