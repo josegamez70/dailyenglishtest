@@ -199,16 +199,6 @@ export function ShareMenu({
             WhatsApp
           </a>
           <a
-            href={whatsApp}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(event) => { event.preventDefault(); void openChannel('wa_status'); }}
-            className="rounded-lg bg-green-700 px-4 py-3 text-center text-lg font-bold text-white hover:bg-green-800"
-          >
-            Estado de WhatsApp
-          </a>
-          <p className="text-base">Elige «Mi estado» en WhatsApp</p>
-          <a
             href={email}
             onClick={(event) => { event.preventDefault(); void openChannel('email'); }}
             className="rounded-lg border-2 border-slate-900 px-4 py-3 text-center text-lg font-bold text-slate-900 hover:bg-slate-100 dark:border-slate-100 dark:text-slate-50"

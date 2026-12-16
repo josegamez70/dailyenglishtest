@@ -24,17 +24,13 @@ test('a share link keeps its exercise and adds the share id and channel', () => 
   assert.equal(url.pathname, '/s/k3mnpqr');
   assert.equal(url.searchParams.get('s'), 'abc23xy');
   assert.equal(url.searchParams.get('c'), 'wa');
-  const status = new URL(withShareChannel('https://dailyenglishtest.es/s/k3mnpqr', 'h7k2mnp', 'wa_status'));
-  assert.equal(status.searchParams.get('c'), 'wa_status');
-  assert.equal(status.searchParams.get('s'), 'h7k2mnp');
-  assert.equal(status.pathname, '/s/k3mnpqr');
   assert.equal(url.searchParams.get('utm_source'), 'tiktok');
   assert.equal(url.hash, '#kept');
   assert.equal(stamped.includes('gmail'), false);
   assert.equal(shareChannel(' Email '), 'email');
   assert.equal(shareChannel('sms'), '');
-  assert.equal(shareChannel('wa_status'), 'wa_status');
-  assert.deepEqual(shareOpenQuery('?s=k3mnpqr&c=wa_status'), { shareId: 'k3mnpqr', channel: 'wa_status' });
+  assert.equal(shareChannel('wa_status'), '');
+  assert.equal(shareOpenQuery('?s=k3mnpqr&c=wa_status'), null);
   assert.deepEqual(shareOpenQuery('?s=k3mnpqr&c=link'), { shareId: 'k3mnpqr', channel: 'link' });
   assert.equal(shareOpenQuery('?s=k3mnpqr&c=sms'), null);
   assert.equal(shareOpenQuery('?c=wa'), null);
@@ -65,15 +61,14 @@ test('the same browser counts once inside 24 hours and again after that', () => 
     funnel,
     channels: {
       wa: { opened: 9, started: 6, completed: 4, signups: 1, scoreAverage: null },
-      wa_status: { opened: 8, started: 5, completed: 3, signups: 1, scoreAverage: 70 },
-      email: { opened: 0, started: 0, completed: 0, signups: 0, scoreAverage: null },
+      email: { opened: 8, started: 5, completed: 3, signups: 1, scoreAverage: 70 },
       link: { opened: 0, started: 0, completed: 0, signups: 0, scoreAverage: null },
       other: { opened: 0, started: 0, completed: 0, signups: 0, scoreAverage: null },
     },
   }), [
     'Abierto 25 · Empezado 14 · Completado 9 · Registros 2',
     'WhatsApp: Abierto 9 · Empezado 6 · Completado 4 · Registros 1',
-    'Estado de WhatsApp: Abierto 8 · Empezado 5 · Completado 3 (media 70%) · Registros 1',
+    'Email: Abierto 8 · Empezado 5 · Completado 3 (media 70%) · Registros 1',
   ]);
   assert.equal(normalizeShareTotals({
     opened: 4,
@@ -81,7 +76,7 @@ test('the same browser counts once inside 24 hours and again after that', () => 
     completed: 1,
     signups: 1,
     scoreAverage: 80,
-    channels: { wa_status: { opened: 4, started: 2, completed: 1, signups: 1, scoreAverage: 80 } },
+    channels: { email: { opened: 4, started: 2, completed: 1, signups: 1, scoreAverage: 80 } },
     exercises: [{ shareRef: 'K3MNPQR', title: '  Science  ', opened: 4, started: 2, completed: 1, signups: 1, scoreAverage: 80, channels: {} }],
   }).exercises[0]?.title, 'Science');
 });
@@ -95,11 +90,13 @@ test('opens are counted in the browser, and the sharer still has WhatsApp, email
   assert.match(menu, /mailto:/);
   assert.match(menu, /navigator\.share/);
   assert.match(menu, /Copy link/);
-  assert.match(menu, /Estado de WhatsApp/);
-  assert.match(menu, /Elige «Mi estado» en WhatsApp/);
+  assert.equal(menu.includes('Estado de WhatsApp'), false);
+  assert.equal(menu.includes('wa_status'), false);
   assert.match(menu, /stampShareUrl/);
   const funnelSql = readFileSync(new URL('../supabase/migrations/20261221_exercise_share_funnel.sql', import.meta.url), 'utf8');
-  assert.match(funnelSql, /wa_status/);
+  const dropSql = readFileSync(new URL('../supabase/migrations/20261222_drop_share_status_channel.sql', import.meta.url), 'utf8');
+  assert.match(dropSql, /check \(channel in \('wa', 'email', 'link', 'other'\)\)/);
+  assert.equal(dropSql.includes('wa_status'), false);
   assert.match(funnelSql, /exercise_share_events/);
   assert.match(funnelSql, /kind in \('open', 'start', 'complete', 'signup'\)/);
   assert.equal(/update\s+public\.(profiles|share_codes|shared_exercises)/i.test(funnelSql), false);

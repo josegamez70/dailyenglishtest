@@ -1,6 +1,6 @@
 /** Share funnel counts. No visitor IP, email, or account id belongs in these helpers. */
 
-export const SHARE_CHANNELS = ['wa', 'wa_status', 'email', 'link', 'other'] as const;
+export const SHARE_CHANNELS = ['wa', 'email', 'link', 'other'] as const;
 
 export type ShareChannel = (typeof SHARE_CHANNELS)[number];
 
@@ -13,7 +13,6 @@ const DEDUPE_KEY = /^[0-9a-f]{32}$/;
 
 const CHANNEL_LABEL: Record<ShareChannel, string> = {
   wa: 'WhatsApp',
-  wa_status: 'Estado de WhatsApp',
   email: 'Email',
   link: 'Enlace',
   other: 'Otro',
@@ -54,7 +53,6 @@ export function emptyFunnel(): FunnelCounts {
 export function emptyChannelFunnels(): ChannelFunnels {
   return {
     wa: emptyFunnel(),
-    wa_status: emptyFunnel(),
     email: emptyFunnel(),
     link: emptyFunnel(),
     other: emptyFunnel(),
