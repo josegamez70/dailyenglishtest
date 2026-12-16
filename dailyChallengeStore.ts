@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CHALLENGE_DEDUP_AFTER, shouldReplaceBankReading, type ServedMark } from './challengePick.ts';
 import { generateLessonJson } from './api/generate.ts';
-import { generateDailyReading } from './dailyChallengeGenerate.ts';
+import { generateDailyReading, type ReadingAttempt } from './dailyChallengeGenerate.ts';
 import { freshTopic, freshWindow } from './challengeFresh.ts';
 import { todayMadrid } from './dailyChallenge.ts';
 import { bankUnavailable } from './exerciseBank.ts';
@@ -124,7 +124,8 @@ async function recentStored(admin: SupabaseClient, day: string, level: string): 
     .select('madrid_day, payload')
     .eq('level', level)
     .eq('kind', KIND)
-    .limit(80);
+    .order('madrid_day', { ascending: false })
+    .limit(120);
   if (result.error || !Array.isArray(result.data)) return { titles: [], topics: [] };
   const titles: string[] = [];
   const topics: string[] = [];
@@ -169,8 +170,12 @@ export async function ensureDailyReading(input: {
   attemptBudgetMs?: number;
   /** A bank row for today can be replaced when nobody has started. */
   replaceBank?: boolean;
-}): Promise<{ reading: StoredReading | null; missing: boolean; source: string; problems: string[] }> {
-  const empty = { reading: null as StoredReading | null, missing: false, source: '', problems: [] as string[] };
+  /** Look up recent topics and served pieces against this day. A rehearsal can use today. */
+  historyDay?: string;
+  /** Replace a bank row even when the saved day is not today. Rehearsal days only. */
+  allowOtherDay?: boolean;
+}): Promise<{ reading: StoredReading | null; missing: boolean; source: string; problems: string[]; attempts: ReadingAttempt[] }> {
+  const empty = { reading: null as StoredReading | null, missing: false, source: '', problems: [] as string[], attempts: [] as ReadingAttempt[] };
   if (input.day <= CHALLENGE_DEDUP_AFTER) return empty;
   const current = await readRow(input.admin, input.day, input.level);
   if (current.missing) return { ...empty, missing: true };
@@ -180,17 +185,18 @@ export async function ensureDailyReading(input: {
     day: input.day,
     today: todayMadrid(),
     hasAttempt: input.replaceBank ? await dayHasAttempt(input.admin, input.day) : true,
+    allowOtherDay: input.allowOtherDay,
   }));
-  if (saved && !replace) return { reading: saved, missing: false, source: current.row?.source ?? '', problems: [] };
+  if (saved && !replace) return { reading: saved, missing: false, source: current.row?.source ?? '', problems: [], attempts: [] };
   if (!saved) {
     const owner = await claim(input.admin, input.day, input.level);
     if (owner === 'missing') return { ...empty, missing: true };
     if (owner === 'busy') {
       const again = await readRow(input.admin, input.day, input.level);
-      return { reading: ready(again.row), missing: again.missing, source: again.row?.source ?? '', problems: [] };
+      return { reading: ready(again.row), missing: again.missing, source: again.row?.source ?? '', problems: [], attempts: [] };
     }
   }
-  const storedAvoid = await recentStored(input.admin, input.day, input.level);
+  const storedAvoid = await recentStored(input.admin, input.historyDay ?? input.day, input.level);
   const topic = freshTopic(input.day, input.level, [...input.avoidTopics, ...storedAvoid.topics]);
   const budget = input.attemptBudgetMs ?? 40000;
   const generated = input.apiKey && input.attempts > 0
@@ -223,17 +229,17 @@ export async function ensureDailyReading(input: {
       vocabulary: generated.reading.vocabulary,
     };
     await save(input.admin, input.day, input.level, 'generated', reading);
-    return { reading, missing: false, source: 'generated', problems };
+    return { reading, missing: false, source: 'generated', problems, attempts: generated.attempts };
   }
   if (replace && saved) {
     await save(input.admin, input.day, input.level, 'bank', { ...saved, retryAt: new Date().toISOString() });
-    return { reading: saved, missing: false, source: 'bank', problems };
+    return { reading: saved, missing: false, source: 'bank', problems, attempts: generated.attempts };
   }
   if (input.bank) {
     await save(input.admin, input.day, input.level, 'bank', input.bank);
-    return { reading: input.bank, missing: false, source: 'bank', problems };
+    return { reading: input.bank, missing: false, source: 'bank', problems, attempts: generated.attempts };
   }
-  return { ...empty, problems };
+  return { ...empty, problems, attempts: generated.attempts };
 }
 
 export async function readServedMarks(admin: SupabaseClient, day: string, level: string, kind: string): Promise<ServedMark[]> {
@@ -264,6 +270,7 @@ export async function ensureDailyBankPiece(input: {
   day: string;
   level: string;
   kind: 'listening' | 'grammar';
+  historyDay?: string;
   choose: (served: ServedMark[]) => { bankId: string; title: string; opening: string } | null;
 }): Promise<{ bankId: string; title: string; opening: string } | null> {
   if (input.day <= CHALLENGE_DEDUP_AFTER) return null;
@@ -286,7 +293,7 @@ export async function ensureDailyBankPiece(input: {
       opening: typeof payload?.opening === 'string' ? payload.opening : '',
     };
   }
-  const served = await readServedMarks(input.admin, input.day, input.level, input.kind);
+  const served = await readServedMarks(input.admin, input.historyDay ?? input.day, input.level, input.kind);
   const chosen = input.choose(served);
   if (!chosen) return null;
   if (!result.data) {

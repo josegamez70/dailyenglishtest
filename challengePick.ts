@@ -63,8 +63,25 @@ export function pickChallengeRow<T>(input: {
 }
 
 /** Today's bank reading can be replaced until someone starts. Yesterday's row stays. */
-export function shouldReplaceBankReading(input: { source: string; day: string; today: string; hasAttempt: boolean }): boolean {
-  return input.source === 'bank' && input.day === input.today && !input.hasAttempt;
+export function shouldReplaceBankReading(input: {
+  source: string;
+  day: string;
+  today: string;
+  hasAttempt: boolean;
+  /** A preview rehearsal may replace a bank row on a far-future day. */
+  allowOtherDay?: boolean;
+}): boolean {
+  if (input.source !== 'bank' || input.hasAttempt) return false;
+  return input.allowOtherDay === true || input.day === input.today;
+}
+
+/** Preview and local runs only. Production must not expose this. */
+export function rehearsalAllowed(context: string | undefined): boolean {
+  return (context ?? '').trim().toLowerCase() !== 'production';
+}
+
+export function rehearsalDayOk(day: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= '2099-01-01';
 }
 
 export const READING_SERVED_DAYS = 60;
@@ -93,13 +110,40 @@ export function tokenOverlap(left: string, right: string): number {
   return shared / Math.min(a.size, b.size);
 }
 
+export function contentKeys(text: string): string[] {
+  return text.split('\n').map((line) => openingKey(line)).filter((key) => key.length >= 20);
+}
+
+/** Item sentences, not the instruction. Order uses the chunks; a gap uses the filled answer. */
+export function grammarItemText(item: {
+  kind?: string;
+  prompt?: string;
+  chunks?: readonly string[];
+  left?: readonly string[];
+  right?: readonly string[];
+  keyword?: string;
+  correctAnswer?: string;
+}): string {
+  if (item.kind === 'order' && item.chunks?.length) return item.chunks.join(' ');
+  if (item.kind === 'match') return [...(item.left ?? []), ...(item.right ?? [])].join(' ');
+  if (item.kind === 'rewrite') return [item.prompt, item.keyword, item.correctAnswer].filter(Boolean).join(' ');
+  const prompt = (item.prompt ?? '').replace(/\s+/g, ' ').trim();
+  const answer = (item.correctAnswer ?? '').replace(/\s+/g, ' ').trim();
+  if (answer && /_+/.test(prompt)) return prompt.replace(/_+/g, answer);
+  return [prompt, answer].filter(Boolean).join(' ');
+}
+
+export function grammarSetOpening(items: readonly Parameters<typeof grammarItemText>[0][]): string {
+  return items.map((item) => grammarItemText(item)).filter(Boolean).join('\n');
+}
+
 export function sameServedPiece(candidate: { id: string; title: string; opening: string }, recent: ServedMark, near: boolean): boolean {
   if (candidate.id && recent.id && candidate.id === recent.id) return true;
-  if (freshKey(candidate.title) && freshKey(candidate.title) === freshKey(recent.title)) return true;
+  if (!near && freshKey(candidate.title) && freshKey(candidate.title) === freshKey(recent.title)) return true;
   if (!near) return false;
-  const left = openingKey(candidate.opening);
-  const right = openingKey(recent.opening);
-  if (left && right && left === right) return true;
+  const left = contentKeys(candidate.opening);
+  const right = new Set(contentKeys(recent.opening));
+  if (left.some((key) => right.has(key))) return true;
   return tokenOverlap(candidate.opening, recent.opening) >= 0.8;
 }
 
@@ -122,13 +166,16 @@ export function pickLeastServed<T>(input: {
   served: readonly ServedMark[];
   windowDays: number;
   near: boolean;
+  /** Window ends on this day. A rehearsal can use real history while saving a future day. */
+  servedThrough?: string;
 }): T | null {
   const usable = input.rows.filter(input.usable);
   if (!usable.length) return null;
-  const recent = servedInWindow(input.day, input.served, input.windowDays);
+  const through = input.servedThrough ?? input.day;
+  const recent = servedInWindow(through, input.served, input.windowDays);
   const lastDay = new Map<string, string>();
   for (const item of input.served) {
-    if (item.day >= input.day || !item.id) continue;
+    if (item.day >= through || !item.id) continue;
     const prev = lastDay.get(item.id);
     if (!prev || item.day > prev) lastDay.set(item.id, item.day);
   }

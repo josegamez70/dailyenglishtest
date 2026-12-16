@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readingCatalogTopics } from '../exerciseBank.ts';
 import { challengeReadingProblems, freshTopic, twoParagraphStory } from '../challengeFresh.ts';
-import { pickLeastServed, sameServedPiece, shouldReplaceBankReading, SKILL_SERVED_DAYS, READING_SERVED_DAYS, type ServedMark } from '../challengePick.ts';
+import { grammarSetOpening, pickLeastServed, rehearsalAllowed, rehearsalDayOk, sameServedPiece, shouldReplaceBankReading, SKILL_SERVED_DAYS, READING_SERVED_DAYS, type ServedMark } from '../challengePick.ts';
+import { preferReadingBand } from '../challengeFresh.ts';
 import { readingWideSlice } from '../dailyChallenge.ts';
 import { shiftMadridDay } from '../tasks.ts';
 
@@ -100,6 +102,66 @@ test('a near-duplicate opening is skipped even when the bank id is new', () => {
     served[0],
     true,
   ), true);
+});
+
+test('grammar and listening repeats are the sentences, not the instruction or the title', () => {
+  const set = (first: string, second: string) => grammarSetOpening([
+    { kind: 'order', prompt: 'Put the words in order.', chunks: [first] },
+    { kind: 'order', prompt: 'Put the words in order.', chunks: [second] },
+  ]);
+  const first = set(
+    'The manager announced that the project had been cancelled yesterday.',
+    'The old theater is currently being renovated by the city.',
+  );
+  const copy = set(
+    'The manager announced that the project had been cancelled yesterday.',
+    'The old theater is currently being renovated by the city.',
+  );
+  const other = set(
+    'The baker saved the last loaf for the morning queue.',
+    'Children planted sunflowers beside the school garden.',
+  );
+  assert.equal(sameServedPiece(
+    { id: 'new-order', title: 'Put in order', opening: copy },
+    { day: '2099-06-10', id: 'old-order', title: 'Put in order', opening: first },
+    true,
+  ), true);
+  assert.equal(sameServedPiece(
+    { id: 'other-order', title: 'Put in order', opening: other },
+    { day: '2099-06-10', id: 'old-order', title: 'Put in order', opening: first },
+    true,
+  ), false);
+  assert.equal(sameServedPiece(
+    { id: 'listen-b', title: 'Travel', opening: 'Please have your passport ready at the counter.' },
+    { day: '2099-06-10', id: 'listen-a', title: 'Travel', opening: 'The museum closes early on Monday afternoons.' },
+    true,
+  ), false);
+});
+
+test('a fallback reading stays near the level band instead of the whole article', () => {
+  const band = preferReadingBand('B1', [
+    { item: 'long', words: 440 },
+    { item: 'close', words: 170 },
+    { item: 'over', words: 339 },
+  ]);
+  assert.deepEqual(band, ['close']);
+  const closest = preferReadingBand('C1', [
+    { item: 'article', words: 440 },
+    { item: 'near', words: 270 },
+  ]);
+  assert.deepEqual(closest, ['near']);
+  assert.equal(rehearsalAllowed('production'), false);
+  assert.equal(rehearsalAllowed('deploy-preview'), true);
+  assert.equal(rehearsalAllowed(''), true);
+  assert.equal(rehearsalDayOk('2099-01-01'), true);
+  assert.equal(rehearsalDayOk('2026-12-16'), false);
+  assert.equal(rehearsalDayOk('2099-1-1'), false);
+  const rehearse = readFileSync(new URL('../api/daily-challenge-rehearse.ts', import.meta.url), 'utf8');
+  assert.match(rehearse, /rehearsalAllowed/);
+  assert.match(rehearse, /rehearsalDayOk/);
+  assert.match(rehearse, /useCurrentHistory/);
+  assert.match(rehearse, /piecesFor/);
+  assert.equal(rehearse.includes('CONTEXT'), false);
 });
 
 test('every catalog topic used in 60 days no longer blocks a new story, and a long reading can fold into two parts', () => {

@@ -11,15 +11,16 @@ import {
   gradeQuestions,
   listeningLevelForChallenge,
   challengeVocabulary,
-  readingWideSlice,
+  readingChallengeSlice,
   todayMadrid,
   type ChallengeLevel,
   type ChallengeReportItem,
 } from '../dailyChallenge.ts';
 import { presentChunks, presentOptions, type GrammarExerciseType, type GrammarLevel } from '../grammarSet.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
-import { CHALLENGE_DEDUP_AFTER, pickChallengeRow, pickLeastServed, READING_SERVED_DAYS, SKILL_SERVED_DAYS, type ServedMark } from '../challengePick.ts';
-import { freshWindow } from '../challengeFresh.ts';
+import { CHALLENGE_DEDUP_AFTER, grammarSetOpening, pickChallengeRow, pickLeastServed, READING_SERVED_DAYS, SKILL_SERVED_DAYS, type ServedMark } from '../challengePick.ts';
+import { freshWindow, preferReadingBand, readingWordSlack } from '../challengeFresh.ts';
+import { countWords } from '../lessonUtils.ts';
 import { ensureDailyBankPiece, ensureDailyReading, geminiKey, readServedMarks, retryDue, type StoredReading } from '../dailyChallengeStore.ts';
 import { nudgeDailyChallenge } from './daily-challenge-schedule.ts';
 import { levelAccess } from '../levelProgress.ts';
@@ -78,7 +79,7 @@ function readingOf(row: BankRow) {
     supportingSentence: item.supportingSentence,
     why: challengeWhy(item),
   }));
-  const slice = readingWideSlice(lesson.story, quiz);
+  const slice = readingChallengeSlice(lesson.story, quiz);
   if (!slice) return null;
   return {
     title: lesson.title,
@@ -160,22 +161,31 @@ function bankReading(day: string, level: ChallengeLevel, rows: BankRow[]) {
   return row ? readingOf(row) : null;
 }
 
-function servedBankReading(day: string, rows: BankRow[], served: ServedMark[]) {
-  const ordered = [...rows].sort((left, right) => readingWordCount(right) - readingWordCount(left));
+function servedBankReading(day: string, level: ChallengeLevel, rows: BankRow[], served: ServedMark[], servedThrough?: string) {
+  const prepared = rows.flatMap((row) => {
+    const piece = readingOf(row);
+    if (!piece) return [];
+    return [{ row, piece, words: countWords(piece.story) }];
+  });
+  const [low, high] = readingWordSlack(level);
+  const chosen = preferReadingBand(level, prepared.map((item) => ({ item, words: item.words })));
+  const pool = chosen.filter((item) => item.words >= low && item.words <= high).length
+    ? chosen.filter((item) => item.words >= low && item.words <= high)
+    : chosen;
   const row = pickLeastServed({
     day,
-    rows: ordered,
+    rows: pool,
     served,
+    servedThrough,
     windowDays: READING_SERVED_DAYS,
     near: false,
-    id: (item) => item.id,
-    title: (item) => readingOf(item)?.title ?? '',
-    opening: (item) => readingOf(item)?.story ?? '',
-    usable: (item) => readingOf(item) != null,
+    id: (item) => item.row.id,
+    title: (item) => item.piece.title,
+    opening: (item) => item.piece.story,
+    usable: () => true,
   });
   if (!row) return null;
-  const piece = readingOf(row);
-  return piece ? { ...piece, bankId: row.id } : null;
+  return { ...row.piece, bankId: row.row.id };
 }
 
 function listeningOpening(row: BankRow): string {
@@ -186,8 +196,8 @@ function listeningOpening(row: BankRow): string {
 
 function grammarOpening(row: BankRow): string {
   const piece = grammarOf(row);
-  const first = piece?.items[0] as { prompt?: string } | undefined;
-  return (first?.prompt || piece?.title || '').slice(0, 280);
+  if (!piece) return '';
+  return grammarSetOpening(piece.items);
 }
 
 function recentReadingAvoid(day: string, level: ChallengeLevel, rows: BankRow[]): { titles: string[]; topics: string[] } {
@@ -207,7 +217,15 @@ export async function piecesFor(
   admin: SupabaseClient,
   day: string,
   level: ChallengeLevel,
-  fresh: { apiKey: string; attempts: number; deadline: number; attemptBudgetMs?: number; replaceBank?: boolean },
+  fresh: {
+    apiKey: string;
+    attempts: number;
+    deadline: number;
+    attemptBudgetMs?: number;
+    replaceBank?: boolean;
+    historyDay?: string;
+    allowOtherDay?: boolean;
+  },
 ) {
   const [readingRows, listeningRows, grammarRows] = await Promise.all([
     pool(admin, 'reading', level),
@@ -216,9 +234,10 @@ export async function piecesFor(
   ]);
   if (!readingRows || !listeningRows || !grammarRows) return null;
   const longReadings = readingRows;
-  const servedReadings = await readServedMarks(admin, day, level, 'reading');
+  const historyDay = fresh.historyDay ?? day;
+  const servedReadings = await readServedMarks(admin, historyDay, level, 'reading');
   const fallback = day > CHALLENGE_DEDUP_AFTER
-    ? servedBankReading(day, longReadings, servedReadings)
+    ? servedBankReading(day, level, longReadings, servedReadings, historyDay)
     : bankReading(day, level, readingRows.filter((row) => readingWordCount(row) >= 200));
   const avoid = recentReadingAvoid(day, level, readingRows.filter((row) => readingWordCount(row) >= 200));
   const ensured = await ensureDailyReading({
@@ -233,6 +252,8 @@ export async function piecesFor(
     deadline: fresh.deadline,
     attemptBudgetMs: fresh.attemptBudgetMs,
     replaceBank: fresh.replaceBank,
+    historyDay,
+    allowOtherDay: fresh.allowOtherDay,
   });
   const reading = ensured.reading ?? fallback;
   const storedListening = await ensureDailyBankPiece({
@@ -240,11 +261,13 @@ export async function piecesFor(
     day,
     level,
     kind: 'listening',
+    historyDay,
     choose: (served) => {
       const row = pickLeastServed({
         day,
         rows: listeningRows,
         served,
+        servedThrough: historyDay,
         windowDays: SKILL_SERVED_DAYS,
         near: true,
         id: (item) => item.id,
@@ -275,11 +298,13 @@ export async function piecesFor(
     day,
     level,
     kind: 'grammar',
+    historyDay,
     choose: (served) => {
       const row = pickLeastServed({
         day,
         rows: grammarRows,
         served,
+        servedThrough: historyDay,
         windowDays: SKILL_SERVED_DAYS,
         near: true,
         id: (item) => item.id,
@@ -308,6 +333,8 @@ export async function piecesFor(
     grammar: grammarRow ? grammarOf(grammarRow) : null,
     readingSource: ensured.source,
     readingRetryAt: ensured.reading?.retryAt ?? '',
+    readingProblems: ensured.problems,
+    readingAttempts: ensured.attempts,
   };
 }
 

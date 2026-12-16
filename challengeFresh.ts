@@ -59,6 +59,24 @@ export function readingWordSlack(level: 'B1' | 'B2' | 'C1'): [number, number] {
   return [Math.max(80, low - 20), high + 40];
 }
 
+/** How far a fallback story sits from the length learners usually read. In the band, this is 0. */
+export function readingBandDistance(level: 'B1' | 'B2' | 'C1', words: number): number {
+  const [low, high] = CHALLENGE_READING_WORDS[level];
+  if (words < low) return low - words;
+  if (words > high) return words - high;
+  return 0;
+}
+
+/** Keep slices inside the slack band. If none fit, keep only the closest length. */
+export function preferReadingBand<T>(level: 'B1' | 'B2' | 'C1', items: readonly { item: T; words: number }[]): T[] {
+  if (!items.length) return [];
+  const [low, high] = readingWordSlack(level);
+  const inBand = items.filter((item) => item.words >= low && item.words <= high);
+  if (inBand.length) return inBand.map((item) => item.item);
+  const best = Math.min(...items.map((item) => readingBandDistance(level, item.words)));
+  return items.filter((item) => readingBandDistance(level, item.words) === best).map((item) => item.item);
+}
+
 export function challengeReadingProblems(
   piece: ReadingBankPiece,
   recent: { titles: readonly string[]; topics: readonly string[] },
