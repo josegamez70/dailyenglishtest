@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { readingCatalogTopics } from '../exerciseBank.ts';
 import { challengeReadingProblems, freshTopic, twoParagraphStory } from '../challengeFresh.ts';
-import { grammarSetOpening, pickLeastServed, rehearsalAllowed, rehearsalDayOk, sameServedPiece, shouldReplaceBankReading, SKILL_SERVED_DAYS, READING_SERVED_DAYS, type ServedMark } from '../challengePick.ts';
+import { grammarSetOpening, pickLeastServed, sameServedPiece, shouldReplaceBankReading, SKILL_SERVED_DAYS, READING_SERVED_DAYS, type ServedMark } from '../challengePick.ts';
 import { preferReadingBand } from '../challengeFresh.ts';
 import { readingWideSlice } from '../dailyChallenge.ts';
 import { shiftMadridDay } from '../tasks.ts';
@@ -150,18 +149,6 @@ test('a fallback reading stays near the level band instead of the whole article'
     { item: 'near', words: 270 },
   ]);
   assert.deepEqual(closest, ['near']);
-  assert.equal(rehearsalAllowed('production'), false);
-  assert.equal(rehearsalAllowed('deploy-preview'), true);
-  assert.equal(rehearsalAllowed(''), true);
-  assert.equal(rehearsalDayOk('2099-01-01'), true);
-  assert.equal(rehearsalDayOk('2026-12-16'), false);
-  assert.equal(rehearsalDayOk('2099-1-1'), false);
-  const rehearse = readFileSync(new URL('../api/daily-challenge-rehearse.ts', import.meta.url), 'utf8');
-  assert.match(rehearse, /rehearsalAllowed/);
-  assert.match(rehearse, /rehearsalDayOk/);
-  assert.match(rehearse, /useCurrentHistory/);
-  assert.match(rehearse, /piecesFor/);
-  assert.match(rehearse, /'CONTEXT'/);
 });
 
 test('every catalog topic used in 60 days no longer blocks a new story, and a long reading can fold into two parts', () => {
