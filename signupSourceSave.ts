@@ -1,4 +1,6 @@
 import { getSupabase } from './auth';
+import { shareOpenQuery } from './shareOpens';
+import { logExerciseShareEvent } from './shareStore';
 import {
   SIGNUP_SOURCE_SAVED_KEY,
   normalizeSignupSource,
@@ -45,5 +47,18 @@ export async function saveSignupSource(): Promise<void> {
     landing: touch.landingPath,
   });
   if (error) return;
+  if (data === 'saved') {
+    const query = touch.landingPath.includes('?') ? touch.landingPath.slice(touch.landingPath.indexOf('?')) : '';
+    const open = shareOpenQuery(query);
+    if (open) {
+      await logExerciseShareEvent({
+        shareId: open.shareId,
+        channel: open.channel,
+        kind: 'signup',
+        signedIn: true,
+        score: null,
+      });
+    }
+  }
   if (data === 'saved' || data === 'kept') markSaved();
 }

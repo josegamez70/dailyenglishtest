@@ -1,6 +1,6 @@
-/** Share-open counts. No visitor IP, email, or account id belongs in these helpers. */
+/** Share funnel counts. No visitor IP, email, or account id belongs in these helpers. */
 
-export const SHARE_CHANNELS = ['wa', 'email', 'link', 'other'] as const;
+export const SHARE_CHANNELS = ['wa', 'wa_status', 'email', 'link', 'other'] as const;
 
 export type ShareChannel = (typeof SHARE_CHANNELS)[number];
 
@@ -13,23 +13,32 @@ const DEDUPE_KEY = /^[0-9a-f]{32}$/;
 
 const CHANNEL_LABEL: Record<ShareChannel, string> = {
   wa: 'WhatsApp',
+  wa_status: 'Estado de WhatsApp',
   email: 'Email',
   link: 'Enlace',
   other: 'Otro',
 };
 
-export type ChannelCounts = Record<ShareChannel, number>;
+export type FunnelCounts = {
+  opened: number;
+  started: number;
+  completed: number;
+  signups: number;
+  scoreAverage: number | null;
+};
+
+export type ChannelFunnels = Record<ShareChannel, FunnelCounts>;
 
 export type ShareStat = {
   shareRef: string;
   title: string;
-  people: number;
-  channels: ChannelCounts;
+  funnel: FunnelCounts;
+  channels: ChannelFunnels;
 };
 
 export type ShareTotals = {
-  people: number;
-  channels: ChannelCounts;
+  funnel: FunnelCounts;
+  channels: ChannelFunnels;
   exercises: ShareStat[];
 };
 
@@ -38,8 +47,18 @@ export function shareChannel(value: string | null | undefined): ShareChannel | '
   return (SHARE_CHANNELS as readonly string[]).includes(text) ? text as ShareChannel : '';
 }
 
-export function emptyChannels(): ChannelCounts {
-  return { wa: 0, email: 0, link: 0, other: 0 };
+export function emptyFunnel(): FunnelCounts {
+  return { opened: 0, started: 0, completed: 0, signups: 0, scoreAverage: null };
+}
+
+export function emptyChannelFunnels(): ChannelFunnels {
+  return {
+    wa: emptyFunnel(),
+    wa_status: emptyFunnel(),
+    email: emptyFunnel(),
+    link: emptyFunnel(),
+    other: emptyFunnel(),
+  };
 }
 
 /** Add ?s=<id>&c=<channel> without dropping a hash or any other query. */
@@ -66,14 +85,22 @@ export function shareOpenDue(lastOpenedAt: number | null, now: number): boolean 
   return now - lastOpenedAt >= SHARE_OPEN_WINDOW_MS;
 }
 
-export function shareOpenLine(counts: { people: number; channels: Partial<ChannelCounts> }): string {
-  const people = Math.max(0, Math.floor(counts.people));
-  const head = `Abierto por ${people} ${people === 1 ? 'persona' : 'personas'}`;
-  const parts = SHARE_CHANNELS.flatMap((channel) => {
-    const count = Math.max(0, Math.floor(counts.channels[channel] ?? 0));
-    return count > 0 ? [`${CHANNEL_LABEL[channel]} ${count}`] : [];
-  });
-  return parts.length > 0 ? `${head} · ${parts.join(' · ')}` : head;
+export function shareFunnelLine(funnel: FunnelCounts): string {
+  const completed = funnel.completed > 0 && funnel.scoreAverage != null
+    ? `Completado ${Math.floor(funnel.completed)} (media ${Math.floor(funnel.scoreAverage)}%)`
+    : `Completado ${Math.max(0, Math.floor(funnel.completed))}`;
+  return `Abierto ${Math.max(0, Math.floor(funnel.opened))} · Empezado ${Math.max(0, Math.floor(funnel.started))} · ${completed} · Registros ${Math.max(0, Math.floor(funnel.signups))}`;
+}
+
+export function shareReportLines(stat: { funnel: FunnelCounts; channels: Partial<ChannelFunnels> }): string[] {
+  const lines = [shareFunnelLine(stat.funnel)];
+  for (const channel of SHARE_CHANNELS) {
+    const funnel = stat.channels[channel];
+    if (!funnel) continue;
+    if (funnel.opened + funnel.started + funnel.completed + funnel.signups === 0) continue;
+    lines.push(`${CHANNEL_LABEL[channel]}: ${shareFunnelLine(funnel)}`);
+  }
+  return lines;
 }
 
 function whole(value: unknown): number {
@@ -82,14 +109,26 @@ function whole(value: unknown): number {
   return Math.floor(number);
 }
 
-function channelsFrom(value: unknown): ChannelCounts {
+export function funnelFrom(value: unknown): FunnelCounts {
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const completed = whole(raw.completed);
+  const average = raw.scoreAverage == null || raw.scoreAverage === '' ? null : Math.min(100, whole(raw.scoreAverage));
   return {
-    wa: whole(raw.wa),
-    email: whole(raw.email),
-    link: whole(raw.link),
-    other: whole(raw.other),
+    opened: whole(raw.opened),
+    started: whole(raw.started),
+    completed,
+    signups: whole(raw.signups),
+    scoreAverage: completed > 0 && average != null ? average : null,
   };
+}
+
+function channelsFrom(value: unknown): ChannelFunnels {
+  const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const channels = emptyChannelFunnels();
+  for (const channel of SHARE_CHANNELS) {
+    if (raw[channel] && typeof raw[channel] === 'object') channels[channel] = funnelFrom(raw[channel]);
+  }
+  return channels;
 }
 
 export function normalizeShareStat(value: unknown): ShareStat | null {
@@ -97,13 +136,11 @@ export function normalizeShareStat(value: unknown): ShareStat | null {
   const raw = value as Record<string, unknown>;
   const shareRef = String(raw.shareRef ?? raw.share_ref ?? '').trim().toLowerCase();
   if (!shareRef) return null;
-  const channels = channelsFrom(raw.channels);
-  const summed = channels.wa + channels.email + channels.link + channels.other;
   return {
     shareRef,
     title: String(raw.title ?? 'Exercise').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Exercise',
-    people: whole(raw.people) || summed,
-    channels,
+    funnel: funnelFrom(raw),
+    channels: channelsFrom(raw.channels),
   };
 }
 
@@ -118,16 +155,9 @@ export function normalizeShareStats(value: unknown): ShareStat[] {
 export function normalizeShareTotals(value: unknown): ShareTotals {
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const exercises = normalizeShareStats(raw.exercises);
-  const channels = raw.channels ? channelsFrom(raw.channels) : exercises.reduce((sum, row) => ({
-    wa: sum.wa + row.channels.wa,
-    email: sum.email + row.channels.email,
-    link: sum.link + row.channels.link,
-    other: sum.other + row.channels.other,
-  }), emptyChannels());
-  const summed = channels.wa + channels.email + channels.link + channels.other;
   return {
-    people: raw.people == null ? summed : whole(raw.people),
-    channels,
+    funnel: funnelFrom(raw),
+    channels: channelsFrom(raw.channels),
     exercises,
   };
 }

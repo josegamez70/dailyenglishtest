@@ -6,6 +6,7 @@ import { ShareGrammarQuestion } from './ShareGrammarQuestion';
 import { decodeShare, resultComparison, senderResultLine, type ShareCard } from '../shareChallenge';
 import { loadSharedExercise, logExerciseShareOpen } from '../shareStore';
 import { shareOpenQuery } from '../shareOpens';
+import { ShareFunnel } from './ShareFunnel';
 import { presentChunks, presentOptions } from '../grammarSet';
 import {
   answerMatchesShareStep,
@@ -303,6 +304,7 @@ export function SharePage({ id = '' }: { id?: string }) {
 
   return (
     <main className="mx-auto min-h-screen max-w-xl px-4 py-6">
+      <ShareFunnel authReady={authKnown} started={showPassage ? started : answers.length > 0} finished={finished} score={yours} signedIn={signedIn} />
       <a href="https://dailyenglishtest.es" className="text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
       <h1 className="mt-2 text-2xl font-bold">{card.title}</h1>
       <p className="mt-3 text-lg font-semibold">{challenge}</p>

@@ -110,6 +110,29 @@ export async function loadMyShareStats(): Promise<ShareStat[] | null> {
   return normalizeShareStats(data);
 }
 
+/** Start, finish, or signup. The same browser key counts once per step. Link previews never call this. */
+export async function logExerciseShareEvent(input: {
+  shareId: string;
+  channel: ShareChannel;
+  kind: 'start' | 'complete' | 'signup';
+  signedIn: boolean;
+  score: number | null;
+}): Promise<void> {
+  const open = shareOpenQuery(`?s=${input.shareId}&c=${input.channel}`);
+  if (!open || typeof window === 'undefined') return;
+  const supabase = getSupabase();
+  if (!supabase) return;
+  const dedupeKey = visitorDedupeKey(window.localStorage);
+  await supabase.rpc('log_exercise_share_event', {
+    p_share_id: open.shareId,
+    p_channel: open.channel,
+    p_kind: input.kind,
+    p_dedupe_key: dedupeKey,
+    p_signed_in: input.signedIn,
+    p_score: input.kind === 'complete' ? input.score : null,
+  });
+}
+
 /** Called from the open page after it has loaded. Link previews never reach this. */
 export async function logExerciseShareOpen(input: { shareId: string; channel: ShareChannel; signedIn: boolean }): Promise<void> {
   const open = shareOpenQuery(`?s=${input.shareId}&c=${input.channel}`);

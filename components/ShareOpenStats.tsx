@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { accessToken } from '../auth';
 import { loadMyShareStats } from '../shareStore';
-import { normalizeShareTotals, shareOpenLine, type ShareStat, type ShareTotals } from '../shareOpens';
+import { normalizeShareTotals, shareReportLines, type ShareStat, type ShareTotals } from '../shareOpens';
 
 function StatList({ rows }: { rows: ShareStat[] }) {
   if (rows.length === 0) return <p className="text-base">No shared exercises yet.</p>;
@@ -10,7 +10,7 @@ function StatList({ rows }: { rows: ShareStat[] }) {
       {rows.map((row) => (
         <li key={row.shareRef} className="rounded-xl border border-slate-300 px-3 py-3 dark:border-slate-600">
           <p className="text-base font-bold">{row.title}</p>
-          <p className="text-base" data-share-opens="true">{shareOpenLine(row)}</p>
+          {shareReportLines(row).map((line) => <p key={line} className="text-base" data-share-opens="true">{line}</p>)}
         </li>
       ))}
     </ul>
@@ -66,7 +66,7 @@ export function AdminShareOpens() {
       {waiting && <p className="mt-2 text-base">The open counts start after the database update is applied.</p>}
       {totals && (
         <div className="mt-3 space-y-4">
-          <p className="text-base font-semibold" data-share-opens="true">{shareOpenLine(totals)}</p>
+          {shareReportLines(totals).map((line) => <p key={line} className="text-base font-semibold" data-share-opens="true">{line}</p>)}
           <StatList rows={totals.exercises} />
         </div>
       )}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { claimUsername } from '../usernameClaim';
 import { profileHandle } from '../profileHandle';
 import { encodeShare, shareIdFromPath, type ShareCard } from '../shareChallenge';
-import { shareOpenLine, type ShareChannel } from '../shareOpens';
+import { shareReportLines, type ShareChannel } from '../shareOpens';
 import { loadMyShareStats, publishShareLink, stampShareUrl } from '../shareStore';
 
 export type ShareLink = { line: string; url?: string; card?: ShareCard };
@@ -51,7 +51,7 @@ export function ShareMenu({
   offerRef.current = offer;
   const [ready, setReady] = useState<{ line: string; url: string } | null>(null);
   const [failed, setFailed] = useState(false);
-  const [opens, setOpens] = useState('');
+  const [opens, setOpens] = useState<string[]>([]);
   const [opensTick, setOpensTick] = useState(0);
   const readyRef = useRef(ready);
   readyRef.current = ready;
@@ -78,20 +78,20 @@ export function ShareMenu({
   const readyUrl = ready?.url ?? '';
   useEffect(() => {
     if (!readyUrl) {
-      setOpens('');
+      setOpens([]);
       return undefined;
     }
     let ref = '';
     try { ref = shareIdFromPath(new URL(readyUrl).pathname); } catch { ref = ''; }
     if (!ref) {
-      setOpens('');
+      setOpens([]);
       return undefined;
     }
     let ignore = false;
     void loadMyShareStats().then((rows) => {
       if (ignore || !rows) return;
       const mine = rows.find((row) => row.shareRef === ref);
-      setOpens(mine ? shareOpenLine(mine) : '');
+      setOpens(mine ? shareReportLines(mine) : []);
     });
     return () => { ignore = true; };
   }, [readyUrl, opensTick]);
@@ -199,6 +199,16 @@ export function ShareMenu({
             WhatsApp
           </a>
           <a
+            href={whatsApp}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(event) => { event.preventDefault(); void openChannel('wa_status'); }}
+            className="rounded-lg bg-green-700 px-4 py-3 text-center text-lg font-bold text-white hover:bg-green-800"
+          >
+            Estado de WhatsApp
+          </a>
+          <p className="text-base">Elige «Mi estado» en WhatsApp</p>
+          <a
             href={email}
             onClick={(event) => { event.preventDefault(); void openChannel('email'); }}
             className="rounded-lg border-2 border-slate-900 px-4 py-3 text-center text-lg font-bold text-slate-900 hover:bg-slate-100 dark:border-slate-100 dark:text-slate-50"
@@ -212,7 +222,7 @@ export function ShareMenu({
           >
             Copy link
           </button>
-          {opens && <p className="text-base" data-share-opens="true">{opens}</p>}
+          {opens.map((line) => <p key={line} className="text-base" data-share-opens="true">{line}</p>)}
           {note && <p className="text-base" role="status">{note}</p>}
         </div>
       )}
