@@ -76,15 +76,18 @@
         var version = Number(localStorage.getItem('theme-pref-version') || '0');
         var explicit = localStorage.getItem('theme-explicit');
         var stored = localStorage.getItem('theme');
-        var theme = (explicit === 'editorial' || explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
-          ? explicit
-          : 'editorial';
+        var theme = explicit === 'light' ? 'editorial'
+          : (explicit === 'editorial' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
+            ? explicit
+            : 'editorial';
         var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var dark = theme === 'dark' || (theme === 'system' && systemDark);
-        document.documentElement.classList.toggle('dark', dark);
-        document.documentElement.classList.toggle('editorial', theme === 'editorial');
+        var retro = theme === 'retro95';
+        var dark = !retro && (theme === 'dark' || (theme === 'system' && systemDark));
+        document.documentElement.classList.toggle('editorial', !retro && !dark);
+        document.documentElement.classList.toggle('editorial-dark', dark);
+        document.documentElement.classList.remove('dark');
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-        if (theme === 'retro95') document.documentElement.setAttribute('data-theme', 'retro95');
+        if (retro) document.documentElement.setAttribute('data-theme', 'retro95');
         else document.documentElement.removeAttribute('data-theme');
       } catch (e) {}
     </script>
@@ -126,14 +129,17 @@
         var version = Number(localStorage.getItem('theme-pref-version') || '0');
         var explicit = localStorage.getItem('theme-explicit');
         var stored = localStorage.getItem('theme');
-        var theme = (explicit === 'editorial' || explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
-          ? explicit
-          : 'editorial';
+        var theme = explicit === 'light' ? 'editorial'
+          : (explicit === 'editorial' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
+            ? explicit
+            : 'editorial';
         var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var dark = theme === 'dark' || (theme === 'system' && systemDark);
-        document.documentElement.classList.toggle('dark', dark);
-        document.documentElement.classList.toggle('editorial', theme === 'editorial');
-        if (theme === 'retro95') document.documentElement.setAttribute('data-theme', 'retro95');
+        var retro = theme === 'retro95';
+        var dark = !retro && (theme === 'dark' || (theme === 'system' && systemDark));
+        document.documentElement.classList.toggle('editorial', !retro && !dark);
+        document.documentElement.classList.toggle('editorial-dark', dark);
+        document.documentElement.classList.remove('dark');
+        if (retro) document.documentElement.setAttribute('data-theme', 'retro95');
         else document.documentElement.removeAttribute('data-theme');
       } catch (e) { /* storage can be blocked */ }
     })();

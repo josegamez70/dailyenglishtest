@@ -206,12 +206,11 @@ export function ProfilePage({
       </button>
       <fieldset>
         <legend className="text-sm font-semibold">Theme</legend>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {([
             ['editorial', 'Editorial', 'bg-[#eef1f5]'],
-            ['light', 'Light', 'bg-white'],
-            ['dark', 'Dark', 'bg-slate-900'],
-            ['system', 'System', 'bg-gradient-to-r from-white to-slate-900'],
+            ['dark', 'Dark', 'bg-[#101828]'],
+            ['system', 'System', 'bg-gradient-to-r from-[#eef1f5] to-[#101828]'],
             ['retro95', 'Retro 95', 'bg-[#000080]'],
           ] as const).map(([choice, label, swatch]) => (
             <button
