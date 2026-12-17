@@ -209,7 +209,7 @@ export function ClipPlayer({
           durationMs={durationMs}
           canSeek={canSeek}
           onSeek={seek}
-          status={error ? 'Audio problem' : playing ? 'Playing' : elapsedMs > 0 && durationMs > 0 && elapsedMs >= durationMs - 250 ? 'Finished' : durationMs ? 'Ready' : 'Loading'}
+          status={error ? 'Audio problem' : playing ? 'Playing' : elapsedMs > 0 && durationMs > 0 && elapsedMs >= durationMs - 250 ? 'Finished' : elapsedMs > 0 ? 'Paused' : durationMs ? 'Ready' : 'Loading'}
         />
       </div>
       <div className="sound-pills">
