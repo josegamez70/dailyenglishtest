@@ -127,18 +127,34 @@
   background: rgba(238, 241, 245, 0.08);
   color: #e6e9f4;
   border-radius: 12px;
-  padding: 12px;
-  font-size: 15px;
-  line-height: 1.55;
+  padding: 16px;
+  font-size: 1.125rem;
+  line-height: 1.7;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .sound-transcript,
 .sound-transcript .lesson-copy,
 .sound-transcript p {
   color: #e6e9f4;
-  font-size: 15px;
-  line-height: 1.55;
+}
+
+.sound-transcript,
+.sound-transcript .lesson-copy,
+.sound-transcript p,
+.sound-transcript span {
+  font-size: 1.125rem !important;
+  line-height: 1.7 !important;
+}
+
+@media (min-width: 640px) {
+  .sound-transcript,
+  .sound-transcript .lesson-copy,
+  .sound-transcript p,
+  .sound-transcript span {
+    font-size: 1.1875rem !important;
+  }
 }
 
 html.editorial .sound-box,
@@ -151,6 +167,14 @@ html.editorial .sound-transcript * {
 html.editorial .sound-box .sound-play,
 html.editorial .sound-box .sound-pill[aria-pressed="true"] {
   color: #13203f !important;
+}
+
+.sound-transcript [data-lookup-word][style],
+html.editorial .sound-transcript [data-lookup-word][style],
+html.dark .sound-transcript [data-lookup-word][style],
+html[data-theme="retro95"] .sound-transcript [data-lookup-word][style] {
+  color: #0f172a !important;
+  background-color: #fde68a !important;
 }
 
 html[data-theme="retro95"] .sound-box {

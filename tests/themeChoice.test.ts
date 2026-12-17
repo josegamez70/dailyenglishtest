@@ -62,6 +62,10 @@ test('retro 95 is optional and does not turn on dark mode', () => {
   assert.match(sound, /#13203f/);
   assert.match(sound, /#f2c14e/);
   assert.match(sound, /html\[data-theme="retro95"\] \.sound-box/);
+  assert.match(sound, /font-size:\s*1\.125rem !important/);
+  assert.match(sound, /font-size:\s*1\.1875rem !important/);
+  assert.match(sound, /line-height:\s*1\.7 !important/);
+  assert.match(sound, /padding:\s*16px/);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /className="sound-box"/);
   assert.match(app, /data-audio="play"/);
