@@ -106,7 +106,7 @@ const EN_STEPS: readonly HelpStep[] = [
     title: 'My progress',
     body: 'Open My progress to see your results. Press Download PDF to keep a copy.',
     image: '/guide/learner-progress.webp',
-    imageAlt: 'The progress page, titled Mi progreso, with Download PDF and the latest scores.',
+    imageAlt: 'The progress page, titled My progress, with Download PDF and the latest scores.',
     ...SHOT,
   },
 ];
@@ -213,7 +213,7 @@ const ES_STEPS: readonly HelpStep[] = [
     title: 'My progress',
     body: 'Abre «My progress» para ver tus resultados. Pulsa «Download PDF» para guardar una copia.',
     image: '/guide/learner-progress.webp',
-    imageAlt: 'La página de progreso, titulada Mi progreso, con Download PDF y las últimas notas.',
+    imageAlt: 'La página de progreso, titulada My progress, con Download PDF y las últimas notas.',
     ...SHOT,
   },
 ];

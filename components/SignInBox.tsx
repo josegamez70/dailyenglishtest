@@ -51,12 +51,12 @@ export function SignInBox({
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full rounded-lg border border-slate-400 px-3 py-2 text-base text-slate-900 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-50"
+          className="min-h-11 w-full rounded-lg border border-slate-400 px-3 py-2 text-base text-slate-900 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-50"
         />
         <button
           type="submit"
           disabled={busy}
-          className="w-full shrink-0 rounded-lg bg-blue-700 px-4 py-2 text-base font-bold text-white hover:bg-blue-800 disabled:opacity-60 sm:w-auto"
+          className="min-h-11 w-full shrink-0 rounded-lg bg-blue-700 px-4 py-2 text-base font-bold text-white hover:bg-blue-800 disabled:opacity-60 sm:w-auto"
         >
           {busy ? 'Sending...' : submitLabel}
         </button>

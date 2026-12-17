@@ -48,9 +48,9 @@ export function AdminShareOpens() {
       const token = await accessToken();
       if (!token) return;
       const response = await fetch('/api/share-open-stats', { headers: { Authorization: `Bearer ${token}` } });
-      if (ignore || response.status === 403 || response.status === 401) return;
-      const body = await response.json().catch(() => null) as { ready?: boolean; people?: number; channels?: unknown; exercises?: unknown } | null;
-      if (!body || ignore) return;
+      if (ignore || response.status === 401 || response.status === 403) return;
+      const body = await response.json().catch(() => null) as { admin?: boolean; ready?: boolean; people?: number; channels?: unknown; exercises?: unknown } | null;
+      if (!body || ignore || body.admin !== true) return;
       if (body.ready === false) {
         setWaiting(true);
         return;

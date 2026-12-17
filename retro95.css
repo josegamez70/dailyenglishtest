@@ -15,6 +15,12 @@ html[data-theme="retro95"] {
   background: #c0c0c0;
 }
 
+html[data-theme="retro95"] .text-slate-400,
+html[data-theme="retro95"] .text-slate-500,
+html[data-theme="retro95"] .text-slate-600 {
+  color: #1e293b !important;
+}
+
 html[data-theme="retro95"] body {
   background: #c0c0c0 !important;
   color: #000 !important;

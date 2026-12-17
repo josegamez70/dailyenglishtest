@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore, lazy, Suspense } from 'react';
 import type { QuizQuestion, ConfigOptions, PracticeType, AppView, VocabularyItem } from './types';
 import { LEVELS, QUESTION_COUNTS, lessonBandName, resolveTopic, TOPICS, WILDCARD_TOPIC, WORD_COUNTS } from './constants';
 import { isAndroidUserAgent } from './device';
@@ -21,7 +21,6 @@ import { slowerPlaybackRate, whenVoicesReady } from './speechVoices';
 import { withStoryReview } from './quizSession';
 import { resumeWordIndex, textFromWordIndex } from './speechPosition';
 import { generateStoryAndQuiz, listeningSlowAudio, loadCustomTopicAllowance, refreshListeningAudio, savedListeningAudio, taskListeningAudio } from './services/geminiService';
-import { GrammarPage } from './components/GrammarPage';
 import { FREE_LESSON_LIMIT, getSupabase, planStatusText, signOut, useAccount } from './auth';
 import { captureSignupSource } from './signupSource';
 import { saveSignupSource } from './signupSourceSave';
@@ -30,7 +29,7 @@ import { freeAccountBlocked } from './freeLessons';
 import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, taskPackIdFromPath } from './returnPath';
 import { AppShell, type ShellItem } from './components/AppShell';
 import { BackButton } from './components/BackButton';
-import { ProfilePage, type ThemeChoice } from './components/ProfilePage';
+import type { ThemeChoice } from './themeChoice';
 import { formatSoundClock, SoundPlayButton, SoundWave } from './components/SoundBox';
 import { RetroLegendsPanel } from './components/RetroLegends';
 import { RetroWindow } from './components/RetroWindow';
@@ -39,7 +38,6 @@ import { LegendsShot } from './components/LegendsShot';
 import { ChallengeShot } from './components/ChallengeShot';
 import { SelectorShot } from './components/SelectorShot';
 import { MailShot } from './components/MailShot';
-import { DailyChallengePage } from './components/DailyChallengePage';
 import { recordScoredLesson } from './legendsRecord';
 import { setRetroActive, useRetroTheme } from './retroTheme';
 import { playEffect, primeAudio } from './effects';
@@ -48,23 +46,17 @@ import { loadBadgeStats } from './badgeStats';
 import { publishBadgeProgress } from './badgeToast';
 import { LevelUnlockDialog } from './components/LevelUnlockNotice';
 import { ExerciseComplete } from './components/ExerciseComplete';
-import { SharePage } from './components/SharePage';
+import { NotFound, PageFallback } from './components/NotFound';
 import { buildShareLink, shareIdFromPath } from './shareChallenge';
 import { SpanishWhy, answerStatus } from './components/SpanishWhy';
 import { presentOptions } from './grammarSet';
 import { QuizErrorBoundary, QuizScreen } from './components/QuizErrorBoundary';
 import { WelcomeGuide } from './components/WelcomeGuide';
 import { applyDocumentTheme, isDarkTheme, migrateThemeValue, readExplicitTheme, readThemeBoot, rememberThemeChoice } from './themeChoice';
-import { ProgressPage } from './components/ProgressPage';
-import { ScoreboardPage } from './components/ScoreboardPage';
-import { SavedLessonsPage } from './components/SavedLessonsPage';
-import { TasksPage } from './components/TasksPage';
 import { TasksPreview } from './components/TasksPreview';
 import { cefrToLessonLevel, normalizeCefr, type CefrLevel } from './progressStats';
 import { lookupAcademyName } from './academy';
 import { ACADEMY_INVITE_DISMISSED_KEY, ACADEMY_INVITE_KEY, clearStoredAcademyInvite, inviteBannerText, isAcademyRoute, normalizeInviteCode, resumeInvitePath } from './academyStats';
-import { AcademyPage } from './components/AcademyPage';
-import { JoinAcademyPage } from './components/JoinAcademyPage';
 import { parseSavedGrammarLesson, type GrammarLaunch } from './savedLessonMeta';
 import { listTestResults, rememberLessonResult, saveLesson, saveTestResult, updateProfileSettings, type SavedLessonRow } from './studyStore';
 import { levelsOpenedBy } from './levelProgress';
@@ -74,20 +66,16 @@ import { markTaskDone, type TaskSlot } from './taskStore';
 import { sentenceWith, setVocabLessonContext, setVocabSignInHandler, matchedSavedTerms, savedMatchKeys, termKey } from './vocabulary';
 import { getVocabularyState, loadVocabulary, removeVocabularyWord, saveVocabularyWord, subscribeVocabulary } from './vocabularyStore';
 import type { GrammarPiece, PracticePiece } from './tasks';
-import { AcademyEntryPage } from './components/AcademyEntryPage';
 import { SignInBox } from './components/SignInBox';
-import { HelpPage } from './components/HelpPage';
 import { helpPageFromPath } from './helpContent';
 import { learnerHelpPageFromPath } from './learnerHelp';
-import { LegalDocument, SiteFooter, legalPageFromPath } from './components/LegalPages';
+import { SiteFooter, legalPageFromPath } from './components/LegalPages';
 import { AuthLoading, Landing, focusSignIn } from './components/Landing';
 import { UsernameGate } from './components/UsernameGate';
 import { ExpiredPilotNotice, PilotAdminPage, PilotRedeemPage } from './components/PilotPages';
 import Configurator from './components/Configurator';
 import { DefinedText, DictionaryPopup } from './components/DefinedText';
 import { KeyVocabularyList } from './components/KeyVocabularyList';
-import { VocabularyPage } from './components/VocabularyPage';
-import { SituationsPage } from './components/SituationsPrototype';
 import { VocabularyPreview } from './components/VocabularyPreview';
 import Loader from './components/Loader';
 import CheckCircleIcon from './components/icons/CheckCircleIcon';
@@ -96,6 +84,32 @@ import UKFlagIcon from './components/icons/UKFlagIcon';
 import VocabularyModal from './components/VocabularyModal';
 
 const RETURN_PATH_KEY = 'appReturnPath';
+
+const ProfilePage = lazy(() => import('./components/ProfilePage').then((mod) => ({ default: mod.ProfilePage })));
+const SharePage = lazy(() => import('./components/SharePage').then((mod) => ({ default: mod.SharePage })));
+const ProgressPage = lazy(() => import('./components/ProgressPage').then((mod) => ({ default: mod.ProgressPage })));
+const ScoreboardPage = lazy(() => import('./components/ScoreboardPage').then((mod) => ({ default: mod.ScoreboardPage })));
+const SavedLessonsPage = lazy(() => import('./components/SavedLessonsPage').then((mod) => ({ default: mod.SavedLessonsPage })));
+const AcademyPage = lazy(() => import('./components/AcademyPage').then((mod) => ({ default: mod.AcademyPage })));
+const JoinAcademyPage = lazy(() => import('./components/JoinAcademyPage').then((mod) => ({ default: mod.JoinAcademyPage })));
+const AcademyEntryPage = lazy(() => import('./components/AcademyEntryPage').then((mod) => ({ default: mod.AcademyEntryPage })));
+const HelpPage = lazy(() => import('./components/HelpPage').then((mod) => ({ default: mod.HelpPage })));
+const LegalDocument = lazy(() => import('./components/LegalPages').then((mod) => ({ default: mod.LegalDocument })));
+const VocabularyPage = lazy(() => import('./components/VocabularyPage').then((mod) => ({ default: mod.VocabularyPage })));
+const SituationsPage = lazy(() => import('./components/SituationsPrototype').then((mod) => ({ default: mod.SituationsPage })));
+const GrammarPage = lazy(() => import('./components/GrammarPage').then((mod) => ({ default: mod.GrammarPage })));
+const DailyChallengePage = lazy(() => import('./components/DailyChallengePage').then((mod) => ({ default: mod.DailyChallengePage })));
+const TasksPage = lazy(() => import('./components/TasksPage').then((mod) => ({ default: mod.TasksPage })));
+
+function isKnownPath(path: string): boolean {
+  const clean = path.replace(/\/+$/, '') || '/';
+  if (clean === '/' || clean.startsWith('/s/')) return true;
+  return [
+    '/grammar', '/saved', '/vocabulary', '/progress', '/profile', '/academy', '/join',
+    '/tasks', '/task-packs', '/scoreboard', '/retro-legends', '/situations', '/daily-challenge',
+    '/learn', '/help', '/legal', '/privacy', '/terms', '/share', '/academy-sign-in', '/pilot', '/admin/pilots',
+  ].includes(clean) || isTaskPacksPath(clean);
+}
 
 function nextDialogueSpeakers() {
   let previous: string[] = [];
@@ -624,7 +638,7 @@ const App: React.FC = () => {
           setReturnPlace('home');
           setView('story');
           if (typeof draft.lessonsUsed === 'number') account.noteLessonsUsed(draft.lessonsUsed);
-          void account.refreshProfile();
+          void account.refreshProfile(undefined, true);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         },
       });
@@ -1463,6 +1477,7 @@ const App: React.FC = () => {
 
   const configScreen = (
     <div className="w-full max-w-2xl mx-auto">
+      {account.signedIn && <h1 className="sr-only">Practice English</h1>}
       <div className="mb-4 text-center">
         <p className="text-lg font-semibold text-slate-900 dark:text-slate-50" role="status">
           Selected mode: {practiceType === 'reading' ? 'Reading' : 'Listening'}
@@ -2168,9 +2183,10 @@ const App: React.FC = () => {
   };
 
   const legalPage = legalPageFromPath(window.location.pathname);
-  if (legalPage) return <LegalDocument page={legalPage} />;
-  if (learnerHelpPageFromPath(window.location.pathname)) return <HelpPage audience="learner" />;
-  if (helpPageFromPath(window.location.pathname)) return <HelpPage />;
+  if (!isKnownPath(path) && !(import.meta.env.DEV && path.includes('-preview'))) return <NotFound />;
+  if (legalPage) return <Suspense fallback={<PageFallback />}><LegalDocument page={legalPage} /></Suspense>;
+  if (learnerHelpPageFromPath(window.location.pathname)) return <Suspense fallback={<PageFallback />}><HelpPage audience="learner" /></Suspense>;
+  if (helpPageFromPath(window.location.pathname)) return <Suspense fallback={<PageFallback />}><HelpPage /></Suspense>;
   if (import.meta.env.DEV && path.startsWith('/vocabulary-preview')) {
     return <VocabularyPreview scene={path.endsWith('/lesson') ? 'lesson' : 'list'} />;
   }
@@ -2191,10 +2207,10 @@ const App: React.FC = () => {
     return <TasksPreview scene={scene} />;
   }
   const sharedId = shareIdFromPath(path);
-  if (path === '/share' || sharedId) return <SharePage id={sharedId} />;
+  if (path === '/share' || sharedId) return <Suspense fallback={<PageFallback />}><SharePage id={sharedId} /></Suspense>;
   if (!account.ready) return <AuthLoading />;
   if (path === '/academy-sign-in') {
-    return <AcademyEntryPage signedIn={account.signedIn} plan={account.plan} academyRole={account.academyRole} />;
+    return <Suspense fallback={<PageFallback />}><AcademyEntryPage signedIn={account.signedIn} plan={account.plan} academyRole={account.academyRole} /></Suspense>;
   }
   if (path === '/pilot' || path === '/admin/pilots') {
     return (
@@ -2307,7 +2323,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => focusSignIn()}
-                  className="rounded-lg bg-blue-700 px-3 py-1.5 text-sm font-bold text-white hover:bg-blue-800 sm:px-4 sm:py-2 sm:text-base"
+                  className="min-h-11 rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white hover:bg-blue-800 sm:px-4 sm:text-base"
                 >
                   Sign in
                 </button>
@@ -2317,7 +2333,7 @@ const App: React.FC = () => {
                   type="button"
                   onClick={() => pickTheme(darkOn ? 'editorial' : 'dark')}
                   aria-pressed={darkOn}
-                  className="inline-flex shrink-0 items-center rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-100 sm:px-4 sm:py-2 sm:text-base dark:border-slate-100 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100 sm:px-4 sm:text-base dark:border-slate-100 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
                 >
                   {darkOn ? 'Light mode' : 'Dark mode'}
                 </button>
@@ -2581,7 +2597,7 @@ const App: React.FC = () => {
   if (!account.signedIn) return signedOutPage;
   if (!account.profileLoaded) return <AuthLoading />;
   if (!account.handle) {
-    return <UsernameGate onSaved={(handle) => { account.setHandle(handle); void account.refreshProfile(); }} />;
+    return <UsernameGate onSaved={(handle) => { account.setHandle(handle); void account.refreshProfile(undefined, true); }} />;
   }
   const publicName = account.handle;
 
@@ -2597,6 +2613,7 @@ const App: React.FC = () => {
       academyRole={inAcademy ? account.academyRole : null}
       displayName={publicName}
     >
+      <Suspense fallback={<PageFallback />}>
       {shellItem === 'grammar' && (
         <RetroWindow title="Grammar">
         <GrammarPage
@@ -2606,7 +2623,7 @@ const App: React.FC = () => {
           initialLevel={cefr === 'B1' || cefr === 'B2' || cefr === 'C1' ? cefr : 'B1'}
           resetNonce={grammarResetNonce}
           onActiveChange={setGrammarActive}
-          onLessonsChanged={() => { void account.refreshProfile(); }}
+          onLessonsChanged={() => { void account.refreshProfile(undefined, true); }}
           onLessonsUsed={account.noteLessonsUsed}
           freeBlocked={freeAccountBlocked({
             plan: account.plan,
@@ -2719,7 +2736,7 @@ const App: React.FC = () => {
               localStorage.removeItem(ACADEMY_INVITE_KEY);
               localStorage.removeItem(ACADEMY_INVITE_DISMISSED_KEY);
             } catch { /* ignore */ }
-            void account.refreshProfile();
+            void account.refreshProfile(undefined, true);
             go('/');
           }}
           onInvalidCode={() => {
@@ -2750,7 +2767,7 @@ const App: React.FC = () => {
           speed={account.speed}
           displayName={publicName}
           username={account.handle}
-          onUsername={(handle) => { account.setHandle(handle); void account.refreshProfile(); }}
+          onUsername={(handle) => { account.setHandle(handle); void account.refreshProfile(undefined, true); }}
           academyRole={account.academyRole}
           academyName={account.academyName}
           onTheme={pickTheme}
@@ -2760,14 +2777,15 @@ const App: React.FC = () => {
             speedRef.current = next.speed;
             levelAppliedRef.current = true;
             setConfig((current) => ({ ...current, level: cefrToLessonLevel(next.defaultLevel) }));
-            void account.refreshProfile();
+            void account.refreshProfile(undefined, true);
           }}
-          onAcademyChanged={() => { void account.refreshProfile(); }}
+          onAcademyChanged={() => { void account.refreshProfile(undefined, true); }}
           onBack={() => go('/')}
         />
         </RetroWindow>
       )}
       {shellItem === 'lesson' && <RetroWindow title={view === 'quiz' ? 'Quiz' : view === 'story' ? 'Lesson' : 'New exercise'}>{signedOutPage}</RetroWindow>}
+      </Suspense>
       {resultCelebrate && view === 'results' && shellItem === 'lesson' && (
         <ExerciseComplete
           score={quiz.reduce((acc, question, index) => acc + (question.correctAnswer === userAnswers[index] ? 1 : 0), 0)}

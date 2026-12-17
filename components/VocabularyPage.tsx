@@ -643,7 +643,7 @@ function VocabCard({
           <h2 className="text-xl font-bold capitalize">{row.term}</h2>
           <PronounceButton term={row.term} accent={accent} />
         </div>
-        <button type="button" onClick={onRemove} className="choice-pill shrink-0 rounded-lg border-2 border-slate-900 px-3 py-1 text-sm font-bold dark:border-slate-100">
+        <button type="button" onClick={onRemove} className="choice-pill min-h-11 shrink-0 rounded-lg border-2 border-slate-900 px-3 py-2 text-sm font-bold dark:border-slate-100">
           Delete
         </button>
       </div>

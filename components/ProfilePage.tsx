@@ -258,9 +258,10 @@ export function ProfilePage({
       <p className="text-sm text-slate-600 dark:text-slate-300">Audio uses an American English voice.</p>
       <fieldset>
         <legend className="text-sm font-semibold">Sound effects</legend>
-        <label className="mt-2 flex items-center gap-2 text-base">
+        <label className="mt-2 flex min-h-11 items-center gap-3 text-base">
           <input
             type="checkbox"
+            className="h-6 w-6"
             checked={sounds}
             onChange={(event) => {
               const next = event.target.checked;

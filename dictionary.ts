@@ -17,6 +17,13 @@ const STORAGE_KEY = 'dictionaryCacheV2';
 const MAX_SENSES = 3;
 const MAX_DEFINITION = 160;
 
+/** The free dictionary accepts one plain English word. Phrases and possessives stay local. */
+export function externalDictionaryWord(raw: string): string | null {
+  const text = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  if (!/^[A-Za-z]{2,}$/.test(text)) return null;
+  return text.toLowerCase();
+}
+
 /** Lowercase, drop punctuation and curly quotes, and remove a possessive 's. */
 export function normalizeLookupWord(raw: string): string {
   const word = raw
@@ -308,6 +315,7 @@ export function inflectionPointer(entry: DictEntry): { base: string; label: stri
 }
 
 async function fetchDictionary(word: string): Promise<FetchResult> {
+  if (!externalDictionaryWord(word)) return 'missing';
   try {
     const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, {
       signal: AbortSignal.timeout(8000),
@@ -476,6 +484,10 @@ export function searchLookupTerm(raw: string): string | null {
 export async function defineSearchText(raw: string): Promise<DictEntry | null> {
   const term = searchLookupTerm(raw);
   if (!term) return null;
+  if (!externalDictionaryWord(term)) {
+    const saved = cached(`result:${term.toLowerCase()}`);
+    return saved && saved !== 'missing' ? saved : null;
+  }
   if (!term.includes(' ')) return defineWord(term);
   const word = term.toLowerCase();
   const resultKey = `result:${word}`;

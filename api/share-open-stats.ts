@@ -9,8 +9,9 @@ export const handler = async (event: HandlerEvent): Promise<HandlerResponse> => 
   const admin = adminClient();
   if (!token || !admin) return json(503, { ok: false, code: 'unavailable' });
   const user = await requireUser(admin, token);
-  if (!user || !isPilotAdmin(user.id, process.env.PILOT_ADMIN_UIDS)) {
-    return json(403, { ok: false, code: 'not_admin' });
+  if (!user) return json(401, { ok: false, code: 'auth_required' });
+  if (!isPilotAdmin(user.id, process.env.PILOT_ADMIN_UIDS)) {
+    return json(200, { ok: true, admin: false });
   }
   const { data, error } = await admin.rpc('admin_exercise_share_stats');
   if (error) {

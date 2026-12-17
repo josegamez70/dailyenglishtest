@@ -1,4 +1,4 @@
-import { baseFormCandidates } from './dictionary.ts';
+import { baseFormCandidates, externalDictionaryWord } from './dictionary.ts';
 
 export type PronunciationAccent = 'british' | 'american';
 
@@ -72,7 +72,7 @@ async function fetchPronunciation(key: string): Promise<string | null | 'missing
 
 /** Cached dictionary audio. An inflected form with no file uses the base form. */
 export async function pronunciationUrl(term: string): Promise<string | null> {
-  const key = audioKey(term);
+  const key = externalDictionaryWord(term);
   if (!key) return null;
   if (cache.has(key)) return cache.get(key) ?? null;
   const own = await fetchPronunciation(key);
