@@ -15,12 +15,12 @@ import { ShareMenu } from './ShareMenu';
 import { buildShareLink, savedChallengePercent, savedSenderResult, type ShareMode } from '../shareChallenge';
 
 function badgeClass(badge: SavedLessonBadge): string {
-  if (badge.kind === 'task') return 'border-amber-600 text-amber-800 dark:border-amber-300 dark:text-amber-200';
-  if (badge.kind === 'level') return 'border-blue-600 text-blue-700 dark:border-blue-300 dark:text-blue-300';
-  if (badge.kind === 'format' || badge.kind === 'subtype') return 'border-slate-500 text-slate-800 dark:border-slate-400 dark:text-slate-100';
-  if (badge.label === 'Audio') return 'border-purple-600 text-purple-700 dark:border-purple-300 dark:text-purple-300';
-  if (badge.label === 'Grammar') return 'border-emerald-600 text-emerald-700 dark:border-emerald-300 dark:text-emerald-300';
-  return 'border-teal-600 text-teal-700 dark:border-teal-300 dark:text-teal-300';
+  if (badge.kind === 'task') return 'saved-kind saved-kind-task border-amber-600 text-amber-800 dark:border-amber-300 dark:text-amber-200';
+  if (badge.kind === 'level') return 'saved-kind saved-kind-level border-blue-600 text-blue-700 dark:border-blue-300 dark:text-blue-300';
+  if (badge.kind === 'format' || badge.kind === 'subtype') return 'saved-kind saved-kind-meta border-slate-500 text-slate-800 dark:border-slate-400 dark:text-slate-100';
+  if (badge.label === 'Audio') return 'saved-kind saved-kind-audio border-purple-600 text-purple-700 dark:border-purple-300 dark:text-purple-300';
+  if (badge.label === 'Grammar') return 'saved-kind saved-kind-grammar border-emerald-600 text-emerald-700 dark:border-emerald-300 dark:text-emerald-300';
+  return 'saved-kind saved-kind-reading border-teal-600 text-teal-700 dark:border-teal-300 dark:text-teal-300';
 }
 
 function badgePrefix(kind: SavedLessonBadge['kind']): string {

@@ -85,7 +85,7 @@ test('retro 95 is optional and does not turn on dark mode', () => {
   assert.match(app, /data-audio="stop"/);
   assert.match(app, /data-audio="transcript"/);
   assert.match(app, /seekPlayback/);
-  assert.match(readFileSync(new URL('../components/SoundBox.tsx', import.meta.url), 'utf8'), /elapsedMs > 0 \? 'Paused'/);
+  assert.match(readFileSync(new URL('../soundPlayback.ts', import.meta.url), 'utf8'), /elapsedMs > 0\) return 'Paused'/);
   assert.match(readFileSync(new URL('../components/DailyChallengePage.tsx', import.meta.url), 'utf8'), /<ClipPlayer/);
   assert.match(readFileSync(new URL('../components/SharePage.tsx', import.meta.url), 'utf8'), /<ClipPlayer/);
   const profile = readFileSync(new URL('../components/ProfilePage.tsx', import.meta.url), 'utf8');

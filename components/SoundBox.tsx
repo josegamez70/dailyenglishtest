@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { autoplayFailureMessage, clipStatusLabel, userPlayFailureMessage } from '../soundPlayback';
 
 const WAVE = [0.42, 0.72, 0.48, 0.92, 0.6, 1, 0.55, 0.82, 0.36, 0.74, 0.96, 0.5, 0.86, 0.4, 0.66, 1, 0.46, 0.78, 0.58, 0.9, 0.38, 0.7, 0.98, 0.52, 0.64, 0.84, 0.44, 0.76];
 
@@ -143,8 +144,9 @@ export function ClipPlayer({
       if (Number.isFinite(audio.duration)) setElapsedMs(Math.round(audio.duration * 1000));
     };
     const onError = () => {
+      if (!audio.error) return;
       setPlaying(false);
-      setError('Could not play audio. Please try again.');
+      setError(userPlayFailureMessage());
     };
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('loadedmetadata', onMeta);
@@ -154,8 +156,9 @@ export function ClipPlayer({
     audio.addEventListener('ended', onEnd);
     audio.addEventListener('error', onError);
     if (autoPlay) {
-      void audio.play().catch(() => {
-        setError('Could not play audio. Press play to start.');
+      void audio.play().catch((error: { name?: string }) => {
+        const message = autoplayFailureMessage(error, Boolean(audio.error));
+        if (message) setError(message);
       });
     }
     return () => {
@@ -175,7 +178,7 @@ export function ClipPlayer({
     if (!audio) return;
     setError(null);
     if (audio.paused) {
-      void audio.play().catch(() => setError('Could not play audio. Please try again.'));
+      void audio.play().catch(() => setError(userPlayFailureMessage()));
     } else {
       audio.pause();
     }
@@ -195,7 +198,7 @@ export function ClipPlayer({
     setError(null);
     audio.currentTime = 0;
     setElapsedMs(0);
-    void audio.play().catch(() => setError('Could not play audio. Please try again.'));
+    void audio.play().catch(() => setError(userPlayFailureMessage()));
   };
 
   return (
@@ -209,7 +212,7 @@ export function ClipPlayer({
           durationMs={durationMs}
           canSeek={canSeek}
           onSeek={seek}
-          status={error ? 'Audio problem' : playing ? 'Playing' : elapsedMs > 0 && durationMs > 0 && elapsedMs >= durationMs - 250 ? 'Finished' : elapsedMs > 0 ? 'Paused' : durationMs ? 'Ready' : 'Loading'}
+          status={clipStatusLabel({ error, playing, elapsedMs, durationMs })}
         />
       </div>
       <div className="sound-pills">

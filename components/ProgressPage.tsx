@@ -196,7 +196,7 @@ export function ProgressPage({
               >
                 <span className="block text-sm text-slate-600 dark:text-slate-300">
                   {formatResultDate(row.created_at)}
-                  <span className="ml-2 inline-block rounded bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-700 dark:text-slate-100">{lessonModeLabel(row.mode)}</span>
+                  <span className="progress-kind ml-2 inline-block rounded bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-700 dark:text-slate-100">{lessonModeLabel(row.mode)}</span>
                 </span>
                 <span className="mt-1 block text-base font-semibold">{row.title || row.topic} · {row.level} · {row.score}/{row.total} ({percent}%)</span>
               </button>
