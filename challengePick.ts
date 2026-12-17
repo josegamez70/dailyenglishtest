@@ -75,15 +75,6 @@ export function shouldReplaceBankReading(input: {
   return input.allowOtherDay === true || input.day === input.today;
 }
 
-/** Preview and local runs only. Production must not expose this. */
-export function rehearsalAllowed(context: string | undefined): boolean {
-  return (context ?? '').trim().toLowerCase() !== 'production';
-}
-
-export function rehearsalDayOk(day: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= '2099-01-01';
-}
-
 export const READING_SERVED_DAYS = 60;
 export const SKILL_SERVED_DAYS = 30;
 
