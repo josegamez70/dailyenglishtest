@@ -1602,6 +1602,7 @@ const App: React.FC = () => {
   const renderListeningControls = () => {
     if (retro) {
       return (
+        <>
         <div className="mt-6">
           <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 justify-center">
             <button
@@ -1676,8 +1677,9 @@ const App: React.FC = () => {
               </div>
             </div>
           )}
-          {showTranscript && renderTranscriptText()}
         </div>
+        {showTranscript && renderTranscriptText()}
+      </>
       );
     }
     const audioKnown = Boolean(audioRef.current && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0);
@@ -1692,6 +1694,7 @@ const App: React.FC = () => {
           ? 'Finished'
           : 'Ready';
     return (
+    <>
     <div className="sound-box">
       <div className="sound-main">
         <SoundPlayButton
@@ -1742,6 +1745,7 @@ const App: React.FC = () => {
             onClick={isPaused ? resumePlayback : pausePlayback}
             aria-pressed={isPaused}
             className="sound-pill"
+            data-audio={isPaused ? 'play' : 'pause'}
           >
             {isPaused ? 'Resume' : 'Pause'}
           </button>
@@ -1769,8 +1773,9 @@ const App: React.FC = () => {
         <p className="sound-note" role="status">Preparing slower audio...</p>
       )}
       <span className="sr-only" data-audio-state={isPaused ? 'paused' : isSpeaking ? 'playing' : durationMs > 0 ? 'finished' : 'ready'} />
-      {showTranscript && <div className="sound-transcript">{renderTranscriptText()}</div>}
     </div>
+    {showTranscript && renderTranscriptText()}
+    </>
     );
   };
 
@@ -1778,7 +1783,7 @@ const App: React.FC = () => {
     const turns: DialogueTurn[] = parseDialogue(story);
     return (
       <div
-        className={`${highlight ? '' : 'mt-4'} space-y-3 leading-relaxed ${fontClass}`}
+        className={`mt-4 space-y-3 leading-relaxed ${fontClass}`}
         data-transcript={highlight ? (androidDevice ? 'static' : 'synced') : undefined}
       >
         {turns.map((turn, index) => {
@@ -1807,7 +1812,7 @@ const App: React.FC = () => {
         <DefinedText
           text={story}
           transcript="static"
-          className={`lesson-copy block whitespace-pre-wrap leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
+          className={`lesson-copy mt-6 block whitespace-pre-wrap leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
         />
       );
     }
@@ -1816,7 +1821,7 @@ const App: React.FC = () => {
         text={story}
         transcript="synced"
         highlightIndex={currentWordIndex}
-        className={`lesson-copy block leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
+        className={`lesson-copy mt-6 block whitespace-pre-wrap leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
       />
     );
   };

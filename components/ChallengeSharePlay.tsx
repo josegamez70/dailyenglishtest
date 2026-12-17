@@ -316,32 +316,18 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
                   transcriptOpen={transcriptOpen}
                   onToggleTranscript={heard ? () => setTranscriptOpen((value) => !value) : undefined}
                 />
-              ) : audioUrl ? (
-                <>
-                  <audio className="mt-3 w-full" controls src={audioUrl} />
-                  {audioNote ? <p className="mt-2 text-base">{audioNote}</p> : null}
-                  {heard && (
-                    <>
-                      <button type="button" aria-expanded={transcriptOpen} onClick={() => setTranscriptOpen((value) => !value)} className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900">
-                        {transcriptOpen ? 'Hide transcript' : 'Show transcript'}
-                      </button>
-                      {transcriptOpen && <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{heard}</p>}
-                    </>
-                  )}
-                </>
               ) : (
                 <>
+                  {audioUrl ? <audio className="mt-3 w-full" controls src={audioUrl} /> : null}
                   {audioNote ? <p className="mt-2 text-base">{audioNote}</p> : null}
                   {heard && (
-                    <>
-                      <button type="button" aria-expanded={transcriptOpen} onClick={() => setTranscriptOpen((value) => !value)} className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50">
-                        {transcriptOpen ? 'Hide transcript' : 'Show transcript'}
-                      </button>
-                      {transcriptOpen && <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{heard}</p>}
-                    </>
+                    <button type="button" aria-expanded={transcriptOpen} onClick={() => setTranscriptOpen((value) => !value)} className="mt-3 min-h-11 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50">
+                      {transcriptOpen ? 'Hide transcript' : 'Show transcript'}
+                    </button>
                   )}
                 </>
               )}
+              {transcriptOpen && heard && <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{heard}</p>}
             </>
           )}
           {step.grammar ? (

@@ -327,17 +327,17 @@ export function SharePage({ id = '' }: { id?: string }) {
       )}
       {!finished && card.mode === 'listening' && audioNote && (retro || !audioUrl) && <p className="mt-2 text-base">{audioNote}</p>}
       {!finished && text && !(card.mode === 'listening' && audioUrl && !retro) && (
-        <>
-          <button
-            type="button"
-            aria-expanded={transcriptOpen}
-            onClick={() => setTranscriptOpen((open) => !open)}
-            className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50"
-          >
-            {transcriptOpen ? 'Hide transcript' : 'Show transcript'}
-          </button>
-          {transcriptOpen && <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{text}</p>}
-        </>
+        <button
+          type="button"
+          aria-expanded={transcriptOpen}
+          onClick={() => setTranscriptOpen((open) => !open)}
+          className="mt-3 min-h-11 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50"
+        >
+          {transcriptOpen ? 'Hide transcript' : 'Show transcript'}
+        </button>
+      )}
+      {!finished && text && transcriptOpen && (
+        <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{text}</p>
       )}
       {showPassage && !started && (
         <button type="button" onClick={() => { beginAttempt(); setStarted(true); }} className="mt-4 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white">

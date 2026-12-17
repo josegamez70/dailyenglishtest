@@ -97,7 +97,7 @@ export function SoundPlayButton({
 }) {
   const label = mode === 'pause' ? 'Pause' : mode === 'resume' ? 'Resume' : 'Play';
   return (
-    <button type="button" className="sound-play" aria-label={label} onClick={onClick}>
+    <button type="button" className="sound-play" data-audio={mode === 'pause' ? 'pause' : 'play'} aria-label={label} onClick={onClick}>
       {mode === 'pause' ? <PauseIcon /> : <PlayIcon />}
     </button>
   );
@@ -232,7 +232,6 @@ export function ClipPlayer({
       </div>
       {note ? <p className="sound-note" role="status">{note}</p> : null}
       {error ? <p className="sound-note" role="alert">{error}</p> : null}
-      {transcriptOpen && transcript ? <p className="sound-transcript">{transcript}</p> : null}
     </div>
   );
 }
