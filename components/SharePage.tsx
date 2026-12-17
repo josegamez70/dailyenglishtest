@@ -18,6 +18,7 @@ import {
 import { saveLesson, saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
 import { noteShareKind } from '../signupSource';
+import { ClipPlayer } from './SoundBox';
 import type { GrammarItem } from '../grammarSet';
 
 type Step = {
@@ -310,10 +311,17 @@ export function SharePage({ id = '' }: { id?: string }) {
       <p className="mt-3 text-lg font-semibold">{challenge}</p>
       {!signedIn && <p className="mt-2 text-base">You can do this exercise without an account. Your score stays on this device.</p>}
       {!finished && card.mode === 'listening' && audioUrl && (
-        <audio className="mt-4 w-full" controls autoPlay src={audioUrl} />
+        <ClipPlayer
+          src={audioUrl}
+          autoPlay
+          note={audioNote}
+          transcript={text}
+          transcriptOpen={transcriptOpen}
+          onToggleTranscript={text ? () => setTranscriptOpen((open) => !open) : undefined}
+        />
       )}
-      {!finished && card.mode === 'listening' && audioNote && <p className="mt-2 text-base">{audioNote}</p>}
-      {!finished && text && (
+      {!finished && card.mode === 'listening' && !audioUrl && audioNote && <p className="mt-2 text-base">{audioNote}</p>}
+      {!finished && text && !(card.mode === 'listening' && audioUrl) && (
         <>
           <button
             type="button"
@@ -440,7 +448,7 @@ export function SharePage({ id = '' }: { id?: string }) {
             <div className="mt-4">
               <h3 className="text-lg font-bold">{card.mode === 'listening' ? 'Listen again' : 'Read again'}</h3>
               {card.mode === 'listening' && audioUrl && (
-                <audio className="mt-2 w-full" controls src={audioUrl} />
+                <ClipPlayer src={audioUrl} />
               )}
               {card.mode === 'listening' && audioNote && <p className="mt-2 text-base">{audioNote}</p>}
               {text && (

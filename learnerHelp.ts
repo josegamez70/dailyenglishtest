@@ -16,9 +16,9 @@ const EN_STEPS: readonly HelpStep[] = [
   {
     id: 'profile',
     title: 'Set up Profile',
-    body: 'Open Profile. Your username is the only public name. Dark is the starting theme. Light, Retro 95, and System are there too.',
+    body: 'Open Profile. Your username is the only public name. Editorial is the starting theme. Light, Dark, Retro 95, and System are there too.',
     image: '/guide/learner-profile.webp',
-    imageAlt: 'Profile, with the username and the Light, Dark, System, and Retro 95 themes.',
+    imageAlt: 'Profile, with the username and the Editorial, Light, Dark, System, and Retro 95 themes.',
     ...SHOT,
   },
   {
@@ -123,9 +123,9 @@ const ES_STEPS: readonly HelpStep[] = [
   {
     id: 'profile',
     title: 'El Profile',
-    body: 'Abre «Profile». Añade un nombre para mostrar si quieres. «Dark» es el aspecto inicial. «Light», «Retro 95» y «System» siguen ahí. Tu @usuario se muestra aquí cuando lo eliges.',
+    body: 'Abre «Profile». Añade un nombre para mostrar si quieres. «Editorial» es el aspecto inicial. «Light», «Dark», «Retro 95» y «System» siguen ahí. Tu @usuario se muestra aquí cuando lo eliges.',
     image: '/guide/learner-profile.webp',
-    imageAlt: 'Profile, con el nombre para mostrar y los temas Light, Dark, System y Retro 95.',
+    imageAlt: 'Profile, con el nombre para mostrar y los temas Editorial, Light, Dark, System y Retro 95.',
     ...SHOT,
   },
   {

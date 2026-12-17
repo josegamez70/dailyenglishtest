@@ -76,12 +76,13 @@
         var version = Number(localStorage.getItem('theme-pref-version') || '0');
         var explicit = localStorage.getItem('theme-explicit');
         var stored = localStorage.getItem('theme');
-        var theme = (explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
+        var theme = (explicit === 'editorial' || explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
           ? explicit
-          : (version >= 2 && stored === 'light' ? 'light' : 'dark');
+          : 'editorial';
         var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         var dark = theme === 'dark' || (theme === 'system' && systemDark);
         document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.classList.toggle('editorial', theme === 'editorial');
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
         if (theme === 'retro95') document.documentElement.setAttribute('data-theme', 'retro95');
         else document.documentElement.removeAttribute('data-theme');
@@ -90,7 +91,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Fredoka+One&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
       tailwind.config = {
         darkMode: 'class',
@@ -125,13 +126,15 @@
         var version = Number(localStorage.getItem('theme-pref-version') || '0');
         var explicit = localStorage.getItem('theme-explicit');
         var stored = localStorage.getItem('theme');
-        var theme = (explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
+        var theme = (explicit === 'editorial' || explicit === 'light' || explicit === 'dark' || explicit === 'system' || explicit === 'retro95')
           ? explicit
-          : (version >= 2 && stored === 'light' ? 'light' : 'dark');
+          : 'editorial';
         var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         var dark = theme === 'dark' || (theme === 'system' && systemDark);
         document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.classList.toggle('editorial', theme === 'editorial');
         if (theme === 'retro95') document.documentElement.setAttribute('data-theme', 'retro95');
+        else document.documentElement.removeAttribute('data-theme');
       } catch (e) { /* storage can be blocked */ }
     })();
     </script>

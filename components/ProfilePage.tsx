@@ -206,8 +206,9 @@ export function ProfilePage({
       </button>
       <fieldset>
         <legend className="text-sm font-semibold">Theme</legend>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {([
+            ['editorial', 'Editorial', 'bg-[#eef1f5]'],
             ['light', 'Light', 'bg-white'],
             ['dark', 'Dark', 'bg-slate-900'],
             ['system', 'System', 'bg-gradient-to-r from-white to-slate-900'],
@@ -225,7 +226,7 @@ export function ProfilePage({
                 ? 'choice-pill rounded-lg bg-blue-700 px-2 py-2 text-sm font-bold text-white'
                 : 'choice-pill rounded-lg border-2 border-slate-700 bg-white px-2 py-2 text-sm font-semibold text-slate-900 dark:border-slate-200 dark:bg-slate-900 dark:text-slate-50'}
             >
-              <span className={`mx-auto mb-1 block h-8 w-full border border-slate-500 ${swatch}`} aria-hidden="true" />
+              <span className={`theme-swatch mx-auto mb-1 block h-8 w-full border border-slate-500 ${swatch}`} aria-hidden="true" />
               {label}
             </button>
           ))}

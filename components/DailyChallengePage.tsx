@@ -13,6 +13,7 @@ import { buildShareLink } from '../shareChallenge';
 import { termKey } from '../vocabulary';
 import { getVocabularyState, loadVocabulary, savedTermSet, saveVocabularyWord, subscribeVocabulary } from '../vocabularyStore';
 import { holdScroll } from '../holdScroll';
+import { ClipPlayer } from './SoundBox';
 
 type PartId = 'reading' | 'listening' | 'grammar';
 
@@ -549,7 +550,7 @@ export function DailyChallengePage({
           <h2 className="text-xl font-bold">{listening.title}</h2>
           <p className="mt-1 text-sm">{listening.topic}</p>
           {listening.audioUrl ? (
-            <audio className="mt-3 w-full" controls src={listening.audioUrl} />
+            <ClipPlayer src={listening.audioUrl} />
           ) : (
             <p className="mt-3 text-base">The audio is not ready.</p>
           )}
