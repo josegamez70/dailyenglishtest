@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import type { QuizQuestion, ConfigOptions, PracticeType, AppView, VocabularyItem } from './types';
-import { LEVELS, QUESTION_COUNTS, lessonBandName, resolveTopic, TOPICS, WORD_COUNTS } from './constants';
+import { LEVELS, QUESTION_COUNTS, lessonBandName, resolveTopic, TOPICS, WILDCARD_TOPIC, WORD_COUNTS } from './constants';
 import { isAndroidUserAgent } from './device';
 import { scoreFeedback } from './lessonUtils';
 import {
@@ -205,7 +205,7 @@ const App: React.FC = () => {
   const [dialogueTurns, setDialogueTurns] = useState<DialogueTurn[]>([]);
   const [config, setConfig] = useState<ConfigOptions>({
     level: LEVELS[0].value,
-    topic: TOPICS[0].value,
+    topic: WILDCARD_TOPIC,
     wordCount: WORD_COUNTS[0].value,
     questionCount: QUESTION_COUNTS[0].value,
   });
@@ -261,6 +261,9 @@ const App: React.FC = () => {
   const [storyReviewOpen, setStoryReviewOpen] = useState(false);
   const [customTopicText, setCustomTopicText] = useState('');
   const [customTopicsLeft, setCustomTopicsLeft] = useState<number | null>(null);
+  useEffect(() => {
+    setCustomTopicText('');
+  }, []);
   useEffect(() => {
     if (!account.signedIn || view !== 'config') return;
     let cancelled = false;
@@ -2292,7 +2295,7 @@ const App: React.FC = () => {
               setPracticeType('reading');
               setContentFormat('text');
               setCustomTopicText('');
-              setConfig((current) => ({ ...current, level: 'beginner', topic: 'daily life', wordCount: 60, questionCount: 5 }));
+              setConfig((current) => ({ ...current, level: 'beginner', topic: WILDCARD_TOPIC, wordCount: 60, questionCount: 5 }));
             }}
             onSkip={() => {
               rememberWelcome(account.userId);

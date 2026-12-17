@@ -56,4 +56,20 @@ test('the server still sends the daily limit into the existing Madrid counter', 
   assert.match(source, /admin\.rpc\('take_custom_topic', \{ uid: userId, day_limit: limit \}\)/);
   assert.match(source, /customTopicDayKey\(\)/);
   assert.match(source, /code: 'custom_topic_limit'/);
+  const grammar = source.slice(source.indexOf('async function createGrammarSet'));
+  const reserved = grammar.indexOf('reserveCustomTopic');
+  const produced = grammar.indexOf('produceGrammar');
+  assert.ok(reserved > 0 && reserved < produced);
+  assert.match(grammar, /!grammarUsesBank\(request\.topic\)/);
+});
+
+test('reading and listening open on Any topic, and Grammar shows the same custom-topic line', () => {
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  const grammar = readFileSync(new URL('../components/GrammarPage.tsx', import.meta.url), 'utf8');
+  assert.match(app, /topic: WILDCARD_TOPIC/);
+  assert.equal(app.includes("topic: TOPICS[0].value"), false);
+  assert.match(app, /setCustomTopicText\(''\)/);
+  assert.match(grammar, /customTopicAllowanceLine\(customTopicsLeft\)/);
+  assert.match(grammar, /if \(!launch\) setTopic\(''\)/);
+  assert.match(grammar, /loadCustomTopicAllowance/);
 });

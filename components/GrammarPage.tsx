@@ -36,7 +36,8 @@ import {
 } from '../grammarSet';
 import { grammarLessonRecord, type GrammarLaunch } from '../savedLessonMeta';
 import { pickGrammarTargets, readSeenTargets, rememberSeenTargets } from '../grammarPools';
-import { generateGrammarSet } from '../services/geminiService';
+import { generateGrammarSet, loadCustomTopicAllowance } from '../services/geminiService';
+import { customTopicAllowanceLine } from '../freeLessons';
 import { listTestResults, saveGrammarLesson, saveTestResult, updateSavedGrammar } from '../studyStore';
 import { levelsOpenedBy } from '../levelProgress';
 import { publishLevelUnlocks } from '../levelUnlock';
@@ -159,6 +160,7 @@ export function GrammarPage({
   const [level, setLevel] = useState<GrammarLevel>(initialLevel);
   const [exercise, setExercise] = useState<GrammarExerciseType>('blanks');
   const [topic, setTopic] = useState('');
+  const [customTopicsLeft, setCustomTopicsLeft] = useState<number | null>(null);
   const [phase, setPhase] = useState<'setup' | 'play' | 'results'>('setup');
   const [celebrate, setCelebrate] = useState(false);
   const [items, setItems] = useState<PlayItem[]>([]);
@@ -225,6 +227,19 @@ export function GrammarPage({
     setCelebrate(Boolean(launch.grades && launch.grades.length === launch.items.length));
   }, [launch]);
 
+  useEffect(() => {
+    if (!launch) setTopic('');
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'setup') return undefined;
+    let cancelled = false;
+    void loadCustomTopicAllowance().then((allowance) => {
+      if (!cancelled) setCustomTopicsLeft(allowance ? allowance.remaining : null);
+    });
+    return () => { cancelled = true; };
+  }, [phase]);
+
   const selected = EXERCISES.find((item) => item.id === exercise) ?? EXERCISES[0];
   const current = items[index];
 
@@ -272,6 +287,12 @@ export function GrammarPage({
       taskRef.current = false;
       pendingRecordRef.current = null;
       setPhase('play');
+      if (topic.trim()) {
+        setTopic('');
+        void loadCustomTopicAllowance().then((allowance) => {
+          setCustomTopicsLeft(allowance ? allowance.remaining : null);
+        });
+      }
       if (typeof set.lessonsUsed === 'number') onLessonsUsed?.(set.lessonsUsed);
       onLessonsChanged();
       const record = grammarLessonRecord(set);
@@ -291,6 +312,8 @@ export function GrammarPage({
       }).catch(() => undefined);
     } catch (err) {
       if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: string }).code ?? '') : '';
+      if (code === 'custom_topic_limit') setCustomTopicsLeft(0);
       setError(err instanceof Error ? err.message : 'The exercises could not be created. Please try again.');
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
@@ -727,8 +750,17 @@ export function GrammarPage({
         onChange={(event) => setTopic(event.target.value)}
         placeholder="Any topic (optional)"
         maxLength={80}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
         className="mt-1 w-full rounded-lg border-2 border-slate-500 bg-white px-3 py-2.5 text-base text-slate-900 dark:border-slate-300 dark:bg-slate-800 dark:text-slate-50"
       />
+      <p className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-50" role="status">
+        {customTopicAllowanceLine(customTopicsLeft)}
+      </p>
+      <p className="mt-1 text-base text-slate-700 dark:text-slate-200">
+        Leave this empty to use any topic. A topic you type is created just for you.
+      </p>
       {(limitNotice || freeBlocked) && onPlans && <FreeLimitNotice onPlans={onPlans} />}
       {error && <p className="mt-4 text-base text-red-800 dark:text-red-300" role="alert">{error}</p>}
       <button
