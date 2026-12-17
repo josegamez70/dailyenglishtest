@@ -241,6 +241,11 @@
   to = "/index.html"
   status = 200
 
+[[headers]]
+  for = "/site.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+
 # Le decimos a Netlify que el comando para desarrollo es 'vite'
 [dev]
   command = "vite"

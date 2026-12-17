@@ -49,8 +49,28 @@ test('progress copy is English and the unknown route has a branded page', () => 
   const manifest = readFileSync(new URL('../public/site.webmanifest', import.meta.url), 'utf8');
   assert.match(manifest, /"short_name": "DET"/);
   assert.match(manifest, /"theme_color": "#1e40af"/);
+  const icons = JSON.parse(manifest).icons;
+  assert.deepEqual(icons.map((icon: { src: string }) => icon.src), ['/icon-192.png', '/icon-512.png', '/icon-512-maskable.png']);
+  assert.equal(manifest.includes('favicon.svg'), false);
+  assert.equal(manifest.includes('logo-det-512.webp'), false);
+  const pngSize = (name: string) => {
+    const buf = readFileSync(new URL(`../public/${name}`, import.meta.url));
+    assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(buf.subarray(12, 16).toString('ascii'), 'IHDR');
+    assert.ok(buf.length > 1000);
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  };
+  assert.deepEqual(pngSize('icon-192.png'), { w: 192, h: 192 });
+  assert.deepEqual(pngSize('icon-512.png'), { w: 512, h: 512 });
+  assert.deepEqual(pngSize('icon-512-maskable.png'), { w: 512, h: 512 });
+  assert.deepEqual(pngSize('apple-touch-icon.png'), { w: 180, h: 180 });
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /rel="manifest"/);
+  assert.match(html, /rel="icon" href="\/favicon.svg"/);
+  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon.png"/);
+  const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
+  assert.match(toml, /for = "\/site\.webmanifest"/);
+  assert.match(toml, /Content-Type = "application\/manifest\+json; charset=utf-8"/);
   const retro = readFileSync(new URL('../retro95.css', import.meta.url), 'utf8');
   assert.match(retro, /text-slate-500[\s\S]*color:\s*#1e293b/);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
