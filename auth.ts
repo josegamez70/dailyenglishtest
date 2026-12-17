@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { FREE_LESSON_LIMIT, FREE_LIMIT_MESSAGE } from './freeLessons';
 import { normalizeCefr } from './progressStats';
 import { profileHandle } from './profileHandle';
+import { shareProfileLoad } from './profileLoad';
 
 export { FREE_LESSON_LIMIT, FREE_LIMIT_MESSAGE };
 
@@ -95,10 +96,11 @@ export function useAccount() {
     setAcademyName(role === 'owner' && record.academy_name ? String(record.academy_name) : null);
   };
 
-  const refreshProfile = useCallback(async (id?: string) => {
+  const refreshProfile = useCallback(async (id?: string, fresh = false) => {
     const supabase = getSupabase();
     const profileId = id ?? userId;
     if (!supabase || !profileId) return;
+    return shareProfileLoad(profileId, fresh, async () => {
     const request = ++profileRequest.current;
     const full = await supabase
       .from('profiles')
@@ -131,6 +133,7 @@ export function useAccount() {
     }
     setAcademyChecked(true);
     if (request === profileRequest.current) setProfileLoaded(true);
+    });
   }, [userId]);
 
   useEffect(() => {

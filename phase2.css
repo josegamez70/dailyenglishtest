@@ -945,7 +945,7 @@ html[data-theme="retro95"] button.vocab-more {
 .arcade-board .scoreboard-tabs button {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 2.6rem;
+  min-height: 2.75rem;
   padding: 0.25rem 0.3rem;
   border: 2px solid #19f0c6;
   background: transparent;

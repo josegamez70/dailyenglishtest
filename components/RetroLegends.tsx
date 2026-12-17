@@ -69,6 +69,7 @@ export function RetroLegendsPanel() {
 
   return (
     <section className="legends-window" aria-labelledby="retro-legends-title">
+      <h1 className="sr-only">Retro Legends</h1>
       <div className="badge-titlebar">
         <h2 id="retro-legends-title">Retro Legends</h2>
         <span className="badge-win-buttons" aria-hidden="true"><i /><i /><i /></span>

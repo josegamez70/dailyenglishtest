@@ -18,14 +18,16 @@ interface ConfiguratorProps {
 }
 
 const SelectInput: React.FC<{
+  id: string;
   label: string;
   value: string | number;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   options: { value: string | number; label: string; disabled?: boolean }[];
-}> = ({ label, value, onChange, options }) => (
+}> = ({ id, label, value, onChange, options }) => (
   <div>
-    <label className="block text-base font-semibold text-slate-900 dark:text-slate-50 mb-1">{label}</label>
+    <label className="block text-base font-semibold text-slate-900 dark:text-slate-50 mb-1" htmlFor={id}>{label}</label>
     <select
+      id={id}
       value={value}
       onChange={onChange}
       className="w-full bg-white dark:bg-slate-800 border-2 border-slate-500 dark:border-slate-300 rounded-md py-2.5 px-3 text-base text-slate-900 dark:text-slate-50 focus:ring-2 focus:ring-blue-700 focus:outline-none"
@@ -48,24 +50,28 @@ const Configurator: React.FC<ConfiguratorProps> = ({ config, setConfig, onGenera
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <SelectInput
+          id="practice-level"
           label="Level"
           value={config.level}
           onChange={(e) => handleConfigChange('level', e.target.value)}
           options={LEVELS}
         />
         <SelectInput
+          id={listening ? 'listening-topic-list' : 'reading-topic-list'}
           label={listening ? 'Listening topic' : 'Reading topic'}
           value={config.topic}
           onChange={(e) => handleConfigChange('topic', e.target.value)}
           options={TOPICS}
         />
         <SelectInput
+          id={listening ? 'listening-length' : 'reading-length'}
           label={listening ? (format === 'dialogue' ? 'Dialogue length' : 'Listening length') : 'Reading length'}
           value={config.wordCount}
           onChange={(e) => handleConfigChange('wordCount', parseInt(e.target.value, 10))}
           options={WORD_COUNTS}
         />
         <SelectInput
+          id="question-count"
           label="Number of Questions"
           value={config.questionCount}
           onChange={(e) => handleConfigChange('questionCount', parseInt(e.target.value, 10))}
