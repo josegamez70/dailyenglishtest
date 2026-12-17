@@ -1683,7 +1683,7 @@ const App: React.FC = () => {
     const turns: DialogueTurn[] = parseDialogue(story);
     return (
       <div
-        className={`mt-4 space-y-3 leading-relaxed ${fontClass}`}
+        className={`${highlight ? '' : 'mt-4'} space-y-3 leading-relaxed ${fontClass}`}
         data-transcript={highlight ? (androidDevice ? 'static' : 'synced') : undefined}
       >
         {turns.map((turn, index) => {
@@ -1712,7 +1712,7 @@ const App: React.FC = () => {
         <DefinedText
           text={story}
           transcript="static"
-          className={`lesson-copy mt-4 block whitespace-pre-wrap leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
+          className={`lesson-copy block whitespace-pre-wrap leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
         />
       );
     }
@@ -1721,7 +1721,7 @@ const App: React.FC = () => {
         text={story}
         transcript="synced"
         highlightIndex={currentWordIndex}
-        className={`lesson-copy mt-4 block leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
+        className={`lesson-copy block leading-relaxed text-slate-900 dark:text-slate-50 ${fontClass}`}
       />
     );
   };
