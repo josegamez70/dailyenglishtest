@@ -1133,6 +1133,10 @@ async function createGrammarSet(
     }
     console.log(JSON.stringify({ stage: 'grammar_live', level: request.level, exercise: request.exercise }));
   }
+  if (!grammarUsesBank(request.topic)) {
+    const reserved = await reserveCustomTopic(admin, userId, headers);
+    if (reserved) return reserved;
+  }
   if (!apiKey) return missingApiKey(headers);
   const produced = await produceGrammar(apiKey, request);
   if (!produced.ok) {
