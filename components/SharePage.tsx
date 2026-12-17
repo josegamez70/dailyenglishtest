@@ -19,6 +19,7 @@ import { saveLesson, saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
 import { noteShareKind } from '../signupSource';
 import { ClipPlayer } from './SoundBox';
+import { useRetroTheme } from '../retroTheme';
 import type { GrammarItem } from '../grammarSet';
 
 type Step = {
@@ -133,6 +134,7 @@ function passage(card: ShareCard): string {
 }
 
 export function SharePage({ id = '' }: { id?: string }) {
+  const retro = useRetroTheme();
   const [card, setCard] = useState<ShareCard | null>(() => (id ? null : decodeShare(window.location.hash.replace(/^#/, ''))));
   const [loading, setLoading] = useState(Boolean(id));
   const [signedIn, setSignedIn] = useState(false);
@@ -310,7 +312,10 @@ export function SharePage({ id = '' }: { id?: string }) {
       <h1 className="mt-2 text-2xl font-bold">{card.title}</h1>
       <p className="mt-3 text-lg font-semibold">{challenge}</p>
       {!signedIn && <p className="mt-2 text-base">You can do this exercise without an account. Your score stays on this device.</p>}
-      {!finished && card.mode === 'listening' && audioUrl && (
+      {!finished && card.mode === 'listening' && audioUrl && retro && (
+        <audio className="mt-4 w-full" controls autoPlay src={audioUrl} />
+      )}
+      {!finished && card.mode === 'listening' && audioUrl && !retro && (
         <ClipPlayer
           src={audioUrl}
           autoPlay
@@ -320,8 +325,8 @@ export function SharePage({ id = '' }: { id?: string }) {
           onToggleTranscript={text ? () => setTranscriptOpen((open) => !open) : undefined}
         />
       )}
-      {!finished && card.mode === 'listening' && !audioUrl && audioNote && <p className="mt-2 text-base">{audioNote}</p>}
-      {!finished && text && !(card.mode === 'listening' && audioUrl) && (
+      {!finished && card.mode === 'listening' && audioNote && (retro || !audioUrl) && <p className="mt-2 text-base">{audioNote}</p>}
+      {!finished && text && !(card.mode === 'listening' && audioUrl && !retro) && (
         <>
           <button
             type="button"
@@ -448,7 +453,7 @@ export function SharePage({ id = '' }: { id?: string }) {
             <div className="mt-4">
               <h3 className="text-lg font-bold">{card.mode === 'listening' ? 'Listen again' : 'Read again'}</h3>
               {card.mode === 'listening' && audioUrl && (
-                <ClipPlayer src={audioUrl} />
+                retro ? <audio className="mt-2 w-full" controls src={audioUrl} /> : <ClipPlayer src={audioUrl} />
               )}
               {card.mode === 'listening' && audioNote && <p className="mt-2 text-base">{audioNote}</p>}
               {text && (

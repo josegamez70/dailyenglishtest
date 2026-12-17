@@ -160,18 +160,24 @@
 html.editorial .sound-box,
 html.editorial .sound-box .sound-times,
 html.editorial .sound-transcript,
-html.editorial .sound-transcript * {
+html.editorial .sound-transcript *,
+html.editorial-dark .sound-box,
+html.editorial-dark .sound-box .sound-times,
+html.editorial-dark .sound-transcript,
+html.editorial-dark .sound-transcript * {
   color: #e6e9f4 !important;
 }
 
 html.editorial .sound-box .sound-play,
-html.editorial .sound-box .sound-pill[aria-pressed="true"] {
+html.editorial .sound-box .sound-pill[aria-pressed="true"],
+html.editorial-dark .sound-box .sound-play,
+html.editorial-dark .sound-box .sound-pill[aria-pressed="true"] {
   color: #13203f !important;
 }
 
 .sound-transcript [data-lookup-word][style],
 html.editorial .sound-transcript [data-lookup-word][style],
-html.dark .sound-transcript [data-lookup-word][style],
+html.editorial-dark .sound-transcript [data-lookup-word][style],
 html[data-theme="retro95"] .sound-transcript [data-lookup-word][style] {
   color: #0f172a !important;
   background-color: #fde68a !important;

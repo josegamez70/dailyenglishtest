@@ -31,7 +31,7 @@ import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, taskPackIdFrom
 import { AppShell, type ShellItem } from './components/AppShell';
 import { BackButton } from './components/BackButton';
 import { ProfilePage, type ThemeChoice } from './components/ProfilePage';
-import { SoundPlayButton, SoundWave } from './components/SoundBox';
+import { formatSoundClock, SoundPlayButton, SoundWave } from './components/SoundBox';
 import { RetroLegendsPanel } from './components/RetroLegends';
 import { RetroWindow } from './components/RetroWindow';
 import { PixelArt } from './components/PixelArt';
@@ -54,7 +54,7 @@ import { SpanishWhy, answerStatus } from './components/SpanishWhy';
 import { presentOptions } from './grammarSet';
 import { QuizErrorBoundary, QuizScreen } from './components/QuizErrorBoundary';
 import { WelcomeGuide } from './components/WelcomeGuide';
-import { isDarkTheme, isThemeChoice, readExplicitTheme, readThemeBoot, rememberThemeChoice } from './themeChoice';
+import { applyDocumentTheme, isDarkTheme, migrateThemeValue, readExplicitTheme, readThemeBoot, rememberThemeChoice } from './themeChoice';
 import { ProgressPage } from './components/ProgressPage';
 import { ScoreboardPage } from './components/ScoreboardPage';
 import { SavedLessonsPage } from './components/SavedLessonsPage';
@@ -221,9 +221,10 @@ const App: React.FC = () => {
   const [pilotExpired, setPilotExpired] = useState(false);
   const [isVocabularyModalOpen, setIsVocabularyModalOpen] = useState(false);
   const themeLock = useRef(false);
-  const retro = useRetroTheme();
   const [resultCelebrate, setResultCelebrate] = useState(false);
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => readThemeBoot());
+  setRetroActive(themeChoice === 'retro95');
+  const retro = useRetroTheme();
   const [path, setPath] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/');
   const [returnPlace, setReturnPlace] = useState<'home' | 'saved' | 'packs'>('home');
   const [grammarActive, setGrammarActive] = useState(false);
@@ -322,11 +323,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (import.meta.env.DEV && (path.startsWith('/legends-preview') || path.startsWith('/challenge-preview') || path.startsWith('/vocabulary-preview') || path.startsWith('/selector-preview'))) return;
     const dark = isDarkTheme(themeChoice, window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.classList.toggle('dark', dark);
-    document.documentElement.classList.toggle('editorial', themeChoice === 'editorial');
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-    if (themeChoice === 'retro95') document.documentElement.setAttribute('data-theme', 'retro95');
-    else document.documentElement.removeAttribute('data-theme');
+    applyDocumentTheme(themeChoice, dark);
     setRetroActive(themeChoice === 'retro95');
     try {
       localStorage.setItem('theme', themeChoice);
@@ -338,10 +335,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (themeChoice !== 'system') return undefined;
     const query = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => {
-      document.documentElement.classList.toggle('dark', query.matches);
-      document.documentElement.style.colorScheme = query.matches ? 'dark' : 'light';
-    };
+    const apply = () => applyDocumentTheme('system', query.matches);
     query.addEventListener('change', apply);
     return () => query.removeEventListener('change', apply);
   }, [themeChoice]);
@@ -480,14 +474,20 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-    if (themeLock.current || !account.userId || !isThemeChoice(account.theme)) return;
-    // Light in the profile was saved by the theme control. The column default
-    // is system, and Retro 95 was written for people who had not chosen.
-    // Neither of those overrides the dark start, and this does not write the row.
-    if (account.theme !== 'light') return;
-    if (readExplicitTheme()) return;
-    rememberThemeChoice('light');
-    setThemeChoice('light');
+    if (themeLock.current || !account.userId || readExplicitTheme()) return;
+    // The profile column default is system, and Retro 95 was written for people
+    // who had not chosen. A saved Light choice is Editorial. A saved Dark choice
+    // is the Editorial dark skin.
+    const saved = migrateThemeValue(account.theme);
+    if (account.theme === 'light' && saved === 'editorial') {
+      rememberThemeChoice('editorial');
+      setThemeChoice('editorial');
+      return;
+    }
+    if (account.theme === 'dark' && saved === 'dark') {
+      rememberThemeChoice('dark');
+      setThemeChoice('dark');
+    }
   }, [account.theme, account.userId]);
 
   useEffect(() => {
@@ -1585,6 +1585,86 @@ const App: React.FC = () => {
   };
 
   const renderListeningControls = () => {
+    if (retro) {
+      return (
+        <div className="mt-6">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                playModeRef.current = 'normal';
+                playSpeak(speedRef.current);
+              }}
+              className="bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-6 rounded-lg text-lg"
+              data-audio="play"
+            >
+              Play
+            </button>
+            <button
+              type="button"
+              onClick={() => { void playSlower(); }}
+              disabled={slowPreparing}
+              className="bg-teal-700 hover:bg-teal-800 disabled:cursor-wait disabled:opacity-70 text-white font-bold py-3 px-6 rounded-lg text-lg"
+              data-audio="slower"
+            >
+              {slowPreparing ? 'Preparing...' : 'Slower'}
+            </button>
+            {slowPreparing && (
+              <p className="w-full text-center text-base font-semibold text-slate-900" role="status">
+                Preparing slower audio...
+              </p>
+            )}
+            <button type="button" onClick={stopSpeaking} className="bg-red-700 hover:bg-red-800 text-white font-bold py-3 px-6 rounded-lg text-lg" data-audio="stop">
+              Stop
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTranscript(!showTranscript)}
+              className="bg-amber-200 hover:bg-amber-300 text-slate-900 border-2 border-amber-700 font-bold py-3 px-6 rounded-lg text-lg"
+              data-audio="transcript"
+              aria-pressed={showTranscript}
+              aria-expanded={showTranscript}
+            >
+              {showTranscript ? 'Hide Transcript' : 'Show Transcript'}
+            </button>
+          </div>
+          {durationMs > 0 && (
+            <div className="mt-4 max-w-lg mx-auto flex w-full flex-col gap-3 sm:flex-row sm:items-center">
+              {(isSpeaking || isPaused) && (
+                <button
+                  type="button"
+                  onClick={isPaused ? resumePlayback : pausePlayback}
+                  aria-pressed={isPaused}
+                  className="shrink-0 bg-violet-700 hover:bg-violet-800 text-white font-bold py-3 px-5 rounded-lg text-lg"
+                >
+                  {isPaused ? 'Resume' : 'Pause'}
+                </button>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex justify-between gap-3 text-base font-medium text-slate-900">
+                  <span>{formatSoundClock(elapsedMs)}</span>
+                  <span data-audio-state={isPaused ? 'paused' : isSpeaking ? 'playing' : 'finished'}>
+                    {isPaused ? 'Paused' : isSpeaking ? playbackRate != null && playbackRate < 1 ? 'Playing slower' : 'Playing' : 'Finished'}
+                  </span>
+                  <span>{formatSoundClock(durationMs)}</span>
+                </div>
+                <div
+                  className="h-3 w-full overflow-hidden rounded-full bg-slate-300"
+                  role="progressbar"
+                  aria-label="Audio progress"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(durationMs)}
+                  aria-valuenow={Math.round(Math.min(durationMs, elapsedMs))}
+                >
+                  <div className="h-full bg-blue-700" style={{ width: `${durationMs ? Math.min(100, (elapsedMs / durationMs) * 100) : 0}%` }} />
+                </div>
+              </div>
+            </div>
+          )}
+          {showTranscript && renderTranscriptText()}
+        </div>
+      );
+    }
     const audioKnown = Boolean(audioRef.current && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0);
     const playMode = isSpeaking ? 'pause' : isPaused ? 'resume' : 'play';
     const status = isPaused
@@ -2235,7 +2315,7 @@ const App: React.FC = () => {
               {view === 'config' && (
                 <button
                   type="button"
-                  onClick={() => pickTheme(darkOn ? 'light' : 'dark')}
+                  onClick={() => pickTheme(darkOn ? 'editorial' : 'dark')}
                   aria-pressed={darkOn}
                   className="inline-flex shrink-0 items-center rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-100 sm:px-4 sm:py-2 sm:text-base dark:border-slate-100 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
                 >

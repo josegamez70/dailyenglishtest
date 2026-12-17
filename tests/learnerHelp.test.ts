@@ -29,7 +29,7 @@ test('learner guide covers the live individual menu and makes no sales claims', 
   assert.equal(en.faq.length, 0);
   const text = en.steps.map((step) => `${step.title}. ${step.body}`).join('\n');
   for (const label of [
-    'Send link', 'Profile', 'Retro 95', 'Light', 'Dark', 'System', 'Reading / Listening',
+    'Send link', 'Profile', 'Retro 95', 'Editorial', 'Dark', 'System', 'Reading / Listening',
     'Start Learning', 'Generate Exercise', 'Text', 'Dialogue', 'Grammar', 'Fill in the blanks', 'Phrasal verbs',
     'Put in order', 'Save word', 'Vocabulary builder', 'Flashcards', 'Quiz', 'Saved lessons',
     'Tasks', 'Task packs', 'Daily challenge', 'Scoreboard', 'Today', 'Yesterday', 'Most exercises',

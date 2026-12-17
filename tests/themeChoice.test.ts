@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isDarkTheme, isThemeChoice, resolveThemeBoot, THEME_PREF_VERSION } from '../themeChoice.ts';
+import { isDarkTheme, isThemeChoice, migrateThemeValue, resolveThemeBoot, THEME_PREF_VERSION } from '../themeChoice.ts';
 
 test('retro 95 is optional and does not turn on dark mode', () => {
-  assert.equal(THEME_PREF_VERSION, 3);
+  assert.equal(THEME_PREF_VERSION, 4);
   assert.equal(isThemeChoice('editorial'), true);
+  assert.equal(isThemeChoice('dark'), true);
   assert.equal(isThemeChoice('retro95'), true);
+  assert.equal(isThemeChoice('light'), false);
   assert.equal(isThemeChoice('nope'), false);
+  assert.equal(migrateThemeValue('light'), 'editorial');
+  assert.equal(migrateThemeValue('dark'), 'dark');
   assert.equal(isDarkTheme('editorial', true), false);
-  assert.equal(isDarkTheme('light', true), false);
   assert.equal(isDarkTheme('dark', false), true);
   assert.equal(isDarkTheme('system', true), true);
   assert.equal(isDarkTheme('system', false), false);
@@ -22,11 +25,13 @@ test('retro 95 is optional and does not turn on dark mode', () => {
   assert.equal(resolveThemeBoot({ version: 2, stored: 'system' }), 'editorial');
   assert.equal(resolveThemeBoot({ version: 2, stored: null }), 'editorial');
   assert.equal(resolveThemeBoot({ version: 3, stored: 'dark' }), 'editorial');
+  assert.equal(resolveThemeBoot({ version: 4, stored: 'dark' }), 'editorial');
   assert.equal(resolveThemeBoot({ version: 3, stored: 'light' }), 'editorial');
   assert.equal(resolveThemeBoot({ version: 2, stored: 'light', explicit: 'retro95' }), 'retro95');
+  assert.equal(resolveThemeBoot({ version: 4, stored: 'editorial', explicit: 'dark' }), 'dark');
+  assert.equal(resolveThemeBoot({ version: 4, stored: null, explicit: 'editorial' }), 'editorial');
+  assert.equal(resolveThemeBoot({ version: 0, stored: null, explicit: 'light' }), 'editorial');
   assert.equal(resolveThemeBoot({ version: 3, stored: 'editorial', explicit: 'dark' }), 'dark');
-  assert.equal(resolveThemeBoot({ version: 3, stored: null, explicit: 'editorial' }), 'editorial');
-  assert.equal(resolveThemeBoot({ version: 0, stored: null, explicit: 'light' }), 'light');
   const css = readFileSync(new URL('../retro95.css', import.meta.url), 'utf8');
   assert.match(css, /html\[data-theme="retro95"\]/);
   assert.match(css, /prefers-reduced-motion/);
@@ -42,6 +47,9 @@ test('retro 95 is optional and does not turn on dark mode', () => {
   assert.match(html, /explicit === 'editorial'/);
   assert.match(html, /: 'editorial'/);
   assert.match(html, /classList\.toggle\('editorial'/);
+  assert.match(html, /classList\.toggle\('editorial-dark'/);
+  assert.match(html, /explicit === 'light' \? 'editorial'/);
+  assert.match(html, /classList\.remove\('dark'\)/);
   assert.equal(html.includes("version >= 2 && stored === 'light' ? 'light' : 'dark'"), false);
   assert.equal(html.includes('theme == null'), false);
   assert.match(html, /data-theme', 'retro95'/);
@@ -52,7 +60,9 @@ test('retro 95 is optional and does not turn on dark mode', () => {
   assert.match(editorial, /html\.editorial/);
   assert.match(editorial, /--paper:\s*#eef1f5/);
   assert.match(editorial, /--ink:\s*#13203f/);
-  assert.match(editorial, /--blue:\s*#1b3f94/);
+  assert.match(editorial, /--blue:\s*#1e40af/);
+  assert.match(editorial, /html\.editorial-dark/);
+  assert.match(editorial, /--paper:\s*#101828/);
   assert.match(editorial, /--red:\s*#c8102e/);
   assert.match(editorial, /Bricolage Grotesque/);
   assert.match(editorial, /Atkinson Hyperlegible/);
@@ -68,6 +78,8 @@ test('retro 95 is optional and does not turn on dark mode', () => {
   assert.match(sound, /padding:\s*16px/);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /className="sound-box"/);
+  assert.match(app, /if \(retro\)/);
+  assert.match(app, /bg-green-700 hover:bg-green-800/);
   assert.match(app, /data-audio="play"/);
   assert.match(app, /data-audio="slower"/);
   assert.match(app, /data-audio="stop"/);
@@ -76,7 +88,12 @@ test('retro 95 is optional and does not turn on dark mode', () => {
   assert.match(readFileSync(new URL('../components/SoundBox.tsx', import.meta.url), 'utf8'), /elapsedMs > 0 \? 'Paused'/);
   assert.match(readFileSync(new URL('../components/DailyChallengePage.tsx', import.meta.url), 'utf8'), /<ClipPlayer/);
   assert.match(readFileSync(new URL('../components/SharePage.tsx', import.meta.url), 'utf8'), /<ClipPlayer/);
-  assert.match(readFileSync(new URL('../components/ProfilePage.tsx', import.meta.url), 'utf8'), /'editorial', 'Editorial'/);
+  const profile = readFileSync(new URL('../components/ProfilePage.tsx', import.meta.url), 'utf8');
+  assert.match(profile, /'editorial', 'Editorial'/);
+  assert.match(profile, /'dark', 'Dark'/);
+  assert.equal(profile.includes("['light', 'Light']"), false);
+  assert.match(readFileSync(new URL('../components/DailyChallengePage.tsx', import.meta.url), 'utf8'), /retro \? <audio/);
+  assert.match(readFileSync(new URL('../components/SharePage.tsx', import.meta.url), 'utf8'), /audioUrl && retro/);
   assert.match(readFileSync(new URL('../components/PixelIcon.tsx', import.meta.url), 'utf8'), /headphones/);
   assert.equal(css.includes('html:not([data-theme'), false);
 });

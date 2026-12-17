@@ -21,7 +21,7 @@ function ReviewLink() {
     }
     setLang(readHelpLang(window.location.search, stored));
     const root = document.documentElement;
-    const sync = () => setDark(root.classList.contains('dark'));
+    const sync = () => setDark(root.classList.contains('editorial-dark'));
     sync();
     const observer = new MutationObserver(sync);
     observer.observe(root, { attributes: true, attributeFilter: ['class'] });

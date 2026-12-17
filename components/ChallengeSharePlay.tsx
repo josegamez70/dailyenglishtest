@@ -15,6 +15,7 @@ import { recordScoredLesson } from '../legendsRecord';
 import { saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
 import { ClipPlayer } from './SoundBox';
+import { useRetroTheme } from '../retroTheme';
 
 type Step = {
   part: 'reading' | 'listening' | 'grammar';
@@ -135,6 +136,7 @@ function partLabel(part: Step['part']): string {
 
 /** A shared daily challenge. It never starts or submits an official attempt. */
 export function ChallengeSharePlay({ card }: { card: ShareCard }) {
+  const retro = useRetroTheme();
   const day = String(card.lesson.day ?? '');
   const level = String(card.lesson.level ?? '');
   const open = challengeShareOpen(day);
@@ -306,7 +308,7 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
           )}
           {step.part === 'listening' && (
             <>
-              {audioUrl ? (
+              {audioUrl && !retro ? (
                 <ClipPlayer
                   src={audioUrl}
                   note={audioNote}
@@ -314,6 +316,19 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
                   transcriptOpen={transcriptOpen}
                   onToggleTranscript={heard ? () => setTranscriptOpen((value) => !value) : undefined}
                 />
+              ) : audioUrl ? (
+                <>
+                  <audio className="mt-3 w-full" controls src={audioUrl} />
+                  {audioNote ? <p className="mt-2 text-base">{audioNote}</p> : null}
+                  {heard && (
+                    <>
+                      <button type="button" aria-expanded={transcriptOpen} onClick={() => setTranscriptOpen((value) => !value)} className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900">
+                        {transcriptOpen ? 'Hide transcript' : 'Show transcript'}
+                      </button>
+                      {transcriptOpen && <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{heard}</p>}
+                    </>
+                  )}
+                </>
               ) : (
                 <>
                   {audioNote ? <p className="mt-2 text-base">{audioNote}</p> : null}
