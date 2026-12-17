@@ -232,7 +232,6 @@ export function ClipPlayer({
       </div>
       {note ? <p className="sound-note" role="status">{note}</p> : null}
       {error ? <p className="sound-note" role="alert">{error}</p> : null}
-      {transcriptOpen && transcript ? <p className="sound-transcript">{transcript}</p> : null}
     </div>
   );
 }

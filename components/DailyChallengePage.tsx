@@ -176,6 +176,7 @@ export function DailyChallengePage({
   const [saving, setSaving] = useState(false);
   const [localResult, setLocalResult] = useState<PreviewPack['result'] | null>(preview?.result ?? null);
   const [wordsOpen, setWordsOpen] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
   const vocabState = useSyncExternalStore(subscribeVocabulary, getVocabularyState, getVocabularyState);
   const [ranking, setRanking] = useState<ChallengeEntry[]>(preview?.ranking ?? []);
   const [rankingMissing, setRankingMissing] = useState(false);
@@ -325,6 +326,11 @@ export function DailyChallengePage({
   const reading = pack.reading;
   const listening = pack.listening;
   const grammar = pack.grammar;
+  const listeningText = (listening?.story?.trim()
+    || (listening?.dialogue ?? [])
+      .map((turn) => [turn.speaker, turn.line].filter(Boolean).join(': '))
+      .filter(Boolean)
+      .join('\n\n')) ?? '';
   if (!reading || !listening || !grammar) {
     return (
       <div className="challenge-flow">
@@ -552,9 +558,29 @@ export function DailyChallengePage({
           <h2 className="text-xl font-bold">{listening.title}</h2>
           <p className="mt-1 text-sm">{listening.topic}</p>
           {listening.audioUrl ? (
-            retro ? <audio className="mt-3 w-full" controls src={listening.audioUrl} /> : <ClipPlayer src={listening.audioUrl} />
+            retro ? <audio className="mt-3 w-full" controls src={listening.audioUrl} /> : (
+              <ClipPlayer
+                src={listening.audioUrl}
+                transcript={listeningText}
+                transcriptOpen={transcriptOpen}
+                onToggleTranscript={listeningText ? () => setTranscriptOpen((open) => !open) : undefined}
+              />
+            )
           ) : (
             <p className="mt-3 text-base">The audio is not ready.</p>
+          )}
+          {retro && listeningText && (
+            <button
+              type="button"
+              aria-expanded={transcriptOpen}
+              onClick={() => setTranscriptOpen((open) => !open)}
+              className="mt-3 min-h-11 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900"
+            >
+              {transcriptOpen ? 'Hide transcript' : 'Show transcript'}
+            </button>
+          )}
+          {transcriptOpen && listeningText && (
+            <p className="mt-3 whitespace-pre-wrap text-base">{listeningText}</p>
           )}
           {listening.quiz.map((item, index) => (
             <fieldset key={item.question} className="mt-4">
