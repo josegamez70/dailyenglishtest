@@ -356,3 +356,35 @@ html.editorial-dark .menu-drawer .menu-link {
 html.editorial-dark .menu-drawer .menu-signout {
   border-top-color: var(--rule);
 }
+
+/* Progress date pills: the light slate chip was inheriting light ink. */
+html.editorial-dark .progress-kind {
+  background-color: #0f172a !important;
+  color: #eef1f5 !important;
+}
+
+/* Saved lesson type badges: the light-theme hues fail on the navy card. */
+html.editorial-dark .saved-kind-audio {
+  color: #e9d5ff !important;
+  border-color: #d8b4fe !important;
+}
+
+html.editorial-dark .saved-kind-grammar {
+  color: #a7f3d0 !important;
+  border-color: #6ee7b7 !important;
+}
+
+html.editorial-dark .saved-kind-reading {
+  color: #99f6e4 !important;
+  border-color: #5eead4 !important;
+}
+
+html.editorial-dark .saved-kind-task {
+  color: #fde68a !important;
+  border-color: #fcd34d !important;
+}
+
+html.editorial-dark .saved-kind-level {
+  color: #bfdbfe !important;
+  border-color: #93c5fd !important;
+}
