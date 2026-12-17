@@ -388,3 +388,125 @@ html.editorial-dark .saved-kind-level {
   color: #bfdbfe !important;
   border-color: #93c5fd !important;
 }
+
+/* Answer and feedback tints stay pale unless remapped. Light ink on those tints disappears. */
+html.editorial-dark .bg-green-50,
+html.editorial-dark .bg-green-100,
+html.editorial-dark .bg-emerald-50,
+html.editorial-dark .bg-emerald-100,
+html.dark .bg-green-50,
+html.dark .bg-green-100,
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-100 {
+  background-color: #0f2e22 !important;
+  color: #eef1f5 !important;
+  border-color: #34d399 !important;
+}
+
+html.editorial-dark .bg-red-50,
+html.editorial-dark .bg-red-100,
+html.editorial-dark .bg-rose-50,
+html.editorial-dark .bg-rose-100,
+html.dark .bg-red-50,
+html.dark .bg-red-100,
+html.dark .bg-rose-50,
+html.dark .bg-rose-100 {
+  background-color: #33151b !important;
+  color: #fff1f2 !important;
+  border-color: #fb7185 !important;
+}
+
+html.editorial-dark .bg-amber-50,
+html.editorial-dark .bg-yellow-50,
+html.dark .bg-amber-50,
+html.dark .bg-yellow-50 {
+  background-color: #3a3018 !important;
+  color: #fff4d6 !important;
+  border-color: #fcd34d !important;
+}
+
+html.editorial-dark .bg-blue-50,
+html.editorial-dark .bg-sky-50,
+html.editorial-dark .bg-indigo-50,
+html.editorial-dark .bg-violet-50,
+html.dark .bg-blue-50,
+html.dark .bg-sky-50,
+html.dark .bg-indigo-50,
+html.dark .bg-violet-50 {
+  background-color: #1e1b4b !important;
+  color: #e0e7ff !important;
+  border-color: #93c5fd !important;
+}
+
+html.editorial-dark .bg-teal-50,
+html.editorial-dark .bg-teal-100,
+html.dark .bg-teal-50,
+html.dark .bg-teal-100 {
+  background-color: #042f2e !important;
+  color: #ccfbf1 !important;
+  border-color: #5eead4 !important;
+}
+
+html.editorial-dark .bg-gray-50,
+html.dark .bg-gray-50 {
+  background-color: var(--card) !important;
+  color: var(--ink) !important;
+}
+
+html.editorial-dark .bg-green-50 *,
+html.editorial-dark .bg-green-100 *,
+html.editorial-dark .bg-emerald-50 *,
+html.editorial-dark .bg-emerald-100 *,
+html.dark .bg-green-50 *,
+html.dark .bg-green-100 *,
+html.dark .bg-emerald-50 *,
+html.dark .bg-emerald-100 * {
+  color: #eef1f5 !important;
+}
+
+html.editorial-dark .bg-red-50 *,
+html.editorial-dark .bg-red-100 *,
+html.editorial-dark .bg-rose-50 *,
+html.editorial-dark .bg-rose-100 *,
+html.dark .bg-red-50 *,
+html.dark .bg-red-100 *,
+html.dark .bg-rose-50 *,
+html.dark .bg-rose-100 * {
+  color: #fff1f2 !important;
+}
+
+html.editorial-dark .bg-green-50 button,
+html.editorial-dark .bg-green-100 button,
+html.editorial-dark .bg-emerald-50 button,
+html.editorial-dark .bg-emerald-100 button,
+html.editorial-dark .bg-red-50 button,
+html.editorial-dark .bg-red-100 button,
+html.editorial-dark .bg-rose-50 button,
+html.editorial-dark .bg-rose-100 button,
+html.dark .bg-green-50 button,
+html.dark .bg-green-100 button,
+html.dark .bg-emerald-50 button,
+html.dark .bg-emerald-100 button,
+html.dark .bg-red-50 button,
+html.dark .bg-red-100 button,
+html.dark .bg-rose-50 button,
+html.dark .bg-rose-100 button {
+  background-color: #101828 !important;
+  color: #eef1f5 !important;
+  border-color: #d3d9e3 !important;
+}
+
+html.editorial-dark .why-es,
+html.dark .why-es {
+  background-color: #101828 !important;
+  color: #eef1f5 !important;
+  border-color: #d3d9e3 !important;
+}
+
+html.editorial-dark .hover\:bg-slate-100:hover,
+html.editorial-dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-50:hover {
+  background-color: var(--paper-2) !important;
+  color: var(--ink) !important;
+}
