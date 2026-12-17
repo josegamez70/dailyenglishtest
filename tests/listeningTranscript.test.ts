@@ -36,3 +36,21 @@ test('listening transcript uses the reading story classes and sits outside the p
   assert.equal(sharedChallenge.split(passage).length >= 3, true);
   assert.match(sharedChallenge, /<audio className="mt-3 w-full" controls/);
 });
+
+test('listening player buttons use semantic colors outside Retro 95', () => {
+  const sound = read('../soundBox.css');
+  assert.match(sound, /data-audio="play"[\s\S]*background-color:\s*#15803d/);
+  assert.match(sound, /data-audio="pause"[\s\S]*background-color:\s*#b45309/);
+  assert.match(sound, /data-audio="stop"[\s\S]*background-color:\s*#dc2626/);
+  assert.match(sound, /data-audio="slower"\]\[aria-pressed="true"\][\s\S]*background-color:\s*#92400e/);
+  assert.match(sound, /data-audio="transcript"[\s\S]*background-color:\s*#eef1f5[\s\S]*color:\s*#13203f/);
+  assert.match(sound, /html:not\(\[data-theme="retro95"\]\)/);
+  const retro = read('../retro95.css');
+  assert.match(retro, /button\[data-audio="play"\][\s\S]*#008000/);
+  assert.match(retro, /button\[data-audio="slower"\][\s\S]*#008080/);
+  assert.match(retro, /button\[data-audio="stop"\][\s\S]*#c00000/);
+  assert.match(retro, /button\[data-audio="transcript"\][\s\S]*#ffff00/);
+  const app = read('../App.tsx');
+  assert.match(app, /data-audio=\{isPaused \? 'play' : 'pause'\}/);
+  assert.match(app, /bg-green-700 hover:bg-green-800/);
+});

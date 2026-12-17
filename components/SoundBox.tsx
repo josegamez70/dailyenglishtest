@@ -97,7 +97,7 @@ export function SoundPlayButton({
 }) {
   const label = mode === 'pause' ? 'Pause' : mode === 'resume' ? 'Resume' : 'Play';
   return (
-    <button type="button" className="sound-play" aria-label={label} onClick={onClick}>
+    <button type="button" className="sound-play" data-audio={mode === 'pause' ? 'pause' : 'play'} aria-label={label} onClick={onClick}>
       {mode === 'pause' ? <PauseIcon /> : <PlayIcon />}
     </button>
   );

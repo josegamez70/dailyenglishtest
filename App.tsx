@@ -1745,6 +1745,7 @@ const App: React.FC = () => {
             onClick={isPaused ? resumePlayback : pausePlayback}
             aria-pressed={isPaused}
             className="sound-pill"
+            data-audio={isPaused ? 'play' : 'pause'}
           >
             {isPaused ? 'Resume' : 'Pause'}
           </button>

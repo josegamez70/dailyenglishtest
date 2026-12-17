@@ -25,19 +25,16 @@
   width: 58px;
   height: 58px;
   min-width: 58px;
+  min-height: 44px;
   border: 0;
   border-radius: 999px;
-  background: #eef1f5;
-  color: #13203f;
+  background: #15803d;
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   box-shadow: none;
-}
-
-.sound-play:hover {
-  background: #fff;
 }
 
 .sound-play:active:not(:disabled) {
@@ -98,22 +95,82 @@
 
 .sound-pill {
   min-height: 44px;
-  border: 1.5px solid rgba(238, 241, 245, 0.28);
+  border: 1.5px solid transparent;
   border-radius: 10px;
-  background: transparent;
-  color: #eef1f5;
+  background: #15803d;
+  color: #ffffff;
   padding: 8px 12px;
   font-weight: 700;
 }
 
-.sound-pill[aria-pressed="true"] {
-  background: #eef1f5;
-  color: #13203f;
+html:not([data-theme="retro95"]) .sound-box .sound-play[data-audio="play"],
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="play"] {
+  background-color: #15803d;
+  color: #ffffff;
+  border-color: #166534;
 }
 
-.sound-pill:disabled {
+html:not([data-theme="retro95"]) .sound-box .sound-play[data-audio="play"]:hover,
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="play"]:hover:not(:disabled) {
+  background-color: #166534;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-play[data-audio="pause"],
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="pause"] {
+  background-color: #b45309;
+  color: #ffffff;
+  border-color: #92400e;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-play[data-audio="pause"]:hover,
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="pause"]:hover:not(:disabled) {
+  background-color: #92400e;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="stop"] {
+  background-color: #dc2626;
+  color: #ffffff;
+  border-color: #b91c1c;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="stop"]:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="slower"] {
+  background-color: #b45309;
+  color: #ffffff;
+  border-color: #92400e;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="slower"]:hover:not(:disabled) {
+  background-color: #92400e;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="slower"][aria-pressed="true"] {
+  background-color: #92400e;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="transcript"] {
+  background-color: #eef1f5;
+  color: #13203f;
+  border-color: #d3d9e3;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="transcript"]:hover,
+html:not([data-theme="retro95"]) .sound-box .sound-pill[data-audio="transcript"][aria-pressed="true"] {
+  background-color: #ffffff;
+  color: #13203f;
+  border-color: #13203f;
+}
+
+html:not([data-theme="retro95"]) .sound-box .sound-pill:disabled {
   cursor: wait;
-  opacity: 0.7;
+  background-color: #64748b;
+  color: #ffffff;
+  border-color: #64748b;
 }
 
 .sound-note {
@@ -129,12 +186,6 @@ html.editorial-dark .sound-box .sound-times {
   color: #e6e9f4 !important;
 }
 
-html.editorial .sound-box .sound-play,
-html.editorial .sound-box .sound-pill[aria-pressed="true"],
-html.editorial-dark .sound-box .sound-play,
-html.editorial-dark .sound-box .sound-pill[aria-pressed="true"] {
-  color: #13203f !important;
-}
 
 html[data-theme="retro95"] .sound-box {
   background: #c0c0c0 !important;
