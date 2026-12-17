@@ -31,6 +31,7 @@ import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, taskPackIdFrom
 import { AppShell, type ShellItem } from './components/AppShell';
 import { BackButton } from './components/BackButton';
 import { ProfilePage, type ThemeChoice } from './components/ProfilePage';
+import { SoundPlayButton, SoundWave } from './components/SoundBox';
 import { RetroLegendsPanel } from './components/RetroLegends';
 import { RetroWindow } from './components/RetroWindow';
 import { PixelArt } from './components/PixelArt';
@@ -111,13 +112,6 @@ function nextDialogueSpeakers() {
     /* ignore blocked storage */
   }
   return speakers;
-}
-
-function formatClock(ms: number): string {
-  const totalSeconds = Math.max(0, Math.round(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
 function speechTiming(rate: number) {
@@ -329,6 +323,7 @@ const App: React.FC = () => {
     if (import.meta.env.DEV && (path.startsWith('/legends-preview') || path.startsWith('/challenge-preview') || path.startsWith('/vocabulary-preview') || path.startsWith('/selector-preview'))) return;
     const dark = isDarkTheme(themeChoice, window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.classList.toggle('editorial', themeChoice === 'editorial');
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     if (themeChoice === 'retro95') document.documentElement.setAttribute('data-theme', 'retro95');
     else document.documentElement.removeAttribute('data-theme');
@@ -1366,6 +1361,21 @@ const App: React.FC = () => {
     setIsSpeaking(false);
   }, []);
 
+  const seekPlayback = useCallback((fraction: number) => {
+    const audio = audioRef.current;
+    const duration = durationMsRef.current;
+    if (!audio || !duration || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    const next = Math.max(0, Math.min(duration, fraction * duration));
+    try {
+      audio.currentTime = next / 1000;
+    } catch {
+      return;
+    }
+    elapsedMsRef.current = next;
+    setElapsedMs(next);
+    playbackStartRef.current = Date.now() - next;
+  }, []);
+
   const resumePlayback = useCallback(() => {
     if (!pausedRef.current) return;
     if (pauseModeRef.current === 'audio' && audioRef.current && lessonAudioUrlRef.current) {
@@ -1575,16 +1585,48 @@ const App: React.FC = () => {
   };
 
   const renderListeningControls = () => {
+    const audioKnown = Boolean(audioRef.current && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0);
+    const playMode = isSpeaking ? 'pause' : isPaused ? 'resume' : 'play';
+    const status = isPaused
+      ? 'Paused'
+      : isSpeaking
+        ? playbackRate != null && playbackRate < 1
+          ? 'Playing slower'
+          : 'Playing'
+        : durationMs > 0 && elapsedMs >= durationMs
+          ? 'Finished'
+          : 'Ready';
     return (
-    <div className="mt-6">
-      <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 justify-center">
+    <div className="sound-box">
+      <div className="sound-main">
+        <SoundPlayButton
+          mode={playMode}
+          onClick={() => {
+            if (isSpeaking) pausePlayback();
+            else if (isPaused) resumePlayback();
+            else {
+              playModeRef.current = 'normal';
+              playSpeak(speedRef.current);
+            }
+          }}
+        />
+        <SoundWave
+          progress={durationMs ? elapsedMs / durationMs : 0}
+          elapsedMs={elapsedMs}
+          durationMs={durationMs}
+          canSeek={audioKnown}
+          onSeek={seekPlayback}
+          status={status}
+        />
+      </div>
+      <div className="sound-pills">
         <button
           type="button"
           onClick={() => {
             playModeRef.current = 'normal';
             playSpeak(speedRef.current);
           }}
-          className="bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-6 rounded-lg text-lg"
+          className="sound-pill"
           data-audio="play"
         >
           Play
@@ -1593,20 +1635,26 @@ const App: React.FC = () => {
           type="button"
           onClick={() => { void playSlower(); }}
           disabled={slowPreparing}
-          className="bg-teal-700 hover:bg-teal-800 disabled:cursor-wait disabled:opacity-70 text-white font-bold py-3 px-6 rounded-lg text-lg"
+          className="sound-pill"
           data-audio="slower"
+          aria-pressed={playbackRate != null && playbackRate < 1}
         >
           {slowPreparing ? 'Preparing...' : 'Slower'}
         </button>
-        {slowPreparing && (
-          <p className="w-full text-center text-base font-semibold text-slate-900 dark:text-slate-50" role="status">
-            Preparing slower audio...
-          </p>
+        {(isSpeaking || isPaused) && (
+          <button
+            type="button"
+            onClick={isPaused ? resumePlayback : pausePlayback}
+            aria-pressed={isPaused}
+            className="sound-pill"
+          >
+            {isPaused ? 'Resume' : 'Pause'}
+          </button>
         )}
         <button
           type="button"
           onClick={stopSpeaking}
-          className="bg-red-700 hover:bg-red-800 text-white font-bold py-3 px-6 rounded-lg text-lg"
+          className="sound-pill"
           data-audio="stop"
         >
           Stop
@@ -1614,54 +1662,19 @@ const App: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowTranscript(!showTranscript)}
-          className="bg-amber-200 hover:bg-amber-300 text-slate-900 border-2 border-amber-700 font-bold py-3 px-6 rounded-lg text-lg dark:bg-amber-300 dark:text-slate-900 dark:border-amber-200"
+          className="sound-pill"
           data-audio="transcript"
+          aria-pressed={showTranscript}
+          aria-expanded={showTranscript}
         >
           {showTranscript ? 'Hide Transcript' : 'Show Transcript'}
         </button>
       </div>
-      {durationMs > 0 && (
-        <div className="mt-4 max-w-lg mx-auto flex w-full flex-col gap-3 sm:flex-row sm:items-center">
-          {(isSpeaking || isPaused) && (
-            <button
-              type="button"
-              onClick={isPaused ? resumePlayback : pausePlayback}
-              aria-pressed={isPaused}
-              className="shrink-0 bg-violet-700 hover:bg-violet-800 text-white font-bold py-3 px-5 rounded-lg text-lg"
-            >
-              {isPaused ? 'Resume' : 'Pause'}
-            </button>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="flex justify-between gap-3 text-base font-medium text-slate-900 dark:text-slate-50 mb-1">
-              <span>{formatClock(elapsedMs)}</span>
-              <span data-audio-state={isPaused ? 'paused' : isSpeaking ? 'playing' : 'finished'}>
-                {isPaused
-                  ? 'Paused'
-                  : isSpeaking
-                    ? playbackRate != null && playbackRate < 1
-                      ? 'Playing slower'
-                      : 'Playing'
-                    : 'Finished'}
-              </span>
-              <span>{formatClock(durationMs)}</span>
-            </div>
-            <div
-              className="h-3 w-full rounded-full bg-slate-300 dark:bg-slate-600 overflow-hidden"
-              role="progressbar"
-              aria-label="Audio progress"
-              aria-valuemin={0}
-              aria-valuemax={Math.round(durationMs)}
-              aria-valuenow={Math.round(Math.min(durationMs, elapsedMs))}
-            >
-              <div
-                className="h-full bg-blue-700"
-                style={{ width: `${durationMs ? Math.min(100, (elapsedMs / durationMs) * 100) : 0}%` }}
-              />
-            </div>
-          </div>
-        </div>
+      {slowPreparing && (
+        <p className="sound-note" role="status">Preparing slower audio...</p>
       )}
+      <span className="sr-only" data-audio-state={isPaused ? 'paused' : isSpeaking ? 'playing' : durationMs > 0 ? 'finished' : 'ready'} />
+      {showTranscript && <div className="sound-transcript">{renderTranscriptText()}</div>}
     </div>
     );
   };
@@ -1750,8 +1763,6 @@ const App: React.FC = () => {
             />
           )
         )}
-
-        {practiceType === 'listening' && renderTranscriptText()}
 
         {vocabulary.length > 0 && (
           <details
@@ -2152,10 +2163,7 @@ const App: React.FC = () => {
                 You are on question {currentQuestionIndex + 1} of {quiz.length}. Your answers are saved.
               </p>
               {practiceType === 'listening' ? (
-                <>
-                  {renderListeningControls()}
-                  {renderTranscriptText()}
-                </>
+                renderListeningControls()
               ) : (
                 contentFormat === 'dialogue' && parseDialogue(story).length > 0 ? (
                   renderDialogueLines(false)
