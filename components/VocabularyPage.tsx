@@ -285,7 +285,7 @@ function Flashcards({
                   event.stopPropagation();
                   void revealSpanish();
                 }}
-                className="mt-4 w-full rounded-lg border-2 border-slate-900 py-2 text-base font-bold dark:border-slate-100"
+                className="why-es mt-4 w-full rounded-lg border-2 border-slate-900 py-2 text-base font-bold dark:border-slate-100"
               >
                 {spanishOpen ? 'Hide Spanish' : 'Ver en español'}
               </button>
