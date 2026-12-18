@@ -185,10 +185,10 @@ test('a share link carries the exercise, the score, and the @, and nothing priva
   assert.match(recipient, /recordScoredLesson/);
   assert.match(recipient, /Save lesson/);
   assert.match(recipient, /This score is not saved/);
-  assert.equal(recipient.match(/For more practice, go to dailyenglishtest\.es/g)?.length, 1);
+  assert.equal(recipient.match(/<ShareCreateCta \/>/g)?.length, 1);
   assert.equal(recipient.includes('DET.es'), false);
-  assert.ok(recipient.indexOf('You scored') < recipient.indexOf('For more practice, go to dailyenglishtest.es'));
-  assert.ok(recipient.indexOf('Your answer') < recipient.indexOf('For more practice, go to dailyenglishtest.es'));
+  assert.ok(recipient.indexOf('You scored') < recipient.indexOf('<ShareCreateCta />'));
+  assert.ok(recipient.indexOf('Your answer') < recipient.indexOf('<ShareCreateCta />'));
   assert.match(recipient, /share-option/);
   assert.match(recipient, /aria-pressed=\{picked \|\| chosen\}/);
   assert.match(recipient, /https:\/\/dailyenglishtest\.es/);

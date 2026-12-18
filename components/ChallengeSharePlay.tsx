@@ -18,6 +18,8 @@ import { ClipPlayer } from './SoundBox';
 import { AnswerFeedback } from './AnswerFeedback';
 import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { useRetroTheme } from '../retroTheme';
+import { shareLevelBadge, shareMissDrafts, stashShareWords } from '../shareGuest';
+import { ShareCreateCta, ShareGuestOffer, ShareLevelBadge } from './ShareConvert';
 
 type Step = {
   part: 'reading' | 'listening' | 'grammar';
@@ -273,6 +275,19 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
   const locked = answers.length === index + 1;
   const score = steps.filter((item, place) => shareAnswerMatches(item, answers[place] ?? '')).length;
   const yours = Math.round((score / steps.length) * 100);
+  const missedWords = shareMissDrafts(steps.map((item, place) => ({
+    correct: shareAnswerMatches(item, answers[place] ?? ''),
+    keyword: item.keyword,
+    answer: item.answer,
+    explanation: item.explanation,
+    prompt: item.prompt,
+    sourceType: item.part === 'reading' || item.part === 'listening' ? item.part : '',
+  })), {
+    sourceType: '',
+    lessonTitle: 'Daily challenge',
+    topic: '',
+    level: typeof card.lesson.level === 'string' ? card.lesson.level : '',
+  });
   const begin = () => {
     if (attemptStart.current == null) attemptStart.current = Date.now();
     setStarted(true);
@@ -289,7 +304,10 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
     <main className="mx-auto min-h-screen max-w-xl px-4 py-6">
       <ShareFunnel authReady={authKnown} started={started} finished={finished} score={yours} signedIn={signedIn} />
       <a href="https://dailyenglishtest.es" className="text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
-      <h1 className="mt-2 text-2xl font-bold">Daily challenge</h1>
+      <div className="mt-2 flex items-start gap-3">
+        <h1 className="min-w-0 flex-1 text-2xl font-bold leading-tight">Daily challenge</h1>
+        <ShareLevelBadge label={shareLevelBadge(card.lesson.level)} />
+      </div>
       <p className="mt-1 text-base">{level} · {day}</p>
       <p className="mt-3 text-lg font-semibold">{note}</p>
       {!signedIn && <p className="mt-2 text-base">You can do this exercise without an account. Your score stays on this device.</p>}
@@ -427,12 +445,19 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
           {signedIn ? (
             <p className="mt-2 text-base">{progressNote ?? 'Saving your score...'}</p>
           ) : (
+            <>
             <p className="mt-2 text-base">This score is not saved, and it is not added to a scoreboard.</p>
+            <ShareGuestOffer
+              missed={missedWords}
+              onSave={() => {
+                stashShareWords(missedWords);
+                window.location.assign('/#sign-in');
+              }}
+            />
+            </>
           )}
           <p className="mt-2 text-base">This is not your daily attempt. Playing this link does not add a second score for today.</p>
-          <a href="/" className="mt-4 block w-full whitespace-normal break-words rounded-lg bg-blue-700 px-4 py-3 text-center text-lg font-bold leading-snug text-white">
-            For more practice, go to dailyenglishtest.es
-          </a>
+          <ShareCreateCta />
         </section>
       )}
     </main>

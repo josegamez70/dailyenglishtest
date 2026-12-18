@@ -22,6 +22,8 @@ import { ClipPlayer } from './SoundBox';
 import { AnswerFeedback } from './AnswerFeedback';
 import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { useRetroTheme } from '../retroTheme';
+import { shareLevelBadge, shareMissDrafts, stashShareWords } from '../shareGuest';
+import { ShareCreateCta, ShareGuestOffer, ShareLevelBadge } from './ShareConvert';
 import type { GrammarItem } from '../grammarSet';
 
 type Step = {
@@ -32,6 +34,7 @@ type Step = {
   order: boolean;
   typed?: boolean;
   keyword?: string;
+  term?: string;
   matchLeft?: string[];
   grammar?: GrammarItem;
 };
@@ -49,6 +52,7 @@ function stepsFrom(card: ShareCard): Step[] {
       answer: String(item.answer ?? ''),
       explanation: String(item.explanation ?? ''),
       order: false,
+      term: String(item.term ?? ''),
     }));
   }
   if (card.mode === 'grammar' && Array.isArray(lesson.items)) {
@@ -294,6 +298,19 @@ export function SharePage({ id = '' }: { id?: string }) {
   if (!showPassage) beginAttempt();
   const score = steps.filter((item, place) => shareAnswerMatches(item, answers[place] ?? '')).length;
   const yours = steps.length ? Math.round((score / steps.length) * 100) : 0;
+  const missedWords = shareMissDrafts(steps.map((item, place) => ({
+    correct: shareAnswerMatches(item, answers[place] ?? ''),
+    term: item.term,
+    keyword: item.keyword,
+    answer: item.answer,
+    explanation: item.explanation,
+    prompt: item.prompt,
+  })), {
+    sourceType: card.mode === 'reading' || card.mode === 'listening' ? card.mode : '',
+    lessonTitle: card.title,
+    topic: typeof card.lesson.topic === 'string' ? card.lesson.topic : '',
+    level: typeof card.lesson.level === 'string' ? card.lesson.level : '',
+  });
 
   const choose = (option: string) => {
     if (!step.order) {
@@ -312,7 +329,10 @@ export function SharePage({ id = '' }: { id?: string }) {
     <main className="mx-auto min-h-screen max-w-xl px-4 py-6">
       <ShareFunnel authReady={authKnown} started={showPassage ? started : answers.length > 0} finished={finished} score={yours} signedIn={signedIn} />
       <a href="https://dailyenglishtest.es" className="text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
-      <h1 className="mt-2 text-2xl font-bold">{card.title}</h1>
+      <div className="mt-2 flex items-start gap-3">
+        <h1 className="min-w-0 flex-1 text-2xl font-bold leading-tight">{card.title}</h1>
+        <ShareLevelBadge label={shareLevelBadge(card.lesson.level)} />
+      </div>
       <p className="mt-3 text-lg font-semibold">{challenge}</p>
       {!signedIn && <p className="mt-2 text-base">You can do this exercise without an account. Your score stays on this device.</p>}
       {!finished && card.mode === 'listening' && audioUrl && retro && (
@@ -502,11 +522,18 @@ export function SharePage({ id = '' }: { id?: string }) {
               {lessonNote && <p className="mt-2 text-base">{lessonNote}</p>}
             </>
           ) : (
+            <>
             <p className="mt-2 text-base">This score is not saved, and it is not added to a scoreboard.</p>
+            <ShareGuestOffer
+              missed={missedWords}
+              onSave={() => {
+                stashShareWords(missedWords);
+                window.location.assign('/#sign-in');
+              }}
+            />
+            </>
           )}
-          <a href="/" className="mt-4 block w-full whitespace-normal break-words rounded-lg bg-blue-700 px-4 py-3 text-center text-lg font-bold leading-snug text-white">
-            For more practice, go to dailyenglishtest.es
-          </a>
+          <ShareCreateCta />
         </section>
       )}
     </main>
