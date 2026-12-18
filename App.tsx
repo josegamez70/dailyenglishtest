@@ -24,6 +24,7 @@ import { generateStoryAndQuiz, listeningSlowAudio, loadCustomTopicAllowance, ref
 import { FREE_LESSON_LIMIT, getSupabase, planStatusText, signOut, useAccount } from './auth';
 import { captureSignupSource } from './signupSource';
 import { saveSignupSource } from './signupSourceSave';
+import { saveStashedShareWords } from './shareGuestSave';
 import { FreeLimitNotice } from './components/FreeLimitNotice';
 import { freeAccountBlocked } from './freeLessons';
 import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, taskPackIdFromPath } from './returnPath';
@@ -206,6 +207,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (!account.signedIn || !account.profileLoaded) return;
     void saveSignupSource();
+    void saveStashedShareWords();
   }, [account.signedIn, account.profileLoaded]);
   const [view, setView] = useState<AppView>('config');
   const [signInOpen, setSignInOpen] = useState(false);

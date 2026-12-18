@@ -1,0 +1,126 @@
+.share-level {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: #1e3a8a;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.share-create,
+.share-offer-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3.25rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.share-create:hover,
+.share-offer-action:hover {
+  background: #1e40af;
+}
+
+.share-offer {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 2px solid #1e3a8a;
+  border-radius: 0.9rem;
+  background: #eef2ff;
+  color: #172033;
+}
+
+.share-offer-copy {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.share-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-chips li {
+  max-width: 100%;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #172033;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+html.editorial-dark .share-level {
+  background: #c7d2fe;
+  color: #1e1b4b;
+}
+
+html.editorial-dark .share-offer {
+  border-color: #c7d2fe;
+  background: #1e1b4b;
+  color: #eef1f5;
+}
+
+html.editorial-dark .share-chips li {
+  background: #18243d;
+  color: #eef1f5;
+}
+
+html[data-theme="retro95"] .share-level {
+  border-radius: 0;
+  border: 2px solid #fff;
+  border-right-color: #404040;
+  border-bottom-color: #404040;
+  background: #000080;
+  color: #fff;
+}
+
+html[data-theme="retro95"] .share-create,
+html[data-theme="retro95"] button.share-offer-action {
+  border-radius: 0 !important;
+  background: #000080 !important;
+  color: #fff !important;
+  border: 2px solid #fff !important;
+  border-right-color: #404040 !important;
+  border-bottom-color: #404040 !important;
+}
+
+html[data-theme="retro95"] .share-offer {
+  border-radius: 0;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+}
+
+html[data-theme="retro95"] .share-chips li {
+  border-radius: 0;
+  border: 2px solid #000;
+  background: #ffff00;
+  color: #000;
+}

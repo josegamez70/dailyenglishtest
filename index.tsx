@@ -8,6 +8,7 @@ import './phase2.css';
 import './editorial.css';
 import './soundBox.css';
 import './answerFeedback.css';
+import './shareConvert.css';
 
 const analyticsToken = import.meta.env.VITE_CF_ANALYTICS_TOKEN;
 if (analyticsToken) {

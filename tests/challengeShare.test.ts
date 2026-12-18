@@ -135,7 +135,7 @@ test('the share screen is on the result, and a shared play is not a second offic
   const play = readFileSync(new URL('../components/ChallengeSharePlay.tsx', import.meta.url), 'utf8');
   assert.match(play, /This challenge has ended/);
   assert.match(play, /Open today's challenge/);
-  assert.match(play, /For more practice, go to dailyenglishtest\.es/);
+  assert.match(play, /<ShareCreateCta \/>/);
   assert.match(play, /share-option/);
   assert.match(play, /aria-pressed=\{picked \|\| chosen\}/);
   assert.equal(play.includes('setTranscriptOpen(false)'), false);

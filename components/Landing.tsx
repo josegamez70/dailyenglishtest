@@ -203,6 +203,9 @@ const motionCss = `
 `;
 
 export function Landing() {
+  useEffect(() => {
+    if (window.location.hash === '#sign-in') focusSignIn();
+  }, []);
   return (
     <main className="w-full max-w-2xl md:max-w-3xl">
       <style>{motionCss}</style>
