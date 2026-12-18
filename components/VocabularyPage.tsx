@@ -3,6 +3,7 @@ import { BackButton } from './BackButton';
 import { buildShareLink } from '../shareChallenge';
 import { ExerciseComplete } from './ExerciseComplete';
 import { SpanishWhy, answerStatus } from './SpanishWhy';
+import { AnswerFeedback } from './AnswerFeedback';
 import { playEffect, primeAudio } from '../effects';
 import { addVocabAnswers } from '../badges';
 import { loadBadgeStats } from '../badgeStats';
@@ -534,38 +535,39 @@ function Quiz({
         ))}
       </div>
       {locked && (
-        <div className={`mt-4 rounded-lg border-2 p-4 ${correct ? 'border-green-700 bg-green-50 dark:border-green-600 dark:bg-green-950' : 'border-red-700 bg-red-50 dark:border-red-600 dark:bg-red-950'}`}>
-          <p className="text-lg font-bold text-slate-900 dark:text-slate-50">{answerStatus(correct)}</p>
+        <AnswerFeedback
+          resetKey={index}
+          correct={correct}
+          verdict={answerStatus(correct)}
+          actionLabel={index + 1 >= questions.length ? 'See result' : 'Next'}
+          onAction={() => {
+            if (index + 1 >= questions.length) {
+              const started = badgeStart.current;
+              if (started) publishBadgeProgress(started, addVocabAnswers(started, questions.length));
+              void recordScoredLesson(
+                'vocabulary',
+                questions.map((item) => `${item.term}\n${item.answer}`),
+                score,
+                questions.length,
+              );
+              setDone(true);
+              return;
+            }
+            setIndex((current) => current + 1);
+            window.scrollTo({ top: 0 });
+          }}
+        >
           {!correct && (
-            <p className="mt-1 text-base text-slate-900 dark:text-slate-50">Correct answer: {question.answer}</p>
+            <p className="mt-1 text-base">Correct answer: {question.answer}</p>
           )}
           {question.explanation && (
-            <p className="mt-3 text-base text-slate-900 dark:text-slate-50">
+            <p className="mt-3 text-base">
               <span className="font-semibold">Why: </span>
               {question.explanation}
             </p>
           )}
           <SpanishWhy text={[answerStatus(correct), !correct ? `The answer is ${question.answer}.` : '', question.explanation].filter(Boolean).join(' ')} />
-          <button
-            type="button"
-            onClick={() => {
-              if (index + 1 >= questions.length) {
-                const started = badgeStart.current;
-                if (started) publishBadgeProgress(started, addVocabAnswers(started, questions.length));
-                void recordScoredLesson(
-                  'vocabulary',
-                  questions.map((item) => `${item.term}\n${item.answer}`),
-                  score,
-                  questions.length,
-                );
-                setDone(true);
-              } else setIndex((current) => current + 1);
-            }}
-            className="mt-4 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white hover:bg-blue-800"
-          >
-            {index + 1 >= questions.length ? 'See result' : 'Next'}
-          </button>
-        </div>
+        </AnswerFeedback>
       )}
     </div>
   );

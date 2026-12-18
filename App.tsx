@@ -49,6 +49,7 @@ import { ExerciseComplete } from './components/ExerciseComplete';
 import { NotFound, PageFallback } from './components/NotFound';
 import { buildShareLink, shareIdFromPath } from './shareChallenge';
 import { SpanishWhy, answerStatus } from './components/SpanishWhy';
+import { AnswerFeedback } from './components/AnswerFeedback';
 import { presentOptions } from './grammarSet';
 import { QuizErrorBoundary, QuizScreen } from './components/QuizErrorBoundary';
 import { WelcomeGuide } from './components/WelcomeGuide';
@@ -713,6 +714,7 @@ const App: React.FC = () => {
   const handleNextQuestion = () => {
     if (currentQuestionIndex < quiz.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
+      window.scrollTo({ top: 0 });
       return;
     }
     if (finishing) return;
@@ -1988,28 +1990,21 @@ const App: React.FC = () => {
             })}
           </div>
           {userAnswers[currentQuestionIndex] && (
-            <div className="mt-4 rounded-lg border-2 border-slate-400 bg-slate-50 p-4 text-base text-slate-900 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-50" role="status">
-              <p className="font-bold">
-                {answerStatus(userAnswers[currentQuestionIndex] === question.correctAnswer, question.correctAnswer)}
-              </p>
+            <AnswerFeedback
+              resetKey={currentQuestionIndex}
+              correct={userAnswers[currentQuestionIndex] === question.correctAnswer}
+              verdict={answerStatus(userAnswers[currentQuestionIndex] === question.correctAnswer, question.correctAnswer)}
+              actionLabel={currentQuestionIndex < quiz.length - 1 ? 'Next Question' : 'Finish Quiz'}
+              onAction={handleNextQuestion}
+              actionBusy={finishing}
+            >
               {question.explanation && <p className="mt-2"><span className="font-semibold">Why: </span>{question.explanation}</p>}
               <SpanishWhy text={[
                 answerStatus(userAnswers[currentQuestionIndex] === question.correctAnswer, question.correctAnswer),
                 question.explanation,
               ].filter(Boolean).join(' ')} />
-            </div>
+            </AnswerFeedback>
           )}
-          <button
-            type="button"
-            onClick={handleNextQuestion}
-            disabled={!userAnswers[currentQuestionIndex] || finishing}
-            aria-busy={finishing}
-            className={finishing
-              ? 'quiz-advance mt-8 w-full cursor-wait rounded-lg bg-green-800 py-3 px-4 text-lg font-bold text-white'
-              : 'quiz-advance mt-8 w-full rounded-lg bg-green-700 py-3 px-4 text-lg font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700'}
-          >
-            {finishing ? 'Saving...' : currentQuestionIndex < quiz.length - 1 ? 'Next Question' : 'Finish Quiz'}
-          </button>
         </div>
       </>
     );
