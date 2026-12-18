@@ -6,6 +6,7 @@ import {
   AZURE_NEURAL_FREE_PER_MINUTE,
   DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
+  assignDailyPlaces,
   chooseDailyPlace,
   dailyPlaceCards,
   dailySituationProblems,
@@ -17,10 +18,13 @@ import {
   situationClips,
   situationGender,
   withPlacePhotos,
+  dailyClipList,
   situationLineSsml,
   situationVoices,
   spokenCharacters,
 } from '../dailySituation.ts';
+import { pastAdventureLabel, pastDailyAdventures } from '../dailyArchive.ts';
+import { adventureShape, dailyAdventureMonthlyEstimate, dailyAdventurePrompt, dailyLearnerName, parseDailyAdventure, placePlan } from '../dailyAdventure.ts';
 import { exampleCards, scenarioFor, SITUATION_CARDS } from '../situations/catalog.ts';
 import { situationQuiz } from '../situations/engine.ts';
 import type { SituationTurn } from '../situations/engine.ts';
@@ -36,9 +40,9 @@ function node(id: string, text: string, nextCorrect: string) {
     id,
     text,
     options: [
-      option(`${id}-clear`, `Yes, I can do that for ${id}.`, 'correct', nextCorrect),
-      option(`${id}-possible`, `Maybe later for ${id}.`, 'partial', 'stopped'),
-      option(`${id}-problem`, `That is your problem on ${id}.`, 'wrong', 'stopped'),
+      option(`${id}-clear`, 'Yes, I can do that.', 'correct', nextCorrect),
+      option(`${id}-possible`, 'Maybe later.', 'partial', 'stopped'),
+      option(`${id}-problem`, 'That is your problem.', 'wrong', 'stopped'),
     ],
   };
 }
@@ -229,7 +233,8 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(schedule, /5 22,23 \* \* \*/);
   assert.match(schedule, /madridMidnightHour/);
   assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
-  assert.match(background, /attempts: 3/);
+  assert.match(background, /attempts: 6/);
+  assert.match(background, /loadDailyPlacePlan/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
   assert.match(background, /DAILY_SITUATION_AUDIO_CHUNK/);
@@ -237,7 +242,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(schedule.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('recordDailySituationAudio'), false);
-  assert.match(api, /await startDailySituationJob\(env, req\.url, level\)/);
+  assert.match(api, /await startDailySituationJob\(env, req\.url, level, rehearsalDay\)/);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * 3 * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.match(audio, /synthesizeNeuralMp3/);
@@ -246,6 +251,9 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(client.includes('AZURE_SPEECH_KEY'), false);
   assert.match(api, /ensureDailySituation/);
   assert.match(page, /Today's situation/);
+  assert.match(page, /Guiado/);
+  assert.match(page, /Aventura/);
+  assert.match(page, /scoreDaily/);
   assert.match(page, /Examples/);
   assert.match(page, /<BackButton /);
   assert.match(sql, /create table if not exists public\.daily_situations/);
@@ -255,4 +263,124 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(/insert into public\.daily_situations/i.test(sql), false);
   assert.equal(sql.toLowerCase().includes('alter table public.test_results'), false);
   assert.match(toml, /\[functions\."daily-situation-generate-background"\]\n  timeout = 900/);
+  assert.match(schedule, /CONTEXT/);
+  assert.match(api, /isDailyRehearsalDay/);
+  const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
+  assert.match(store, /\.order\('madrid_day', \{ ascending: false \}\)/);
+  assert.match(store, /scenario && adventure \? 'both'/);
+  assert.match(store, /scenario: row\.source === 'generated' \? scenario : null/);
+});
+
+test('a daily adventure tree validates and stays inside the free Azure allowance', async () => {
+  const learner = dailyLearnerName('2099-01-15', 'B1');
+  const nodes: Record<string, unknown> = {};
+  for (const node of adventureShape('B1')) {
+    nodes[node.id] = {
+      text: node.listening ? 'Please wait by the window with your appointment letter.' : `Can I help ${learner} with the ${node.id} step?`,
+      options: node.options.map((_, index) => ({ text: index === 0 ? 'I need help with the letter.' : 'I think the letter can wait.', review: 'She still needs one detail.' })),
+    };
+  }
+  assert.notEqual(adventureShape('B1').map((node) => node.id).join(), adventureShape('B2').map((node) => node.id).join());
+  assert.notEqual(adventureShape('B2').map((node) => node.id).join(), adventureShape('C1').map((node) => node.id).join());
+  const raw = JSON.stringify({
+    format: 'adventure',
+    briefing: 'Ask the receptionist for help with your visit.',
+    character: { name: 'Maya Chen', role: 'Receptionist', gender: 'female' },
+    objectives: [
+      { id: 'clinic', text: 'Say why you came.', main: true },
+      { id: 'name', text: 'Give your name.' },
+      { id: 'seat', text: 'Wait where she says.' },
+    ],
+    vocabulary: [
+      { word: 'appointment', meaning: 'a booked time', example: 'I have an appointment.' },
+      { word: 'help', meaning: 'to assist someone', example: 'Can I help you?' },
+      { word: 'window', meaning: 'the glass in the wall', example: 'Sit by the window.' },
+      { word: 'letter', meaning: 'a written note', example: 'Here is the letter.' },
+    ],
+    expressions: ['Could you help me?'],
+    listening: { prompt: 'Where should you wait?', choices: ['By the window', 'At the door', 'Outside'], answer: 'By the window' },
+    complication: 'The desk has moved.',
+    summaries: { done: 'You are on the list.', partial: 'One step is still open.', failed: 'The desk is still open if you give your name.' },
+    nodes,
+  });
+  const parsed = parseDailyAdventure(raw, { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
+  assert.ok(parsed.adventure, parsed.adventure ? '' : parsed.problems.join(', '));
+  if (!parsed.adventure) return;
+  assert.deepEqual(parsed.adventure.objectives.map((item) => item.id), ['booking', 'room', 'key']);
+  assert.deepEqual(placePlan('pharmacy').objectives.map((item) => item.id), ['symptom', 'medicine', 'counter']);
+  assert.notDeepEqual(placePlan('pharmacy').objectives.map((item) => item.id), placePlan('car').objectives.map((item) => item.id));
+  const prompt = dailyAdventurePrompt({
+    level: 'B1',
+    day: '2099-01-16',
+    placeId: 'pharmacy',
+    placeTitle: 'At the Pharmacy',
+    placeMission: 'Ask for something for a cold.',
+    avoidMissions: [],
+  });
+  assert.match(prompt, new RegExp(dailyLearnerName('2099-01-16', 'B1')));
+  assert.match(prompt, /"id":"symptom"/);
+  assert.match(prompt, /REPLACE/);
+  assert.equal(prompt.includes('"id":"clinic"'), false);
+  const blocked = JSON.parse(raw) as { nodes: Record<string, { options: { text: string }[] }> };
+  const firstId = adventureShape('B1')[0].id;
+  blocked.nodes[firstId].options[0].text = 'My name is [Your Name].';
+  const rejected = parseDailyAdventure(JSON.stringify(blocked), { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
+  assert.equal(rejected.adventure, null);
+  assert.ok(rejected.adventure === null && rejected.problems.includes('placeholder'));
+  const clips = dailyClipList({ adventure: parsed.adventure });
+  assert.equal(clips.length, adventureShape('B1').reduce((sum, node) => sum + 1 + node.options.length, 0));
+  assert.equal(clips[0]?.voice, AZURE_VOICE_FEMALE);
+  assert.equal(clips[1]?.voice, AZURE_VOICE_MALE);
+  const month = dailyAdventureMonthlyEstimate(4000);
+  assert.equal(month.withinFreeTier, true);
+  assert.ok(month.characters < 500_000);
+  const generated = await generateDailySituation({
+    level: 'B1',
+    day: '2099-01-15',
+    recentPlaces: [],
+    avoidMissions: [],
+    attempts: 2,
+    complete: async () => raw,
+  });
+  assert.equal(generated.ok && generated.format, 'both');
+  if (generated.ok) assert.equal(generated.guidedFrom, 'path');
+  const guided = parseDailySituation(sampleRaw(), { day: '2099-01-15', level: 'B1', placeId: 'hotel' });
+  assert.ok(guided.scenario);
+  const bothClips = dailyClipList({ scenario: guided.scenario, adventure: parsed.adventure });
+  assert.equal(bothClips.length, 24 + clips.length);
+  let call = 0;
+  const both = await generateDailySituation({
+    level: 'B1',
+    day: '2099-01-15',
+    recentPlaces: [],
+    avoidMissions: [],
+    attempts: 4,
+    complete: async (prompt) => {
+      call += 1;
+      return prompt.includes('REPLACE') ? raw : sampleRaw();
+    },
+  });
+  assert.equal(both.ok && both.format, 'both');
+  assert.equal(call, 2);
+  if (both.ok) {
+    assert.equal(both.scenario?.situationId, 'daily');
+    assert.equal(both.adventure?.situationId, both.placeId);
+  }
+  const assigned = assignDailyPlaces(DAY, { B1: [], B2: [], C1: [] });
+  assert.ok(assigned);
+  assert.equal(new Set(assigned ? [assigned.B1, assigned.B2, assigned.C1] : []).size, 3);
+  assert.deepEqual(assignDailyPlaces(DAY, { B1: [], B2: [], C1: [] }), assigned);
+  const first = dailyPlaceCards()[0];
+  assert.equal(chooseDailyPlace(DAY, 'B1', [], [], () => 0)?.id, first.id);
+  const other = chooseDailyPlace(DAY, 'B2', [], [first.id], () => 0);
+  assert.notEqual(other?.id, first.id);
+  const kept = pastDailyAdventures([
+    { madrid_day: '2026-12-11', level: 'B1', payload: { format: 'linear', scenario: { title: 'Old' } } },
+    { madrid_day: '2026-12-12', level: 'B1', payload: { format: 'adventure', placeId: 'pharmacy', adventure: parsed.adventure, clips: { a: 'https://example.test/a.mp3' } } },
+    { madrid_day: DAY, level: 'C1', payload: { format: 'adventure', adventure: parsed.adventure } },
+  ], '2026-12-13');
+  assert.equal(kept.length, 2);
+  assert.equal(kept[0]?.day, '2026-12-12');
+  assert.equal(kept[1]?.day, '2026-12-11');
+  assert.equal(pastAdventureLabel(kept[0]!), '12 Dec 2026 · At the Hotel · B1');
 });

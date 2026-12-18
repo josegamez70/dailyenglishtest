@@ -8,7 +8,8 @@ import { exampleCards, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from
 import { adventureById, adventureFor } from '../situations/adventures';
 import { SituationAdventure } from './SituationAdventure';
 import { saveSituationCompletion } from '../situationsStore';
-import { completeDailySituation, loadDailySituation, type DailySituationView } from '../dailySituationClient';
+import { completeDailySituation, loadDailyArchive, loadDailySituation, rehearseDailySituation, type DailySituationView } from '../dailySituationClient';
+import { isDailyRehearsalDay, pastAdventureLabel, type PastDailyAdventure } from '../dailyArchive';
 import {
   replyAudioKey,
   scenarioEnding,
@@ -24,6 +25,15 @@ import type { SituationLevel, SituationOption, SituationScenario } from '../situ
 import '../situationsPrototype.css';
 
 type Phase = 'pick' | 'talk' | 'done' | 'adventure';
+
+const GUIDED_BLURB = 'She speaks, you choose a reply, then you continue.';
+const ADVENTURE_BLURB = 'Your reply chooses the path, and the conversation moves on by itself.';
+
+function rehearsalDayFromPage(): string {
+  if (typeof window === 'undefined') return '';
+  const value = new URLSearchParams(window.location.search).get('rehearse');
+  return isDailyRehearsalDay(value) ? value : '';
+}
 
 let lineAudio: HTMLAudioElement | null = null;
 let speakSerial = 0;
@@ -145,8 +155,11 @@ export function SituationsPage() {
   const [stepSeed, setStepSeed] = useState(1);
   const [todayLevel, setTodayLevel] = useState<SituationLevel>('B1');
   const [adventureId, setAdventureId] = useState<string | null>(null);
+  const [archive, setArchive] = useState<PastDailyAdventure[]>([]);
+  const [pastId, setPastId] = useState<string | null>(null);
   const [today, setToday] = useState<DailySituationView | null>(null);
   const [dailyPlay, setDailyPlay] = useState<SituationScenario | null>(null);
+  const [scoreDaily, setScoreDaily] = useState(false);
   const catalogScenario = useMemo(
     () => SITUATION_SCENARIOS.find((item) => item.id === scenarioId) ?? SITUATION_SCENARIOS[0],
     [scenarioId],
@@ -157,13 +170,25 @@ export function SituationsPage() {
     if (phase !== 'pick') return undefined;
     let ignore = false;
     setToday(null);
-    loadDailySituation(todayLevel).then((view) => {
+    const rehearsal = rehearsalDayFromPage();
+    loadDailySituation(todayLevel, rehearsal || undefined).then((view) => {
       if (!ignore) setToday(view);
     }).catch(() => {
       if (!ignore) setToday(null);
     });
     return () => { ignore = true; };
   }, [phase, todayLevel]);
+
+  useEffect(() => {
+    if (phase !== 'pick') return undefined;
+    let ignore = false;
+    loadDailyArchive().then((rows) => {
+      if (!ignore) setArchive(rows);
+    }).catch(() => {
+      if (!ignore) setArchive([]);
+    });
+    return () => { ignore = true; };
+  }, [phase]);
 
   useEffect(() => {
     const fill = () => window.speechSynthesis?.getVoices();
@@ -233,12 +258,33 @@ export function SituationsPage() {
   const openScenario = (id: string) => {
     const next = SITUATION_SCENARIOS.find((item) => item.id === id);
     if (!next) return;
+    setScoreDaily(false);
     begin(next, null);
   };
 
-  const openToday = () => {
+  const markDailyScored = (result: { endingId: string; percent: number; quizScore: number; quizTotal: number; missionAchieved: boolean }) => {
+    setScoreDaily(false);
+    setToday((current) => (current ? {
+      ...current,
+      finished: { level: current.level, ...result },
+    } : current));
+  };
+
+  const openTodayGuided = () => {
     if (!today?.situation) return;
+    setAdventureId(null);
+    setPastId(null);
+    setScoreDaily(!today.finished);
     begin(today.situation, today.situation);
+  };
+
+  const openTodayAdventure = () => {
+    if (!today?.adventure) return;
+    stopLine();
+    setAdventureId(null);
+    setPastId(null);
+    setScoreDaily(!today.finished);
+    setPhase('adventure');
   };
 
   const commit = (option: SituationOption) => {
@@ -276,14 +322,21 @@ export function SituationsPage() {
       setSpeaker(null);
       const percent = situationPercent(turns);
       const correct = turns.filter((turn) => turn.quality === 'correct').length;
-      if (scenario.situationId === 'daily' && turns.length > 0) {
-        void completeDailySituation({
-          level: scenario.level,
+      if (scenario.situationId === 'daily' && scoreDaily && turns.length > 0) {
+        const result = {
           endingId: nextEnding.id,
           percent,
           quizScore: correct,
           quizTotal: turns.length,
           missionAchieved: nextEnding.missionAchieved,
+        };
+        const rehearsal = rehearsalDayFromPage();
+        void completeDailySituation({
+          level: scenario.level,
+          ...result,
+          ...(rehearsal ? { day: rehearsal } : {}),
+        }).then((view) => {
+          if (view.ok) markDailyScored(result);
         });
       }
       void saveSituationCompletion({
@@ -337,6 +390,8 @@ export function SituationsPage() {
     });
   };
 
+  const pastEntry = archive.find((item) => `${item.day}:${item.level}` === pastId) ?? null;
+
   return (
     <main className="situation-page px-3 py-4">
       <DictionaryPopup />
@@ -352,9 +407,36 @@ export function SituationsPage() {
                 today={today}
                 level={todayLevel}
                 onLevel={setTodayLevel}
-                onStart={openToday}
+                onGuided={openTodayGuided}
+                onAdventure={openTodayAdventure}
                 onPlay={openScenario}
-                onPlayAdventure={(id) => { stopLine(); setAdventureId(id); setPhase('adventure'); }}
+                archive={archive}
+                onPlayAdventure={(id) => { stopLine(); setPastId(null); setAdventureId(id); setPhase('adventure'); }}
+                onPlayPast={(id) => { stopLine(); setAdventureId(null); setPastId(id); setPhase('adventure'); }}
+              />
+            )}
+            {phase === 'adventure' && pastEntry && (
+              <SituationAdventure
+                adventure={pastEntry.adventure}
+                clips={pastEntry.clips}
+                onLeave={() => { setPastId(null); setPhase('pick'); }}
+              />
+            )}
+            {phase === 'adventure' && today?.adventure && !adventureId && !pastId && (
+              <SituationAdventure
+                adventure={today.adventure}
+                clips={today.clips}
+                onFinished={scoreDaily ? (result) => {
+                  const rehearsal = rehearsalDayFromPage();
+                  void completeDailySituation({
+                    level: today.level,
+                    ...result,
+                    ...(rehearsal ? { day: rehearsal } : {}),
+                  }).then((view) => {
+                    if (view.ok) markDailyScored(result);
+                  });
+                } : undefined}
+                onLeave={() => { setPhase('pick'); }}
               />
             )}
             {phase === 'adventure' && adventureId && adventureById(adventureId) && (
@@ -396,7 +478,7 @@ export function SituationsPage() {
                 savedWords={savedWords}
                 saveNote={saveNote}
                 onSave={saveWord}
-                onAgain={() => (scenario.situationId === 'daily' ? openToday() : openScenario(scenario.id))}
+                onAgain={() => (scenario.situationId === 'daily' ? openTodayGuided() : openScenario(scenario.id))}
                 onMenu={() => setPhase('pick')}
               />
             )}
@@ -411,22 +493,31 @@ function Selector({
   today,
   level,
   onLevel,
-  onStart,
+  onGuided,
+  onAdventure,
   onPlay,
   onPlayAdventure,
+  archive,
+  onPlayPast,
 }: {
   today: DailySituationView | null;
   level: SituationLevel;
   onLevel: (level: SituationLevel) => void;
-  onStart: () => void;
+  onGuided: () => void;
+  onAdventure: () => void;
   onPlay: (scenarioId: string) => void;
   onPlayAdventure: (adventureId: string) => void;
+  archive: PastDailyAdventure[];
+  onPlayPast: (id: string) => void;
 }) {
   const cards = exampleCards();
   const [exampleId, setExampleId] = useState('');
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const past = archive.find((item) => `past:${item.day}:${item.level}` === exampleId) ?? null;
   const chosen = cards.find((card) => card.id === exampleId) ?? null;
-  const ready = Boolean(today?.signedIn && today.situation && !today.finished);
+  const hasGuided = Boolean(today?.situation);
+  const hasAdventure = Boolean(today?.adventure);
+  const rehearsal = rehearsalDayFromPage();
   return (
     <div>
       <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
@@ -447,18 +538,33 @@ function Selector({
       </div>
       {!today && <p className="mt-2">Loading today's situation...</p>}
       {today && !today.signedIn && <p className="mt-2">Sign in to play today's situation.</p>}
-      {today?.signedIn && (today.missing || !today.situation) && !today.finished && (
+      {today?.signedIn && (today.missing || (!today.situation && !today.adventure)) && !today.finished && (
         <p className="mt-2">Today's situation is not ready yet.</p>
       )}
-      {today?.situation && (ready || today.finished) && (
+      {rehearsal && (
+        <button type="button" className="mt-2 text-sm font-bold underline" onClick={() => { void rehearseDailySituation(level, rehearsal).then(() => onLevel(level)); }}>
+          Prepare rehearsal
+        </button>
+      )}
+      {(hasGuided || hasAdventure) && (
         <div className="mt-2">
-          <p className="text-lg font-bold">{today.situation.title}</p>
-          <p className="mt-1">{today.situation.mission}</p>
-          {today.finished && (
-            <p className="mt-2">You finished today's situation. {today.finished.quizScore} of {today.finished.quizTotal} replies were the clearest. {today.finished.missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}</p>
+          <p className="text-lg font-bold">{today?.situation?.title ?? today?.adventure?.title}</p>
+          <p className="mt-1">{today?.situation?.mission ?? today?.adventure?.briefing}</p>
+          {today?.finished && (
+            <p className="mt-2">You finished today's situation. {today.finished.quizScore} of {today.finished.quizTotal} replies were the clearest. {today.finished.missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'} The other way is practice and does not change this score.</p>
           )}
-          {ready && <button type="button" onClick={onStart} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">Start</button>}
-          {today.finished && <button type="button" onClick={onStart} className="mt-3 w-full border-2 border-slate-900 bg-white py-3 text-lg font-bold">See the visit</button>}
+          {hasGuided && (
+            <button type="button" onClick={onGuided} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">
+              Guiado
+              <span className="mt-1 block text-sm font-normal">{GUIDED_BLURB}</span>
+            </button>
+          )}
+          {hasAdventure && (
+            <button type="button" onClick={onAdventure} className="mt-3 w-full border-2 border-slate-900 bg-white py-3 text-lg font-bold">
+              Aventura
+              <span className="mt-1 block text-sm font-normal">{ADVENTURE_BLURB}</span>
+            </button>
+          )}
         </div>
       )}
       <h2 className="mt-6 text-xl font-bold">Examples</h2>
@@ -472,7 +578,7 @@ function Selector({
           onClick={() => setExamplesOpen((open) => !open)}
           className="situation-select"
         >
-          <span>{chosen ? chosen.title : 'Choose an example'}</span>
+          <span>{past ? pastAdventureLabel(past) : chosen ? chosen.title : 'Choose an example'}</span>
           <span aria-hidden="true">{examplesOpen ? '▴' : '▾'}</span>
         </button>
         {examplesOpen && (
@@ -496,9 +602,38 @@ function Selector({
                 </li>
               );
             })}
+            {archive.length > 0 && (
+              <li role="presentation">
+                <p className="px-3 py-2 text-sm font-bold">From previous days</p>
+              </li>
+            )}
+            {archive.map((item) => (
+              <li key={`${item.day}:${item.level}`} role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={exampleId === `past:${item.day}:${item.level}`}
+                  onClick={() => {
+                    setExampleId(`past:${item.day}:${item.level}`);
+                    setExamplesOpen(false);
+                  }}
+                  className="situation-option"
+                >
+                  {pastAdventureLabel(item)}
+                </button>
+              </li>
+            ))}
           </ul>
         )}
       </div>
+      {past && (
+        <div className="situation-card mt-3 p-3">
+          <img src={past.adventure.scene.image} alt={past.adventure.scene.alt} className="h-28 w-full object-cover" />
+          <span className="mt-2 block text-lg font-bold">{pastAdventureLabel(past)}</span>
+          <span className="mt-1 block text-sm">{past.adventure.briefing}</span>
+          <button type="button" onClick={() => onPlayPast(`${past.day}:${past.level}`)} className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white">Play</button>
+        </div>
+      )}
       {chosen && (
         <div className="situation-card mt-3 p-3">
           <img src={chosen.image} alt={chosen.imageAlt} className="h-28 w-full object-cover" />
@@ -508,7 +643,15 @@ function Selector({
           <span className="mt-2 flex flex-wrap gap-2">
             {SITUATION_LEVELS.map((item) => {
               const adventure = adventureFor(chosen.id, item);
-              const scenario = adventure ? null : scenarioFor(chosen.id, item);
+              const scenario = scenarioFor(chosen.id, item);
+              if (adventure && scenario) {
+                return (
+                  <span key={item} className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => onPlay(scenario.id)} className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold">{item} Guiado</button>
+                    <button type="button" onClick={() => onPlayAdventure(adventure.id)} className="border-2 border-slate-900 bg-white px-3 py-2 text-sm font-bold">{item} Aventura</button>
+                  </span>
+                );
+              }
               const readyLevel = Boolean(adventure || scenario);
               return (
                 <button
@@ -522,6 +665,9 @@ function Selector({
                 </button>
               );
             })}
+            {SITUATION_LEVELS.some((item) => adventureFor(chosen.id, item) && scenarioFor(chosen.id, item)) && (
+              <span className="basis-full text-sm">{GUIDED_BLURB} {ADVENTURE_BLURB}</span>
+            )}
           </span>
         </div>
       )}

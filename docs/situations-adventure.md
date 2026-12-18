@@ -93,6 +93,12 @@ The results screen lists objectives, the outcome, how many replies were the most
 
 Not built. A future screen would take a theme, a level, and a goal, the same idea as one custom reading or listening topic per Madrid day. One model call would return this JSON. `checkAdventure` would accept or reject it. A background job would record any audio key that is not already stored. The player would be the one on this page.
 
+## Daily visit
+
+From 13 December 2026 the midnight job writes two versions of the same place. The guided script is the six-line visit. The adventure is a tree whose turn order depends on the level, with objective ids from the place. Both sit on the same `daily_situations` row: `scenario` and `adventure`. If one fails, the other is still saved. The learner chooses Guiado or Aventura before starting. The first format they finish is the daily attempt. The other stays playable and does not score. Older rows have only `scenario` and show Guiado. A preview may rehearse a `2099` date only. The preview schedule does not write the real day. Each level draws a random place the other levels have not used that day, and skips that level's recent places while another place is free. The next day, those adventure rows show under Examples as From previous days. Playing one does not count as the daily attempt. Straight-line rows stay out of that list.
+
+Staff lines are recorded with Ava and the learner's lines with Andrew. One level is about 39 clips. At roughly 2,500 spoken characters a level, a month of three levels is about 230,000 characters, inside the 500,000 free allowance.
+
 ## Audio and data
 
 Clips for this prototype are files under `public/situations/audio/adv/`, one file per audio key, Ava then Andrew. They are not written into the production `daily-situations` bucket. No migration. The daily attempt table is untouched. A saved vocabulary word uses the existing `saved_vocabulary` table.

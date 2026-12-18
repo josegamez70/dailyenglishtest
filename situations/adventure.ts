@@ -50,14 +50,14 @@ export type AdventureObjective = {
 
 export type Adventure = {
   id: string;
-  situationId: 'hospital' | 'airport';
+  situationId: string;
   level: SituationLevel;
   title: string;
   briefing: string;
   character: {
     name: string;
     role: string;
-    gender: 'female';
+    gender: 'female' | 'male';
     portrait: string;
     portraitCredit: string;
   };

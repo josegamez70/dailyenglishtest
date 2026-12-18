@@ -3,16 +3,21 @@ import { bankUnavailable } from './exerciseBank.ts';
 import { freshWindow } from './challengeFresh.ts';
 import { generateLessonJson } from './api/generate.ts';
 import {
+  assignDailyPlaces,
   generateDailySituation,
   type DailyAttempt,
+  type DailyFormat,
 } from './dailySituation.ts';
+import type { Adventure } from './situations/adventure.ts';
 import type { SituationLevel, SituationScenario } from './situations/types.ts';
 
 export type StoredDailySituation = {
   day: string;
   level: SituationLevel;
   source: 'generated' | 'skipped';
+  format: DailyFormat;
   scenario: SituationScenario | null;
+  adventure: Adventure | null;
   placeId: string;
   clips: Record<string, string>;
   audioStartedAt: string | null;
@@ -35,12 +40,16 @@ export function storedDailySituation(day: string, level: SituationLevel, row: Ro
   if (!row || (row.source !== 'generated' && row.source !== 'skipped')) return null;
   const payload = payloadOf(row.payload);
   const scenario = payload.scenario && typeof payload.scenario === 'object' ? payload.scenario as SituationScenario : null;
+  const adventure = payload.adventure && typeof payload.adventure === 'object' ? payload.adventure as Adventure : null;
   const clips = payload.clips && typeof payload.clips === 'object' ? payload.clips as Record<string, string> : {};
+  const format: DailyFormat = scenario && adventure ? 'both' : adventure ? 'adventure' : 'linear';
   return {
     day,
     level,
     source: row.source,
+    format,
     scenario: row.source === 'generated' ? scenario : null,
+    adventure: row.source === 'generated' ? adventure : null,
     placeId: typeof payload.placeId === 'string' ? payload.placeId : '',
     clips,
     audioStartedAt: typeof payload.audioStartedAt === 'string' ? payload.audioStartedAt : null,
@@ -82,7 +91,7 @@ async function claim(admin: SupabaseClient, day: string, level: string): Promise
 
 async function recentStored(admin: SupabaseClient, day: string, level: string): Promise<{ places: string[]; takenToday: string[]; missions: string[] }> {
   const days = new Set(freshWindow(day));
-  const result = await admin.from('daily_situations').select('madrid_day, level, payload').limit(200);
+  const result = await admin.from('daily_situations').select('madrid_day, level, payload').order('madrid_day', { ascending: false }).limit(200);
   if (result.error || !Array.isArray(result.data)) return { places: [], takenToday: [], missions: [] };
   const places: string[] = [];
   const takenToday: string[] = [];
@@ -98,6 +107,8 @@ async function recentStored(admin: SupabaseClient, day: string, level: string): 
     places.push(placeId);
     const scenario = payload.scenario && typeof payload.scenario === 'object' ? payload.scenario as { mission?: unknown } : null;
     if (typeof scenario?.mission === 'string') missions.push(scenario.mission);
+    const adventure = payload.adventure && typeof payload.adventure === 'object' ? payload.adventure as { briefing?: unknown } : null;
+    if (typeof adventure?.briefing === 'string') missions.push(adventure.briefing);
   }
   return { places, takenToday, missions };
 }
@@ -110,6 +121,21 @@ async function save(admin: SupabaseClient, day: string, level: string, source: '
     .eq('level', level);
 }
 
+/** The three places for this day, fixed before any level starts generating. */
+export async function loadDailyPlacePlan(admin: SupabaseClient, day: string): Promise<Record<SituationLevel, string> | null> {
+  const levels = ['B1', 'B2', 'C1'] as const;
+  const recentByLevel = { B1: [] as string[], B2: [] as string[], C1: [] as string[] };
+  const saved: Partial<Record<SituationLevel, string>> = {};
+  for (const level of levels) {
+    const current = await readRow(admin, day, level);
+    const stored = storedDailySituation(day, level, current.row);
+    if (stored?.placeId) saved[level] = stored.placeId;
+    const recent = await recentStored(admin, day, level);
+    recentByLevel[level] = recent.places;
+  }
+  return assignDailyPlaces(day, recentByLevel, saved);
+}
+
 /** One shared visit for the day and level. A pending row keeps a second request from generating too. */
 export async function ensureDailySituation(input: {
   admin: SupabaseClient;
@@ -118,8 +144,12 @@ export async function ensureDailySituation(input: {
   apiKey: string;
   attempts?: number;
   deadline: number;
+  placeId?: string;
+  /** A rehearsal day is read back, not generated on the page request. */
+  readOnly?: boolean;
 }): Promise<{ situation: StoredDailySituation | null; missing: boolean; created: boolean; attempts: DailyAttempt[] }> {
   const current = await readRow(input.admin, input.day, input.level);
+  if (input.readOnly) return { situation: storedDailySituation(input.day, input.level, current.row), missing: current.missing, created: false, attempts: [] };
   if (current.missing) return { situation: null, missing: true, created: false, attempts: [] };
   const saved = storedDailySituation(input.day, input.level, current.row);
   if (saved) return { situation: saved, missing: false, created: false, attempts: [] };
@@ -138,20 +168,29 @@ export async function ensureDailySituation(input: {
     takenToday: recent.takenToday,
     avoidMissions: recent.missions,
     attempts: input.attempts,
+    placeId: input.placeId,
     complete: (prompt) => generateLessonJson(input.apiKey, prompt, input.deadline),
   });
   if (!generated.ok) {
     await save(input.admin, input.day, input.level, 'skipped', { problems: generated.problems, attempts: generated.attempts });
     return {
-      situation: { day: input.day, level: input.level, source: 'skipped', scenario: null, placeId: '', clips: {}, audioStartedAt: null },
+      situation: { day: input.day, level: input.level, source: 'skipped', format: 'linear', scenario: null, adventure: null, placeId: '', clips: {}, audioStartedAt: null },
       missing: false,
       created: true,
       attempts: generated.attempts,
     };
   }
+  const adventure = generated.adventure;
+  const scenario = generated.scenario;
   const payload = {
+    format: generated.format,
+    version: 1,
     placeId: generated.placeId,
-    scenario: generated.scenario,
+    ...(scenario ? { scenario } : {}),
+    ...(adventure ? { adventure } : {}),
+    ...(generated.guidedFrom ? { guidedFrom: generated.guidedFrom } : {}),
+    ...(generated.guidedProblems.length ? { guidedProblems: generated.guidedProblems } : {}),
+    ...(generated.adventureProblems.length ? { adventureProblems: generated.adventureProblems } : {}),
     clips: {},
     audioStartedAt: null,
   };
@@ -161,7 +200,9 @@ export async function ensureDailySituation(input: {
       day: input.day,
       level: input.level,
       source: 'generated',
-      scenario: generated.scenario,
+      format: generated.format,
+      scenario,
+      adventure,
       placeId: generated.placeId,
       clips: {},
       audioStartedAt: null,
