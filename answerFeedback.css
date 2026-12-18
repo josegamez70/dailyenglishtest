@@ -1,0 +1,218 @@
+.answer-feedback-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(16, 24, 40, 0.55);
+}
+
+.answer-feedback-card {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100vw - 2rem));
+  max-height: 85dvh;
+  overflow: hidden;
+  border: 2px solid #d3d9e3;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #13203f;
+  box-shadow: 0 18px 48px rgba(16, 24, 40, 0.28);
+  animation: answer-feedback-in 160ms ease-out;
+}
+
+.answer-feedback-card:focus {
+  outline: none;
+}
+
+.answer-feedback-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #d3d9e3;
+}
+
+.answer-feedback-heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.answer-feedback-close {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid #d3d9e3;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #13203f;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.answer-feedback-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem 0.5rem;
+}
+
+.answer-feedback-verdict {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.answer-feedback-verdict[data-correct="true"] {
+  color: #1d6b45;
+}
+
+.answer-feedback-verdict[data-correct="false"] {
+  color: #c8102e;
+}
+
+.answer-feedback-body p {
+  overflow-wrap: anywhere;
+}
+
+.answer-feedback-actions {
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+
+.answer-feedback-next,
+.answer-feedback-reopen {
+  min-height: 44px;
+  width: 100%;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.answer-feedback-next {
+  border: 0;
+  background: #15803d;
+  color: #ffffff;
+}
+
+.answer-feedback-next:hover:not(:disabled) {
+  background: #166534;
+}
+
+.answer-feedback-next:disabled {
+  cursor: not-allowed;
+  background: #64748b;
+  color: #ffffff;
+}
+
+.answer-feedback-spacer {
+  height: 8.5rem;
+}
+
+.answer-feedback-bar {
+  position: fixed;
+  z-index: 45;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 2px solid #d3d9e3;
+  background: #ffffff;
+  color: #13203f;
+  box-shadow: 0 -8px 24px rgba(16, 24, 40, 0.12);
+}
+
+.answer-feedback-bar .answer-feedback-verdict {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answer-feedback-reopen {
+  border: 2px solid #13203f;
+  background: #ffffff;
+  color: #13203f;
+}
+
+html.editorial .answer-feedback-card,
+html.editorial .answer-feedback-bar,
+html.editorial-dark .answer-feedback-card,
+html.editorial-dark .answer-feedback-bar {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+html.editorial .answer-feedback-title,
+html.editorial-dark .answer-feedback-title {
+  border-bottom-color: var(--rule);
+}
+
+html.editorial .answer-feedback-close,
+html.editorial .answer-feedback-reopen,
+html.editorial-dark .answer-feedback-close,
+html.editorial-dark .answer-feedback-reopen {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--rule-strong);
+}
+
+html.editorial-dark .answer-feedback-verdict[data-correct="true"] {
+  color: #a7f3d0;
+}
+
+html.editorial-dark .answer-feedback-verdict[data-correct="false"] {
+  color: #fda4af;
+}
+
+html[data-theme="retro95"] .answer-feedback-scrim {
+  background: rgb(0 0 128 / 0.45);
+}
+
+html[data-theme="retro95"] .answer-feedback-card {
+  border-radius: 0;
+  animation: none;
+}
+
+html[data-theme="retro95"] .answer-feedback-verdict[data-correct="true"] {
+  color: #008000 !important;
+}
+
+html[data-theme="retro95"] .answer-feedback-verdict[data-correct="false"] {
+  color: #c00000 !important;
+}
+
+html[data-theme="retro95"] .answer-feedback-bar {
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000;
+}
+
+@keyframes answer-feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-feedback-card {
+    animation: none;
+  }
+}

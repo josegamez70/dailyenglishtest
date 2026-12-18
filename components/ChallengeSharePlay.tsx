@@ -15,6 +15,7 @@ import { recordScoredLesson } from '../legendsRecord';
 import { saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
 import { ClipPlayer } from './SoundBox';
+import { AnswerFeedback } from './AnswerFeedback';
 import { useRetroTheme } from '../retroTheme';
 
 type Step = {
@@ -385,27 +386,24 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
           </>
           )}
           {locked && (
-            <div className="mt-4 rounded-lg border-2 border-slate-400 p-4" role="status">
-              <p className="font-bold">{shareFeedbackLine(step, answers[index] ?? '')}</p>
+            <AnswerFeedback
+              resetKey={`${step.part}-${index}`}
+              correct={shareAnswerMatches(step, answers[index] ?? '')}
+              verdict={shareFeedbackLine(step, answers[index] ?? '')}
+              actionLabel={index + 1 === steps.length ? 'See your score' : 'Next'}
+              onAction={() => holdScroll(() => {
+                if (index + 1 >= steps.length) {
+                  const elapsed = attemptStart.current == null ? 0 : Math.max(0, Math.round((Date.now() - attemptStart.current) / 1000));
+                  setSeconds(elapsed);
+                  setFinished(true);
+                  return;
+                }
+                setDraft([]);
+                setIndex((current) => current + 1);
+              })}
+            >
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
-              <button
-                type="button"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => holdScroll(() => {
-                  if (index + 1 >= steps.length) {
-                    const elapsed = attemptStart.current == null ? 0 : Math.max(0, Math.round((Date.now() - attemptStart.current) / 1000));
-                    setSeconds(elapsed);
-                    setFinished(true);
-                    return;
-                  }
-                  setDraft([]);
-                  setIndex((current) => current + 1);
-                })}
-                className="mt-3 w-full rounded-lg bg-green-700 py-3 text-lg font-bold text-white"
-              >
-                {index + 1 === steps.length ? 'See your score' : 'Next'}
-              </button>
-            </div>
+            </AnswerFeedback>
           )}
         </section>
       )}

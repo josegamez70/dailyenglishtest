@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ExerciseComplete } from './ExerciseComplete';
 import { FreeLimitNotice } from './FreeLimitNotice';
 import { SpanishWhy, answerStatus } from './SpanishWhy';
+import { AnswerFeedback } from './AnswerFeedback';
 import { playEffect, primeAudio } from '../effects';
 import { useRetroTheme } from '../retroTheme';
 import { addExercise } from '../badges';
@@ -395,6 +396,7 @@ export function GrammarPage({
     setChecked(false);
     if (index < items.length - 1) {
       setIndex(index + 1);
+      window.scrollTo({ top: 0 });
       return;
     }
     finish();
@@ -532,6 +534,7 @@ export function GrammarPage({
     const chosen = current.kind === 'order' && orderState ? placedTexts(orderState.placed, current.shuffled) : [];
     const matchPool = current.kind === 'match' ? current.shuffled.filter((text) => !placedNow.includes(text)) : [];
     const checkedGrade = checked ? playedGrade(current, choices[index] ?? '', placedNow) : null;
+    const advanceLabel = grammarAdvanceLabel(checked, index >= items.length - 1);
     return (
       <div className="phase2-enter mx-auto w-full max-w-2xl">
         {onBack && <BackButton onClick={leaveGrammar} label={grammarBackLabel} />}
@@ -693,24 +696,31 @@ export function GrammarPage({
               </div>
             </>
           )}
-          <button
-            type="button"
-            onClick={goNext}
-            disabled={!checked && !answered}
-            className="quiz-advance mt-8 w-full rounded-lg bg-green-700 py-3 text-lg font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700"
-          >
-            {grammarAdvanceLabel(checked, index >= items.length - 1)}
-          </button>
+          {!checked && (
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={!checked && !answered}
+              className="quiz-advance mt-8 w-full rounded-lg bg-green-700 py-3 text-lg font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700"
+            >
+              {advanceLabel}
+            </button>
+          )}
           {checked && checkedGrade && (
-            <div className="mt-4 rounded-lg border-2 border-slate-400 p-4 text-base" role="status">
-              <p className="font-bold">{current.kind === 'choice'
+            <AnswerFeedback
+              resetKey={index}
+              correct={checkedGrade.correct}
+              verdict={current.kind === 'choice'
                 ? answerStatus(checkedGrade.correct, current.correctAnswer)
                 : checkedGrade.correct
                   ? 'Correct.'
-                  : `Incorrect. ${checkedGrade.correctAnswer}`}</p>
+                  : `Incorrect. ${checkedGrade.correctAnswer}`}
+              actionLabel={advanceLabel}
+              onAction={goNext}
+            >
               <p className="mt-2"><span className="font-semibold">Why: </span>{current.explanation}</p>
               <SpanishWhy text={`${checkedGrade.correct ? 'Correct.' : 'Incorrect.'} ${current.explanation}`} />
-            </div>
+            </AnswerFeedback>
           )}
         </div>
       </div>
