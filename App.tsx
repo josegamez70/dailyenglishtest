@@ -50,6 +50,7 @@ import { NotFound, PageFallback } from './components/NotFound';
 import { buildShareLink, shareIdFromPath } from './shareChallenge';
 import { SpanishWhy, answerStatus } from './components/SpanishWhy';
 import { AnswerFeedback } from './components/AnswerFeedback';
+import { useQuizQuestionAnchor } from './scrollQuiz';
 import { presentOptions } from './grammarSet';
 import { QuizErrorBoundary, QuizScreen } from './components/QuizErrorBoundary';
 import { WelcomeGuide } from './components/WelcomeGuide';
@@ -226,6 +227,7 @@ const App: React.FC = () => {
   const [userAnswers, setUserAnswers] = useState<string[]>([]);
   const [finishing, setFinishing] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
+  const quizQuestion = useQuizQuestionAnchor();
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [quizLoading, setQuizLoading] = useState(false);
   const [loadingStartedAt, setLoadingStartedAt] = useState<number | null>(null);
@@ -713,8 +715,8 @@ const App: React.FC = () => {
 
   const handleNextQuestion = () => {
     if (currentQuestionIndex < quiz.length - 1) {
+      quizQuestion.scrollNext();
       setCurrentQuestionIndex(currentQuestionIndex + 1);
-      window.scrollTo({ top: 0 });
       return;
     }
     if (finishing) return;
@@ -1945,7 +1947,7 @@ const App: React.FC = () => {
           >
             {practiceType === 'reading' ? 'Review story' : 'Listen again'}
           </button>
-          <div className="mb-4">
+          <div ref={quizQuestion.ref} className="quiz-question mb-4">
             <p className="text-base font-semibold text-slate-800 dark:text-slate-100">
               Question {currentQuestionIndex + 1} of {quiz.length}
             </p>

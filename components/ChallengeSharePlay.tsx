@@ -16,6 +16,7 @@ import { saveTestResult } from '../studyStore';
 import { holdScroll } from '../holdScroll';
 import { ClipPlayer } from './SoundBox';
 import { AnswerFeedback } from './AnswerFeedback';
+import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { useRetroTheme } from '../retroTheme';
 
 type Step = {
@@ -138,6 +139,7 @@ function partLabel(part: Step['part']): string {
 /** A shared daily challenge. It never starts or submits an official attempt. */
 export function ChallengeSharePlay({ card }: { card: ShareCard }) {
   const retro = useRetroTheme();
+  const quizQuestion = useQuizQuestionAnchor();
   const day = String(card.lesson.day ?? '');
   const level = String(card.lesson.level ?? '');
   const open = challengeShareOpen(day);
@@ -298,7 +300,6 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
       )}
       {started && !finished && step && (
         <section className="mt-4">
-          <p className="text-base font-semibold">{partLabel(step.part)} · Question {index + 1} of {steps.length}</p>
           {step.part === 'reading' && story && (
             <>
               <button type="button" aria-expanded={transcriptOpen} onClick={() => setTranscriptOpen((value) => !value)} className="mt-3 w-full rounded-lg border-2 border-slate-900 bg-white py-3 text-lg font-bold text-slate-900 dark:border-slate-100 dark:bg-slate-800 dark:text-slate-50">
@@ -331,6 +332,9 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
               {transcriptOpen && heard && <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{heard}</p>}
             </>
           )}
+          <div ref={quizQuestion.ref} className="quiz-question">
+            <p className="mt-4 text-base font-semibold">{partLabel(step.part)} · Question {index + 1} of {steps.length}</p>
+          </div>
           {step.grammar ? (
             <ShareGrammarQuestion
               item={step.grammar}
@@ -391,16 +395,17 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
               correct={shareAnswerMatches(step, answers[index] ?? '')}
               verdict={shareFeedbackLine(step, answers[index] ?? '')}
               actionLabel={index + 1 === steps.length ? 'See your score' : 'Next'}
-              onAction={() => holdScroll(() => {
+              onAction={() => {
                 if (index + 1 >= steps.length) {
                   const elapsed = attemptStart.current == null ? 0 : Math.max(0, Math.round((Date.now() - attemptStart.current) / 1000));
                   setSeconds(elapsed);
                   setFinished(true);
                   return;
                 }
+                quizQuestion.scrollNext();
                 setDraft([]);
                 setIndex((current) => current + 1);
-              })}
+              }}
             >
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
             </AnswerFeedback>
