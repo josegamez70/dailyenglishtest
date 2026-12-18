@@ -20,6 +20,7 @@ import { holdScroll } from '../holdScroll';
 import { noteShareKind } from '../signupSource';
 import { ClipPlayer } from './SoundBox';
 import { AnswerFeedback } from './AnswerFeedback';
+import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { useRetroTheme } from '../retroTheme';
 import type { GrammarItem } from '../grammarSet';
 
@@ -136,6 +137,7 @@ function passage(card: ShareCard): string {
 
 export function SharePage({ id = '' }: { id?: string }) {
   const retro = useRetroTheme();
+  const quizQuestion = useQuizQuestionAnchor();
   const [card, setCard] = useState<ShareCard | null>(() => (id ? null : decodeShare(window.location.hash.replace(/^#/, ''))));
   const [loading, setLoading] = useState(Boolean(id));
   const [signedIn, setSignedIn] = useState(false);
@@ -347,7 +349,9 @@ export function SharePage({ id = '' }: { id?: string }) {
       )}
       {(started || !showPassage) && !finished && step && (
         <section className="mt-4">
-          <p className="text-base font-semibold">Question {index + 1} of {steps.length}</p>
+          <div ref={quizQuestion.ref} className="quiz-question">
+            <p className="text-base font-semibold">Question {index + 1} of {steps.length}</p>
+          </div>
           {step.grammar ? (
             <ShareGrammarQuestion
               item={step.grammar}
@@ -419,16 +423,17 @@ export function SharePage({ id = '' }: { id?: string }) {
               correct={shareAnswerMatches(step, answers[index] ?? '')}
               verdict={shareFeedbackLine(step, answers[index] ?? '')}
               actionLabel={index + 1 === steps.length ? 'See your score' : 'Next'}
-              onAction={() => holdScroll(() => {
+              onAction={() => {
                 if (index + 1 >= steps.length) {
                   const elapsed = attemptStart.current == null ? 0 : Math.max(0, Math.round((Date.now() - attemptStart.current) / 1000));
                   setRecipientSeconds(elapsed);
                   setFinished(true);
                   return;
                 }
+                quizQuestion.scrollNext();
                 setDraft([]);
                 setIndex((current) => current + 1);
-              })}
+              }}
             >
               {step.explanation && <p className="mt-2">{step.explanation}</p>}
             </AnswerFeedback>

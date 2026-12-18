@@ -4,6 +4,7 @@ import { buildShareLink } from '../shareChallenge';
 import { ExerciseComplete } from './ExerciseComplete';
 import { SpanishWhy, answerStatus } from './SpanishWhy';
 import { AnswerFeedback } from './AnswerFeedback';
+import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { playEffect, primeAudio } from '../effects';
 import { addVocabAnswers } from '../badges';
 import { loadBadgeStats } from '../badgeStats';
@@ -378,6 +379,7 @@ function Quiz({
   const attemptStarted = useRef(Date.now());
   const badgeStart = useRef<Awaited<ReturnType<typeof loadBadgeStats>> | null>(null);
   const retro = useRetroTheme();
+  const quizQuestion = useQuizQuestionAnchor();
   useEffect(() => {
     let ignore = false;
     loadBadgeStats().then((stats) => {
@@ -511,8 +513,10 @@ function Quiz({
 
   return (
     <div className="mt-4">
-      <p className="text-base font-semibold">Question {index + 1} of {questions.length}</p>
-      {poolCount ? <p className="text-sm">Round of {questions.length} from {poolCount} words</p> : null}
+      <div ref={quizQuestion.ref} className="quiz-question">
+        <p className="text-base font-semibold">Question {index + 1} of {questions.length}</p>
+        {poolCount ? <p className="text-sm">Round of {questions.length} from {poolCount} words</p> : null}
+      </div>
       <h2 className="mt-3 text-xl font-bold">{question.prompt}</h2>
       <div className="mt-4 space-y-2">
         {question.choices.map((choice) => (
@@ -553,8 +557,8 @@ function Quiz({
               setDone(true);
               return;
             }
+            quizQuestion.scrollNext();
             setIndex((current) => current + 1);
-            window.scrollTo({ top: 0 });
           }}
         >
           {!correct && (

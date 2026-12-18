@@ -3,6 +3,7 @@ import { ExerciseComplete } from './ExerciseComplete';
 import { FreeLimitNotice } from './FreeLimitNotice';
 import { SpanishWhy, answerStatus } from './SpanishWhy';
 import { AnswerFeedback } from './AnswerFeedback';
+import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { playEffect, primeAudio } from '../effects';
 import { useRetroTheme } from '../retroTheme';
 import { addExercise } from '../badges';
@@ -168,6 +169,7 @@ export function GrammarPage({
   const [title, setTitle] = useState('');
   const [savedTopic, setSavedTopic] = useState('');
   const [index, setIndex] = useState(0);
+  const quizQuestion = useQuizQuestionAnchor();
   const [choices, setChoices] = useState<string[]>([]);
   const [placed, setPlaced] = useState<string[][]>([]);
   const [grades, setGrades] = useState<ItemGrade[]>([]);
@@ -395,8 +397,8 @@ export function GrammarPage({
     }
     setChecked(false);
     if (index < items.length - 1) {
+      quizQuestion.scrollNext();
       setIndex(index + 1);
-      window.scrollTo({ top: 0 });
       return;
     }
     finish();
@@ -543,9 +545,11 @@ export function GrammarPage({
           <h1 className="text-center text-2xl font-bold">{title}</h1>
           <p className="grammar-meta">{grammarTopicLine(level, savedTopic)}</p>
           <SavedSetNote fromSaved={fromSaved} saveNote={saveNote} />
-          <p className="mt-4 text-base font-semibold">Question {index + 1} of {items.length}</p>
-          <div className="mt-1 h-2.5 w-full rounded-full bg-slate-300 dark:bg-slate-600">
-            <div className="h-2.5 rounded-full bg-blue-700" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
+          <div ref={quizQuestion.ref} className="quiz-question">
+            <p className="mt-4 text-base font-semibold">Question {index + 1} of {items.length}</p>
+            <div className="mt-1 h-2.5 w-full rounded-full bg-slate-300 dark:bg-slate-600">
+              <div className="h-2.5 rounded-full bg-blue-700" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
+            </div>
           </div>
           <p className="mt-4 text-sm font-bold uppercase tracking-wide text-blue-800 dark:text-blue-200">{grammarFormatLabel(current)}</p>
           {current.kind === 'choice' ? (
