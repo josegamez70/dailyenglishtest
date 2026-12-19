@@ -51,6 +51,8 @@ test('each tape is a complete four-act session', () => {
     for (const word of tape.words) {
       assert.equal(spoken.toLowerCase().includes(word.term.toLowerCase()) || word.quote.length > 0, true, word.term);
       assert.equal(word.meaning.length > 0, true, word.term);
+      const meaningWords = word.meaning.split(/\s+/).filter(Boolean).length;
+      assert.equal(meaningWords >= 5 && meaningWords <= 12, true, `${word.term}: ${word.meaning}`);
     }
   }
 });
@@ -181,4 +183,20 @@ test('scene grammar hides the spoken line until the answer, and choices are not 
   assert.equal(grammarSlots.size >= 3, true, [...grammarSlots].join(','));
   assert.equal(quizSlots.size >= 3, true, [...quizSlots].join(','));
   assert.equal([...grammarSlots].every((slot) => slot === 0), false);
+});
+
+test('tape notes and meanings stay in English and are long enough to save', () => {
+  const catalog = read('../data/vhsTapes.ts');
+  const page = read('../components/VideoclubPage.tsx');
+  assert.equal(catalog.includes('es el personal'), false);
+  assert.equal(catalog.includes('cuando la llamada'), false);
+  assert.equal(catalog.includes('dthe desk'), false);
+  const spanish = /\b(cuando|llamada|puerta|personal|tambien|también)\b|[áéíóúñ¿¡]/i;
+  assert.equal(spanish.test(catalog), false);
+  assert.equal(spanish.test(page), false);
+  const desk = VHS_TAPES[0].words.find((word) => word.term === 'desk');
+  const dead = VHS_TAPES[2].words.find((word) => word.term === 'goes dead');
+  assert.match(desk?.note ?? '', /gate counter/);
+  assert.match(dead?.note ?? '', /connection suddenly cuts off/);
+  assert.equal(VHS_TAPES[0].words.find((word) => word.term === 'ticket')?.meaning, 'a printed or digital pass for a flight');
 });
