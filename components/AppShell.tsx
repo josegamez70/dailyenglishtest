@@ -12,7 +12,7 @@ const baseItems: { id: ShellItem; label: string; labelEs?: string; path: string 
   { id: 'grammar', label: 'Grammar', path: '/grammar' },
   { id: 'vocabulary', label: 'Vocabulary builder', path: '/vocabulary' },
   { id: 'situations', label: 'Real Life Situations', path: '/situations' },
-  { id: 'videoclub', label: 'Videoclub VHS', path: '/videoclub' },
+  { id: 'videoclub', label: 'VHS Video Club', path: '/videoclub' },
   { id: 'challenge', label: 'Daily challenge', path: '/daily-challenge' },
   { id: 'scoreboard', label: 'Scoreboard', path: '/scoreboard' },
   { id: 'tasks', label: 'Tasks', path: '/tasks' },

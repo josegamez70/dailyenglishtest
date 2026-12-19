@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { VHS_TAPES, dialogueText, gappedLine, tapesForLevel } from '../data/vhsTapes.ts';
 import { markVhsSeen, readVhsProgress, stampLabel, VHS_PROGRESS_KEY } from '../vhsProgress.ts';
-import { formatVhsClock, rewindMs, tapeDurationMs, turnIndexAt } from '../vhsPlayback.ts';
+import { cueFromDurations, elapsedFromCue, formatVhsClock, rewindMs, tapeDurationMs, turnIndexAt } from '../vhsPlayback.ts';
+import { resolveVhsAudioLine, vhsLineSsml, vhsVoiceForTurn } from '../vhsTapeAudio.ts';
+import { AZURE_VOICE_FEMALE, AZURE_VOICE_MALE } from '../azureSpeech.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -60,7 +62,7 @@ test('tape progress and the rewind clock stay local', () => {
   };
   assert.deepEqual(readVhsProgress(store), {});
   const saved = markVhsSeen('last-boarding-call', 9, 12, store);
-  assert.equal(stampLabel(saved['last-boarding-call']), 'VISTA · 9/12');
+  assert.equal(stampLabel(saved['last-boarding-call']), 'WATCHED · 9/12');
   assert.equal(memory.get(VHS_PROGRESS_KEY)?.includes('last-boarding-call'), true);
   assert.equal(rewindMs(3200), 0);
   assert.equal(rewindMs(12000), 7000);
@@ -78,20 +80,27 @@ test('videoclub is reachable without a new database table', () => {
   const landing = read('../components/Landing.tsx');
   assert.match(app, /\/videoclub/);
   assert.match(app, /path === '\/videoclub' && !account.signedIn/);
-  assert.match(shell, /label: 'Videoclub VHS'/);
+  assert.match(shell, /label: 'VHS Video Club'/);
   assert.match(toml, /from = "\/videoclub"/);
   assert.match(landing, /href="\/videoclub"/);
-  assert.match(page, /speechSynthesis/);
+  assert.equal(page.includes('speechSynthesis'), false);
+  assert.match(page, /loadVhsLineAudio/);
   assert.match(page, /AnswerFeedback/);
   assert.match(page, /stashShareWords/);
   assert.match(page, /saveVocabularyWord/);
-  assert.match(page, /Pasar al Quiz/);
+  assert.match(page, /Go to the quiz/);
   assert.match(page, /SUBS ON/);
   assert.match(page, /INSERT VHS/);
   assert.match(page, /PAUSE ❚❚/);
   assert.match(page, /REW ◀◀/);
   assert.match(page, /vhs-btn-primary/);
-  assert.match(page, /Crear cuenta gratis/);
+  assert.match(page, /Create free account/);
+  assert.match(page, /Tap to skip/);
+  assert.match(page, /Level \{item.level\}/);
+  assert.match(landing, /VHS Video Club/);
+  const spanish = /Todas|Nivel |Cinta vista|Toca para|Guardar en|Crear cuenta|Volver al|VISTA|Pasar al|Gramática|Pregunta/;
+  assert.equal(spanish.test(page), false);
+  assert.equal(spanish.test(read('../data/vhsTapes.ts')), false);
   const css = read('../videoclub.css');
   assert.match(css, /flex-direction:\s*column/);
   assert.match(css, /width:\s*240px/);
@@ -99,4 +108,34 @@ test('videoclub is reachable without a new database table', () => {
   assert.match(css, /html\[data-theme="retro95"\] \.vhs-step/);
   assert.match(css, /border-radius:\s*0/);
   assert.equal(page.includes('supabase'), false);
+});
+
+test('tape audio looks up a curated line and picks the character voice', () => {
+  const female = resolveVhsAudioLine('last-boarding-call', 0);
+  const male = resolveVhsAudioLine('last-boarding-call', 1);
+  assert.equal(female?.voice, AZURE_VOICE_FEMALE);
+  assert.equal(male?.voice, AZURE_VOICE_MALE);
+  assert.equal(vhsVoiceForTurn({ gender: 'female' }), 'en-US-AvaMultilingualNeural');
+  assert.equal(vhsVoiceForTurn({ gender: 'male' }), 'en-US-AndrewMultilingualNeural');
+  assert.equal(resolveVhsAudioLine('last-boarding-call', 99), null);
+  assert.equal(resolveVhsAudioLine('../secret', 0), null);
+  assert.equal(resolveVhsAudioLine('last-boarding-call', '1;drop'), null);
+  const ssml = vhsLineSsml(female!);
+  assert.match(ssml.ssml, /en-US-AvaMultilingualNeural/);
+  assert.match(ssml.ssml, /night flight to Lisbon/);
+  const api = read('../api/vhs-tape-audio.ts');
+  assert.match(api, /resolveVhsAudioLine/);
+  assert.match(api, /audio\/mpeg/);
+  assert.match(api, /VHS_AUDIO_CACHE_CONTROL/);
+  assert.equal(api.includes('auth_required'), false);
+  assert.match(api, /body.text != null/);
+});
+
+test('measured clip lengths keep the highlighted line on the audio clock', () => {
+  const durations = [2000, 3000, 1500];
+  assert.deepEqual(cueFromDurations(durations, 0), { index: 0, offsetMs: 0, totalMs: 6500 });
+  assert.deepEqual(cueFromDurations(durations, 2500), { index: 1, offsetMs: 500, totalMs: 6500 });
+  assert.equal(cueFromDurations(durations, 5000).index, 2);
+  assert.equal(elapsedFromCue(durations, 1, 500), 2500);
+  assert.equal(cueFromDurations(durations, rewindMs(2500)).index, 0);
 });

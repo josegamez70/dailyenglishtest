@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnswerFeedback } from './AnswerFeedback';
 import { DefinedText, DictionaryPopup } from './DefinedText';
 import { VhsScene } from './VhsScenes';
@@ -10,26 +10,18 @@ import {
   type VhsTape,
   type VhsWord,
 } from '../data/vhsTapes';
-import {
-  isEnUsLang,
-  narrationVoice,
-  speakersWithGender,
-  voicesBySpeaker,
-  type ListedVoice,
-} from '../dialogue';
-import { whenVoicesReady } from '../speechVoices';
 import { useQuizQuestionAnchor } from '../scrollQuiz';
+import { loadVhsLineAudio, measureAudioMs } from '../vhsAudioClient';
 import { setVocabLessonContext, setVocabSignInHandler } from '../vocabulary';
 import { saveVocabularyWord } from '../vocabularyStore';
 import { stashShareWords, type ShareMissDraft } from '../shareGuest';
 import { markVhsSeen, readVhsProgress, stampLabel, type VhsStamp } from '../vhsProgress';
 import {
-  VHS_SPEECH_RATE,
   cleanLookupWord,
+  cueFromDurations,
+  elapsedFromCue,
   formatVhsClock,
   rewindMs,
-  tapeDurationMs,
-  turnIndexAt,
 } from '../vhsPlayback';
 
 type Act = 'shelf' | 'insert' | 'listen' | 'quiz' | 'grammar' | 'vocab';
@@ -41,27 +33,6 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function stopSpeech() {
-  try {
-    window.speechSynthesis?.cancel();
-  } catch {
-    /* a missing voice engine should not break eject */
-  }
-}
-
-function listedVoices(): ListedVoice[] {
-  try {
-    return (window.speechSynthesis?.getVoices() ?? []).map((voice) => ({
-      name: voice.name,
-      lang: voice.lang,
-      voiceURI: voice.voiceURI,
-      default: voice.default,
-    }));
-  } catch {
-    return [];
-  }
-}
-
 function sessionWords(tape: VhsTape, tapped: string[]): VhsWord[] {
   const known = new Set(tape.words.map((word) => word.term.toLowerCase()));
   const extra = tapped
@@ -71,9 +42,9 @@ function sessionWords(tape: VhsTape, tapped: string[]): VhsWord[] {
     .slice(0, 6)
     .map((term) => ({
       term,
-      meaning: 'Palabra que miraste en la escena.',
+      meaning: 'A word you looked up in the scene.',
       quote: tape.turns.find((turn) => turn.line.toLowerCase().includes(term.toLowerCase()))?.line ?? term,
-      note: 'La tocaste en los subtítulos.',
+      note: 'You tapped this word in the subtitles.',
     }));
   return [...tape.words, ...extra];
 }
@@ -85,7 +56,7 @@ function draftsFor(tape: VhsTape, words: VhsWord[]): ShareMissDraft[] {
     example: word.quote,
     sourceType: 'listening',
     lessonTitle: tape.title,
-    topic: 'Videoclub VHS',
+    topic: 'Video Club',
     level: tape.level,
   }));
 }
@@ -108,8 +79,8 @@ export function VideoclubPage({
     setVocabLessonContext({
       signedIn,
       sourceType: 'listening',
-      lessonTitle: tape?.title ?? 'Videoclub VHS',
-      topic: 'Videoclub VHS',
+      lessonTitle: tape?.title ?? 'Video Club',
+      topic: 'Video Club',
       level: tape?.level ?? '',
       story: tape ? dialogueText(tape) : '',
     });
@@ -119,7 +90,7 @@ export function VideoclubPage({
       });
     }
     return () => {
-      stopSpeech();
+      /* ListenAct stops its own audio when it unmounts. */
       if (!signedIn) setVocabSignInHandler(null);
     };
   }, [signedIn, tape]);
@@ -127,7 +98,6 @@ export function VideoclubPage({
   const shelf = tapesForLevel(filter);
 
   const openTape = (next: VhsTape) => {
-    stopSpeech();
     setTape(next);
     setTapped([]);
     setScore(0);
@@ -136,7 +106,6 @@ export function VideoclubPage({
   };
 
   const eject = () => {
-    stopSpeech();
     setTape(null);
     setAct('shelf');
     setStamps(readVhsProgress());
@@ -150,20 +119,20 @@ export function VideoclubPage({
         <p className="vhs-note">
           <a href="/">Daily English Test</a>
           {' · '}
-          <a href="/#sign-in">Entrar</a>
+          <a href="/#sign-in">Sign in</a>
         </p>
       )}
       {act === 'shelf' && (
         <>
-          <p className="vhs-kicker">Videoclub</p>
-          <h1 className="vhs-title">Videoclub VHS</h1>
-          <p className="vhs-lead">Elige una cinta. Escucha la escena en el televisor, luego el quiz, la gramática y las palabras.</p>
+          <p className="vhs-kicker">Video Club</p>
+          <h1 className="vhs-title">VHS Video Club</h1>
+          <p className="vhs-lead">Choose a tape. Watch the scene on the TV, then take the quiz, the grammar, and the words.</p>
           {onHome && (
             <p className="vhs-note">
-              <button type="button" className="vhs-btn" onClick={onHome}>Volver al inicio</button>
+              <button type="button" className="vhs-btn" onClick={onHome}>Back to home</button>
             </p>
           )}
-          <div className="vhs-filters" role="group" aria-label="Nivel">
+          <div className="vhs-filters" role="group" aria-label="Level">
             {(['all', 'B1', 'B2', 'C1'] as const).map((level) => (
               <button
                 key={level}
@@ -172,7 +141,7 @@ export function VideoclubPage({
                 aria-pressed={filter === level}
                 onClick={() => setFilter(level)}
               >
-                {level === 'all' ? 'Todas' : level}
+                {level === 'all' ? 'All' : level}
               </button>
             ))}
           </div>
@@ -183,7 +152,7 @@ export function VideoclubPage({
                 <span className="vhs-sleeve-body">
                   <h2>{item.title}</h2>
                   <p className="vhs-meta">{item.place} · {item.genre} · {item.year}</p>
-                  <span className="vhs-badge">Nivel {item.level}</span>
+                  <span className="vhs-badge">Level {item.level}</span>
                   {stamps[item.id] && <span className="vhs-stamp">{stampLabel(stamps[item.id])}</span>}
                 </span>
               </button>
@@ -195,7 +164,7 @@ export function VideoclubPage({
       {tape && act !== 'shelf' && (
         <>
           <p className="vhs-kicker">{tape.title} · {tape.year}</p>
-          <div className="vhs-steps" aria-label="Sesión">
+          <div className="vhs-steps" aria-label="Session">
             {STEPS.map((label, index) => {
               const current = act === 'insert' || act === 'listen' ? 0 : act === 'quiz' ? 1 : act === 'grammar' ? 2 : 3;
               return <span key={label} className={`vhs-step${current === index ? ' vhs-step-on' : ''}`}>{label}</span>;
@@ -212,7 +181,7 @@ export function VideoclubPage({
         <ListenAct
           tape={tape}
           onTapWord={(word) => setTapped((current) => current.includes(word) ? current : [...current, word])}
-          onQuiz={() => { stopSpeech(); setAct('quiz'); }}
+          onQuiz={() => setAct('quiz')}
           onEject={eject}
         />
       )}
@@ -235,7 +204,7 @@ export function VideoclubPage({
 
       {tape && act === 'grammar' && (
         <ChoiceAct
-          title="Act 3 · Gramática de la escena"
+          title="Act 3 · Scene grammar"
           items={tape.grammar.map((item) => ({
             prompt: gappedLine(item),
             quote: item.line,
@@ -283,7 +252,7 @@ function InsertScene({ tape, onDone }: { tape: VhsTape; onDone: () => void }) {
             <span className="vhs-cassette-label">{tape.title}</span>
           </span>
         </div>
-        <button type="button" className="vhs-skip" onClick={onDone}>Toca para saltar</button>
+        <button type="button" className="vhs-skip" onClick={onDone}>Tap to skip</button>
       </div>
     </div>
   );
@@ -300,18 +269,23 @@ function ListenAct({
   onQuiz: () => void;
   onEject: () => void;
 }) {
-  const total = useMemo(() => tapeDurationMs(tape.turns), [tape]);
   const [playing, setPlaying] = useState(false);
   const [subs, setSubs] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [turn, setTurn] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [audioError, setAudioError] = useState('');
   const [osd, setOsd] = useState<'PLAY' | 'PAUSE' | 'REW'>('PLAY');
   const [osdBright, setOsdBright] = useState(true);
   const [staticBurst, setStaticBurst] = useState(!prefersReducedMotion());
-  const playId = useRef(0);
-  const elapsedRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const urlsRef = useRef<string[]>([]);
+  const durationsRef = useRef<number[]>([]);
+  const lineRef = useRef(0);
   const playingRef = useRef(false);
   const osdTimer = useRef(0);
+  const lineNodes = useRef<(HTMLParagraphElement | null)[]>([]);
 
   const flashOsd = (mode: 'PLAY' | 'PAUSE' | 'REW') => {
     setOsd(mode);
@@ -320,105 +294,160 @@ function ListenAct({
     osdTimer.current = window.setTimeout(() => setOsdBright(false), 2500);
   };
 
+  const syncFromAudio = () => {
+    const audio = audioRef.current;
+    const durations = durationsRef.current;
+    if (!audio || !durations.length) return;
+    const next = elapsedFromCue(durations, lineRef.current, Math.round(audio.currentTime * 1000));
+    setElapsed(next);
+    setTurn(lineRef.current);
+  };
+
+  const stopAudio = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  };
+
   useEffect(() => {
     flashOsd('PLAY');
     const clearStatic = window.setTimeout(() => setStaticBurst(false), 450);
-    return () => {
-      window.clearTimeout(osdTimer.current);
-      window.clearTimeout(clearStatic);
-      playId.current += 1;
-      playingRef.current = false;
-      stopSpeech();
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audioRef.current = audio;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const urls = await Promise.all(tape.turns.map((_, index) => loadVhsLineAudio(tape.id, index)));
+        const durations = await Promise.all(urls.map((url) => measureAudioMs(url)));
+        if (cancelled) return;
+        urlsRef.current = urls;
+        durationsRef.current = durations;
+        setTotal(durations.reduce((sum, value) => sum + value, 0));
+        setReady(true);
+      } catch {
+        if (!cancelled) setAudioError('The tape audio could not be loaded. Try PLAY again.');
+      }
     };
-  }, []);
-
-  useEffect(() => {
-    if (!playing) return undefined;
-    const timer = window.setInterval(() => {
-      const next = Math.min(total, elapsedRef.current + 250);
-      elapsedRef.current = next;
-      setElapsed(next);
-      setTurn(turnIndexAt(tape.turns, next));
-      if (next >= total) {
+    void load();
+    const onTime = () => syncFromAudio();
+    const onEnded = () => {
+      if (!playingRef.current) return;
+      const next = lineRef.current + 1;
+      if (next >= urlsRef.current.length) {
         playingRef.current = false;
         setPlaying(false);
+        setTurn(Math.max(0, urlsRef.current.length - 1));
+        setElapsed(durationsRef.current.reduce((sum, value) => sum + value, 0));
+        return;
       }
-    }, 250);
-    return () => window.clearInterval(timer);
-  }, [playing, tape, total]);
+      void playLine(next, 0);
+    };
+    audio.addEventListener('timeupdate', onTime);
+    audio.addEventListener('ended', onEnded);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(osdTimer.current);
+      window.clearTimeout(clearStatic);
+      playingRef.current = false;
+      audio.removeEventListener('timeupdate', onTime);
+      audio.removeEventListener('ended', onEnded);
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    };
+  }, [tape]);
 
-  const speakFrom = (index: number) => {
-    const id = playId.current + 1;
-    playId.current = id;
-    stopSpeech();
-    const speak = () => {
-      if (playId.current !== id || !playingRef.current) return;
-      const voices = listedVoices();
-      const speakers = speakersWithGender(tape.turns.map((item) => ({
-        speaker: item.speaker,
-        line: item.line,
-        gender: item.gender,
-      })));
-      const chosen = voicesBySpeaker(speakers, voices);
-      tape.turns.slice(index).forEach((item, offset) => {
-        const utterance = new SpeechSynthesisUtterance(item.line);
-        utterance.lang = 'en-US';
-        utterance.rate = VHS_SPEECH_RATE;
-        const choice = chosen[item.speaker.toLowerCase()] ?? narrationVoice(voices);
-        if (choice.pitch) utterance.pitch = choice.pitch;
-        const live = window.speechSynthesis?.getVoices() ?? [];
-        const match = live.find((voice) => voice.voiceURI === choice.voiceURI)
-          || live.find((voice) => voice.name === choice.name && isEnUsLang(voice.lang || ''));
-        if (match) utterance.voice = match;
-        utterance.onstart = () => {
-          if (playId.current !== id) return;
-          setTurn(index + offset);
-        };
-        utterance.onerror = (event) => {
-          if (event.error === 'interrupted' || event.error === 'canceled') return;
-        };
-        try {
-          window.speechSynthesis?.speak(utterance);
-        } catch {
-          /* the clock still moves the subtitles */
-        }
+  useEffect(() => {
+    if (!subs) return;
+    lineNodes.current[turn]?.scrollIntoView({
+      block: 'nearest',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }, [turn, subs]);
+
+  const playLine = async (index: number, offsetMs: number) => {
+    const audio = audioRef.current;
+    const url = urlsRef.current[index];
+    if (!audio || !url) return;
+    lineRef.current = index;
+    setTurn(index);
+    if (audio.src !== url) audio.src = url;
+    const start = () => {
+      try {
+        audio.currentTime = Math.max(0, offsetMs / 1000);
+      } catch {
+        /* some browsers reject a seek before metadata */
+      }
+      if (!playingRef.current) return;
+      void audio.play().catch(() => {
+        playingRef.current = false;
+        setPlaying(false);
+        setAudioError('Playback was blocked. Press PLAY again.');
       });
     };
-    if (!window.speechSynthesis) {
-      speak();
-      return;
-    }
-    void whenVoicesReady(window.speechSynthesis).then(speak).catch(() => speak());
+    if (audio.readyState >= 1) start();
+    else audio.onloadedmetadata = start;
+    syncFromAudio();
   };
 
   const play = () => {
-    if (elapsedRef.current >= total) {
-      elapsedRef.current = 0;
-      setElapsed(0);
-      setTurn(0);
+    if (!ready) {
+      setAudioError('The tape is still loading.');
+      return;
     }
+    const durations = durationsRef.current;
+    const totalMs = durations.reduce((sum, value) => sum + value, 0);
+    const audio = audioRef.current;
+    let startAt = audio && durations.length
+      ? elapsedFromCue(durations, lineRef.current, Math.round((audio.currentTime || 0) * 1000))
+      : 0;
+    if (startAt >= totalMs) startAt = 0;
+    const cue = cueFromDurations(durations, startAt);
     playingRef.current = true;
     setPlaying(true);
+    setAudioError('');
     flashOsd('PLAY');
-    speakFrom(turnIndexAt(tape.turns, elapsedRef.current));
+    void playLine(cue.index, cue.offsetMs);
   };
 
   const pause = () => {
     playingRef.current = false;
-    playId.current += 1;
     setPlaying(false);
+    audioRef.current?.pause();
+    syncFromAudio();
     flashOsd('PAUSE');
-    stopSpeech();
   };
 
   const rewind = () => {
-    const next = rewindMs(elapsedRef.current);
-    elapsedRef.current = next;
+    const durations = durationsRef.current;
+    if (!durations.length) return;
+    const current = audioRef.current
+      ? elapsedFromCue(durations, lineRef.current, Math.round((audioRef.current.currentTime || 0) * 1000))
+      : elapsed;
+    const next = rewindMs(current);
+    const cue = cueFromDurations(durations, next);
     setElapsed(next);
-    const index = turnIndexAt(tape.turns, next);
-    setTurn(index);
+    setTurn(cue.index);
     flashOsd('REW');
-    if (playingRef.current) speakFrom(index);
+    if (playingRef.current) void playLine(cue.index, cue.offsetMs);
+    else {
+      lineRef.current = cue.index;
+      const audio = audioRef.current;
+      const url = urlsRef.current[cue.index];
+      if (audio && url) {
+        audio.src = url;
+        audio.currentTime = cue.offsetMs / 1000;
+      }
+    }
+  };
+
+  const leave = () => {
+    playingRef.current = false;
+    stopAudio();
+    onEject();
   };
 
   return (
@@ -441,13 +470,15 @@ function ListenAct({
           <button type="button" className="vhs-vcr-btn" onClick={rewind}>⏪ -5s</button>
           <button type="button" className="vhs-vcr-btn" onClick={playing ? pause : play}>{playing ? '⏸ PAUSE' : '▶ PLAY'}</button>
           <button type="button" className="vhs-vcr-btn" onClick={() => setSubs((value) => !value)}>{subs ? 'SUBS ON' : 'SUBS OFF'}</button>
-          <button type="button" className="vhs-vcr-btn" onClick={onEject}>⏏ EJECT</button>
+          <button type="button" className="vhs-vcr-btn" onClick={leave}>⏏ EJECT</button>
         </div>
         <div className="vhs-progress" aria-hidden="true">
-          <span style={{ width: `${Math.min(100, (elapsed / total) * 100)}%` }} />
+          <span style={{ width: `${total ? Math.min(100, (elapsed / total) * 100) : 0}%` }} />
         </div>
         <p className="vhs-clock">{formatVhsClock(elapsed)} / {formatVhsClock(total)}</p>
       </div>
+      {audioError && <p className="vhs-note" role="status">{audioError}</p>}
+      {!ready && !audioError && <p className="vhs-note">Loading the tape…</p>}
       {subs && (
         <div
           className="vhs-subs"
@@ -460,16 +491,20 @@ function ListenAct({
           }}
         >
           {tape.turns.map((item, index) => (
-            <p key={`${item.speaker}-${index}`} className={`vhs-sub${index === turn ? ' vhs-sub-on' : ''}`}>
+            <p
+              key={`${item.speaker}-${index}`}
+              ref={(node) => { lineNodes.current[index] = node; }}
+              className={`vhs-sub${index === turn ? ' vhs-sub-on' : ''}`}
+            >
               <span className="vhs-speaker">{item.speaker}</span>
               <DefinedText text={item.line} />
             </p>
           ))}
         </div>
       )}
-      <p className="vhs-note">Toca una palabra del subtítulo para verla y guardarla para el acto 4.</p>
+      <p className="vhs-note">Tap a subtitle word to look it up and keep it for act 4.</p>
       <p className="vhs-note">
-        <button type="button" className="vhs-btn" onClick={onQuiz}>Pasar al Quiz →</button>
+        <button type="button" className="vhs-btn" onClick={() => { playingRef.current = false; stopAudio(); onQuiz(); }}>Go to the quiz →</button>
       </p>
     </section>
   );
@@ -507,7 +542,7 @@ function ChoiceAct({
   return (
     <section className="vhs-card" ref={anchor.ref}>
       <h2 className="vhs-title">{title}</h2>
-      <p className="vhs-meta">Pregunta {index + 1} de {items.length}</p>
+      <p className="vhs-meta">Question {index + 1} of {items.length}</p>
       {item.quote && <p className="vhs-note">«{item.quote}»</p>}
       <p className="vhs-lead">{item.prompt}</p>
       <div className="vhs-choices">
@@ -527,8 +562,8 @@ function ChoiceAct({
         <AnswerFeedback
           resetKey={`${title}-${index}`}
           correct={correct}
-          verdict={correct ? 'Correcto' : 'No es esa'}
-          actionLabel={index + 1 >= items.length ? 'Continuar' : 'Siguiente'}
+          verdict={correct ? 'Correct' : 'Not that one'}
+          actionLabel={index + 1 >= items.length ? 'Continue' : 'Next'}
           onAction={next}
         >
           <p>{item.why}</p>
@@ -573,7 +608,7 @@ function VocabAct({
   const saveAll = async () => {
     if (!signedIn) {
       stashShareWords(draftsFor(tape, words));
-      setSaveNote('Las palabras quedan guardadas en este navegador. Entra para pasarlas a tu vocabulario.');
+      setSaveNote('These words are saved in this browser. Sign in to move them into your vocabulary.');
       return;
     }
     let saved = 0;
@@ -584,24 +619,24 @@ function VocabAct({
         example: word.quote,
         sourceType: 'listening',
         lessonTitle: tape.title,
-        topic: 'Videoclub VHS',
+        topic: 'Video Club',
         level: tape.level,
       });
       if (result.ok) saved += 1;
     }
-    setSaveNote(saved ? `Guardadas ${saved} palabras en tu Vocabulario.` : 'No se pudieron guardar ahora. Puedes intentarlo otra vez.');
+    setSaveNote(saved ? `Saved ${saved} words to your vocabulary.` : 'The words could not be saved just now. You can try again.');
   };
 
   if (finished) {
     return (
       <section className="vhs-card">
-        <h2 className="vhs-title">Cinta vista</h2>
-        <p className="vhs-lead">{tape.title} queda marcada en la estantería.</p>
+        <h2 className="vhs-title">Tape watched</h2>
+        <p className="vhs-lead">{tape.title} is marked on the shelf.</p>
         {signedIn ? (
-          <button type="button" className="vhs-btn" onClick={() => { void saveAll(); }}>Guardar palabras en mi Vocabulario</button>
+          <button type="button" className="vhs-btn" onClick={() => { void saveAll(); }}>Save words to my vocabulary</button>
         ) : (
           <div className="vhs-finale-actions">
-            <p className="vhs-lead">Guarda estas palabras gratis en tu vocabulario.</p>
+            <p className="vhs-lead">Save these words in your vocabulary for free.</p>
             <button
               type="button"
               className="vhs-btn vhs-btn-primary"
@@ -609,14 +644,14 @@ function VocabAct({
                 void saveAll().then(() => window.location.assign('/#sign-in'));
               }}
             >
-              Crear cuenta gratis
+              Create free account
             </button>
-            <button type="button" className="vhs-btn" onClick={() => { void saveAll(); }}>Guardar en este navegador</button>
+            <button type="button" className="vhs-btn" onClick={() => { void saveAll(); }}>Save in this browser</button>
           </div>
         )}
         {saveNote && <p className="vhs-note" role="status">{saveNote}</p>}
         <p className="vhs-finale-actions">
-          <button type="button" className="vhs-btn" onClick={onShelf}>Volver al Videoclub</button>
+          <button type="button" className="vhs-btn" onClick={onShelf}>Back to Video Club</button>
         </p>
       </section>
     );
@@ -628,7 +663,7 @@ function VocabAct({
     return (
       <section className="vhs-card" ref={anchor.ref}>
         <h2 className="vhs-title">Act 4 · Word Builder</h2>
-        <p className="vhs-meta">{step + 1} de {tape.builder.length}</p>
+        <p className="vhs-meta">{step + 1} of {tape.builder.length}</p>
         <p className="vhs-lead">{item.prompt}</p>
         <div className="vhs-choices">
           {item.options.map((option) => (
@@ -647,8 +682,8 @@ function VocabAct({
           <AnswerFeedback
             resetKey={`builder-${step}`}
             correct={correct}
-            verdict={correct ? 'Correcto' : 'No es esa'}
-            actionLabel={step + 1 >= tape.builder.length ? 'Ver flashcards' : 'Siguiente'}
+            verdict={correct ? 'Correct' : 'Not that one'}
+            actionLabel={step + 1 >= tape.builder.length ? 'See flashcards' : 'Next'}
             onAction={() => {
               const points = builderScore + (correct ? 1 : 0);
               setBuilderScore(points);
@@ -661,7 +696,7 @@ function VocabAct({
               setStep((current) => current + 1);
             }}
           >
-            <p>La frase sale de la escena de {tape.title}.</p>
+            <p>This sentence comes from the {tape.title} scene.</p>
           </AnswerFeedback>
         )}
       </section>
@@ -672,7 +707,7 @@ function VocabAct({
   return (
     <section className="vhs-card">
       <h2 className="vhs-title">Flashcards</h2>
-      <p className="vhs-meta">{card + 1} de {words.length}</p>
+      <p className="vhs-meta">{card + 1} of {words.length}</p>
       <button type="button" className="vhs-flash vhs-choice" onClick={() => setFlipped((value) => !value)}>
         {flipped ? (
           <span>
@@ -686,7 +721,7 @@ function VocabAct({
           </span>
         )}
       </button>
-      <p className="vhs-note">Toca la tarjeta para girarla.</p>
+      <p className="vhs-note">Tap the card to flip it.</p>
       <button
         type="button"
         className="vhs-btn"
@@ -699,7 +734,7 @@ function VocabAct({
           setCard((current) => current + 1);
         }}
       >
-        {card + 1 >= words.length ? 'Terminar la cinta' : 'Siguiente tarjeta'}
+        {card + 1 >= words.length ? 'Finish the tape' : 'Next card'}
       </button>
     </section>
   );
