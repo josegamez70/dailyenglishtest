@@ -5,13 +5,14 @@ import { AcademyBadge } from './AcademyBadge';
 import { PixelIcon } from './PixelIcon';
 import { PixelArt } from './PixelArt';
 
-export type ShellItem = 'lesson' | 'grammar' | 'tasks' | 'packs' | 'progress' | 'scoreboard' | 'saved' | 'vocabulary' | 'situations' | 'challenge' | 'legends' | 'academy' | 'profile' | 'join';
+export type ShellItem = 'lesson' | 'grammar' | 'tasks' | 'packs' | 'progress' | 'scoreboard' | 'saved' | 'vocabulary' | 'situations' | 'videoclub' | 'challenge' | 'legends' | 'academy' | 'profile' | 'join';
 
 const baseItems: { id: ShellItem; label: string; labelEs?: string; path: string }[] = [
   { id: 'lesson', label: 'Reading / Listening', path: '/' },
   { id: 'grammar', label: 'Grammar', path: '/grammar' },
   { id: 'vocabulary', label: 'Vocabulary builder', path: '/vocabulary' },
   { id: 'situations', label: 'Real Life Situations', path: '/situations' },
+  { id: 'videoclub', label: 'Videoclub VHS', path: '/videoclub' },
   { id: 'challenge', label: 'Daily challenge', path: '/daily-challenge' },
   { id: 'scoreboard', label: 'Scoreboard', path: '/scoreboard' },
   { id: 'tasks', label: 'Tasks', path: '/tasks' },
@@ -65,6 +66,17 @@ function Wordmark({ variant, iconSize, onHome }: { variant: 'header' | 'side'; i
         </span>
       )}
     </a>
+  );
+}
+
+function VhsTapeMark({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <rect x="2" y="6" width="20" height="12" rx="1.5" fill="#1f2937" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="8" cy="12" r="2.2" fill="none" stroke="#f8fafc" strokeWidth="1.4" />
+      <circle cx="16" cy="12" r="2.2" fill="none" stroke="#f8fafc" strokeWidth="1.4" />
+      <rect x="7" y="8" width="10" height="1.4" fill="#f8fafc" />
+    </svg>
   );
 }
 
@@ -150,7 +162,9 @@ function NavLinks({
                   ? 'inline-flex min-h-11 w-full items-center gap-2 rounded-lg bg-blue-700 px-3 py-3 text-left text-base font-bold text-white'
                   : 'inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-base font-semibold text-slate-900 hover:bg-slate-100 dark:text-slate-50 dark:hover:bg-slate-700'}
             >
-              <PixelArt src={`/icons/${MENU_ICON[item.id] ?? 'profile'}.png`} size={icon} />
+              {item.id === 'videoclub'
+                ? <VhsTapeMark size={icon} />
+                : <PixelArt src={`/icons/${MENU_ICON[item.id] ?? 'profile'}.png`} size={icon} />}
               <span className="menu-label">{item.label}{item.labelEs ? <span className="mt-0.5 block text-sm font-normal">{item.labelEs}</span> : null}</span>
             </button>
           );

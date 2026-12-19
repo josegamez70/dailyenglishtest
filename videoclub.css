@@ -1,0 +1,616 @@
+.vhs-page {
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  overflow-x: hidden;
+  color: #172033;
+}
+
+html.editorial-dark .vhs-page {
+  color: #eef1f5;
+}
+
+.vhs-kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9a3412;
+}
+
+html.editorial-dark .vhs-kicker {
+  color: #fdba74;
+}
+
+.vhs-title {
+  margin: 0.2rem 0 0;
+  font-size: 1.7rem;
+  line-height: 1.15;
+  font-weight: 800;
+}
+
+.vhs-lead {
+  margin: 0.45rem 0 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.vhs-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+.vhs-filter,
+.vhs-btn,
+.vhs-choice,
+.vhs-vcr-btn {
+  min-height: 44px;
+  border: 2px solid #172033;
+  background: #fff;
+  color: #172033;
+  font-weight: 800;
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.75rem;
+}
+
+html.editorial-dark .vhs-filter,
+html.editorial-dark .vhs-btn,
+html.editorial-dark .vhs-choice {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.vhs-filter-on,
+.vhs-choice-on {
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #1e3a8a;
+}
+
+html.editorial-dark .vhs-filter-on,
+html.editorial-dark .vhs-choice-on {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.vhs-shelf {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .vhs-shelf {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.vhs-sleeve {
+  display: flex;
+  width: 100%;
+  min-height: 7.5rem;
+  text-align: left;
+  border: 2px solid #172033;
+  border-radius: 0.4rem;
+  background: #f8fafc;
+  color: #172033;
+  overflow: hidden;
+  padding: 0;
+}
+
+html.editorial-dark .vhs-sleeve {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.vhs-spine {
+  width: 0.7rem;
+  flex: 0 0 0.7rem;
+}
+
+.vhs-sleeve-body {
+  padding: 0.7rem 0.75rem 0.75rem;
+  min-width: 0;
+}
+
+.vhs-sleeve h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+
+.vhs-meta {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+.vhs-badge,
+.vhs-stamp {
+  display: inline-flex;
+  margin-top: 0.4rem;
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.vhs-badge {
+  background: #172033;
+  color: #fff;
+}
+
+.vhs-stamp {
+  background: #166534;
+  color: #fff;
+}
+
+.vhs-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.7rem 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.vhs-step {
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #172033;
+}
+
+.vhs-step-on {
+  background: #172033;
+  color: #fff;
+}
+
+html.editorial-dark .vhs-step {
+  background: #334155;
+  color: #f8fafc;
+}
+
+html.editorial-dark .vhs-step-on {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.vhs-tv {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.7rem 0.7rem 0.55rem;
+  border-radius: 1.1rem;
+  background: linear-gradient(#4b5563, #1f2937);
+  box-shadow: inset 0 0 0 3px #111827, 0 8px 0 #0b1220;
+}
+
+.vhs-screen {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background: #020617;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+}
+
+.vhs-scene-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vhs-screen-play .vhs-scene-art {
+  animation: vhs-ken 14s ease-in-out infinite alternate;
+}
+
+.vhs-scanlines,
+.vhs-vignette {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.vhs-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.05) 0,
+    rgba(255, 255, 255, 0.05) 1px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+.vhs-vignette {
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.55);
+}
+
+.vhs-osd {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.5rem;
+  right: auto;
+  z-index: 2;
+  padding: 0.15rem 0.4rem;
+  background: rgba(2, 6, 23, 0.78);
+  color: #39ff14;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: left;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.85);
+}
+
+.vhs-osd-soft {
+  opacity: 0.78;
+}
+
+.vhs-static {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.18) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.25) 0 2px, transparent 2px 5px);
+  animation: vhs-static 0.45s steps(2) both;
+}
+
+.vhs-vcr {
+  margin-top: 0.7rem;
+  padding: 0.65rem;
+  border-radius: 0.7rem;
+  background: #111827;
+  color: #e5e7eb;
+}
+
+.vhs-vcr-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.vhs-vcr-btn {
+  width: 100%;
+  background: #1f2937;
+  color: #f8fafc;
+  border-color: #9ca3af;
+}
+
+.vhs-progress {
+  margin-top: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: #374151;
+  overflow: hidden;
+}
+
+.vhs-progress > span {
+  display: block;
+  height: 100%;
+  background: #4ade80;
+}
+
+.vhs-clock {
+  margin: 0.35rem 0 0;
+  color: #4ade80;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+}
+
+.vhs-subs {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.vhs-sub {
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #172033;
+  border: 2px solid transparent;
+}
+
+html.editorial-dark .vhs-sub {
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+.vhs-sub-on {
+  border-color: #15803d;
+  background: #ecfdf5;
+}
+
+html.editorial-dark .vhs-sub-on {
+  background: #052e16;
+  color: #ecfdf5;
+}
+
+.vhs-speaker {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.vhs-card {
+  margin-top: 0.8rem;
+  padding: 0.8rem;
+  border: 2px solid #cbd5e1;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+html.editorial-dark .vhs-card {
+  background: #1e293b;
+  border-color: #475569;
+}
+
+.vhs-choices {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+}
+
+.vhs-choice {
+  width: 100%;
+  text-align: left;
+}
+
+.vhs-insert {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: rgba(2, 6, 23, 0.88);
+  color: #f8fafc;
+  padding: 1rem;
+}
+
+.vhs-insert-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(22rem, 100%);
+}
+
+.vhs-vcr-deck {
+  position: relative;
+  width: min(18.5rem, 100%);
+  min-height: 11.5rem;
+  padding: 0.85rem 0.8rem 1rem;
+  border-radius: 0.7rem;
+  background: linear-gradient(#3f3f46, #18181b);
+  box-shadow: inset 0 0 0 3px #09090b, 0 10px 0 #09090b;
+  overflow: hidden;
+}
+
+.vhs-slot-label {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: #86efac;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.vhs-slot {
+  display: block;
+  width: 15.2rem;
+  max-width: 100%;
+  height: 1.15rem;
+  margin: 0 auto;
+  border-radius: 0.2rem;
+  background: #020617;
+  box-shadow: inset 0 0 0 2px #4ade80, 0 0 12px rgba(74, 222, 128, 0.55);
+}
+
+.vhs-cassette {
+  position: relative;
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: 136px;
+  margin: 1.1rem auto 0;
+  border-radius: 0.45rem;
+  background: #111827;
+  border: 3px solid #d4d4d8;
+  box-shadow: inset 0 0 0 6px #27272a;
+  animation: vhs-insert 1.4s ease-in-out both;
+}
+
+.vhs-reel {
+  position: absolute;
+  top: 1.15rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  border: 4px solid #e5e7eb;
+  background: radial-gradient(circle, #52525b 0 28%, #18181b 30% 100%);
+}
+
+.vhs-reel-left { left: 1.6rem; }
+.vhs-reel-right { right: 1.6rem; }
+
+.vhs-cassette-label {
+  position: absolute;
+  left: 0.7rem;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  padding: 0.35rem 0.4rem;
+  background: #f8fafc;
+  color: #172033;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.vhs-skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.35rem 0.8rem;
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+html[data-theme="retro95"] .vhs-skip {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.vhs-flash {
+  min-height: 8rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 0.8rem;
+}
+
+.vhs-flash strong,
+.vhs-flash .vhs-note {
+  display: block;
+}
+
+.vhs-flash .vhs-note {
+  margin-top: 0.45rem;
+  font-weight: 600;
+}
+
+.vhs-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+}
+
+@keyframes vhs-ken {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.08) translate(-2%, -1%); }
+}
+
+@keyframes vhs-insert {
+  0% { transform: translateY(2.4rem); opacity: 1; }
+  70% { transform: translateY(-4.6rem); opacity: 1; }
+  100% { transform: translateY(-5.4rem); opacity: 0.15; }
+}
+
+@keyframes vhs-static {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vhs-screen-play .vhs-scene-art,
+  .vhs-cassette,
+  .vhs-static {
+    animation: none;
+  }
+}
+
+html[data-theme="retro95"] .vhs-page {
+  color: #000;
+}
+
+html[data-theme="retro95"] .vhs-sleeve,
+html[data-theme="retro95"] .vhs-card,
+html[data-theme="retro95"] .vhs-filter,
+html[data-theme="retro95"] .vhs-btn,
+html[data-theme="retro95"] .vhs-choice {
+  border-radius: 0;
+  border-color: #000;
+  box-shadow: 2px 2px 0 #000;
+}
+
+html[data-theme="retro95"] .vhs-tv {
+  border-radius: 0;
+  background: #c0c0c0;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #404040;
+}
+
+html[data-theme="retro95"] .vhs-vcr {
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000;
+}
+
+html[data-theme="retro95"] .vhs-vcr-btn {
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000;
+  border-color: #000;
+  box-shadow: 1px 1px 0 #fff inset;
+}
+
+html[data-theme="retro95"] .vhs-clock,
+html[data-theme="retro95"] .vhs-progress > span {
+  color: #008000;
+  background: #008000;
+}
+
+html[data-theme="retro95"] .vhs-clock {
+  background: transparent;
+}
+
+html[data-theme="retro95"] .vhs-step {
+  border-radius: 0;
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+  background: #c0c0c0;
+  color: #000;
+  box-shadow: inset -1px -1px 0 #808080, inset 1px 1px 0 #dfdfdf;
+}
+
+html[data-theme="retro95"] .vhs-step-on {
+  border-color: #404040 #fff #fff #404040;
+  background: #000080;
+  color: #fff;
+  box-shadow: inset 1px 1px 0 #808080;
+}
+
+.vhs-finale-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  margin-top: 0.8rem;
+}
+
+.vhs-btn-primary {
+  width: 100%;
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #1e3a8a;
+}
+
+html.editorial-dark .vhs-btn-primary {
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #93c5fd;
+}
+
+html[data-theme="retro95"] .vhs-btn-primary {
+  background: #000080 !important;
+  color: #fff !important;
+}
