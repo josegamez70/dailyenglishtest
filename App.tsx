@@ -103,13 +103,14 @@ const SituationsPage = lazy(() => import('./components/SituationsPrototype').the
 const GrammarPage = lazy(() => import('./components/GrammarPage').then((mod) => ({ default: mod.GrammarPage })));
 const DailyChallengePage = lazy(() => import('./components/DailyChallengePage').then((mod) => ({ default: mod.DailyChallengePage })));
 const TasksPage = lazy(() => import('./components/TasksPage').then((mod) => ({ default: mod.TasksPage })));
+const VideoclubPage = lazy(() => import('./components/VideoclubPage').then((mod) => ({ default: mod.VideoclubPage })));
 
 function isKnownPath(path: string): boolean {
   const clean = path.replace(/\/+$/, '') || '/';
   if (clean === '/' || clean.startsWith('/s/')) return true;
   return [
     '/grammar', '/saved', '/vocabulary', '/progress', '/profile', '/academy', '/join',
-    '/tasks', '/task-packs', '/scoreboard', '/retro-legends', '/situations', '/daily-challenge',
+    '/tasks', '/task-packs', '/scoreboard', '/retro-legends', '/situations', '/daily-challenge', '/videoclub',
     '/learn', '/help', '/legal', '/privacy', '/terms', '/share', '/academy-sign-in', '/pilot', '/admin/pilots',
   ].includes(clean) || isTaskPacksPath(clean);
 }
@@ -2213,6 +2214,13 @@ const App: React.FC = () => {
   const sharedId = shareIdFromPath(path);
   if (path === '/share' || sharedId) return <Suspense fallback={<PageFallback />}><SharePage id={sharedId} /></Suspense>;
   if (!account.ready) return <AuthLoading />;
+  if (path === '/videoclub' && !account.signedIn) {
+    return (
+      <div className="min-h-screen bg-slate-100 px-3 py-4 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
+        <Suspense fallback={<PageFallback />}><VideoclubPage signedIn={false} /></Suspense>
+      </div>
+    );
+  }
   if (path === '/academy-sign-in') {
     return <Suspense fallback={<PageFallback />}><AcademyEntryPage signedIn={account.signedIn} plan={account.plan} academyRole={account.academyRole} /></Suspense>;
   }
@@ -2426,7 +2434,7 @@ const App: React.FC = () => {
     </div>
   );
 
-  const shellItem: ShellItem = path === '/situations' ? 'situations' : path === '/progress' ? 'progress' : path === '/scoreboard' ? 'scoreboard' : path === '/saved' ? 'saved' : path === '/vocabulary' ? 'vocabulary' : path === '/daily-challenge' ? 'challenge' : path === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : path === '/retro-legends' ? 'legends' : path === '/profile' ? 'profile' : path === '/academy' ? 'academy' : path === '/join' ? 'join' : path === '/grammar' ? 'grammar' : 'lesson';
+  const shellItem: ShellItem = path === '/videoclub' ? 'videoclub' : path === '/situations' ? 'situations' : path === '/progress' ? 'progress' : path === '/scoreboard' ? 'scoreboard' : path === '/saved' ? 'saved' : path === '/vocabulary' ? 'vocabulary' : path === '/daily-challenge' ? 'challenge' : path === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : path === '/retro-legends' ? 'legends' : path === '/profile' ? 'profile' : path === '/academy' ? 'academy' : path === '/join' ? 'join' : path === '/grammar' ? 'grammar' : 'lesson';
   const openPack = (id: string) => {
     const next = `/task-packs/${id}`;
     window.history.pushState({ taskPack: id }, '', next);
@@ -2700,6 +2708,9 @@ const App: React.FC = () => {
       )}
       {shellItem === 'situations' && (
         <SituationsPage />
+      )}
+      {shellItem === 'videoclub' && (
+        <VideoclubPage signedIn onHome={() => go('/')} />
       )}
       {shellItem === 'vocabulary' && (
         <RetroWindow title="Vocabulary builder">
