@@ -229,7 +229,7 @@ export function Landing() {
       <div className="mt-6 sm:mt-8">
         <SignInBox submitLabel="Send link" />
         <p className="mt-4 text-center">
-          <a href="/videoclub" className="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-slate-900 px-4 py-2 text-base font-bold text-slate-900 dark:border-slate-100 dark:text-slate-50">Videoclub VHS</a>
+          <a href="/videoclub" className="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-slate-900 px-4 py-2 text-base font-bold text-slate-900 dark:border-slate-100 dark:text-slate-50">VHS Video Club</a>
         </p>
         <p className="mt-3 text-center">
           <a href="/academy-sign-in" className="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-slate-900 px-4 py-2 text-base font-bold text-slate-900 dark:border-slate-100 dark:text-slate-50">Academy owners</a>

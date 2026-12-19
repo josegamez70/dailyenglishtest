@@ -327,6 +327,7 @@ html.editorial-dark .vhs-sub {
 .vhs-sub-on {
   border-color: #15803d;
   background: #ecfdf5;
+  box-shadow: inset 4px 0 0 #15803d;
 }
 
 html.editorial-dark .vhs-sub-on {
@@ -571,6 +572,13 @@ html[data-theme="retro95"] .vhs-progress > span {
 
 html[data-theme="retro95"] .vhs-clock {
   background: transparent;
+}
+
+html[data-theme="retro95"] .vhs-sub-on {
+  border-color: #000080;
+  background: #ffffcc;
+  color: #000;
+  box-shadow: inset 4px 0 0 #000080;
 }
 
 html[data-theme="retro95"] .vhs-step {

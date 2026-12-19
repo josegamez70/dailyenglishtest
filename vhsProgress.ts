@@ -57,5 +57,5 @@ export function markVhsSeen(id: string, score: number, total: number, store: Sto
 
 export function stampLabel(stamp: VhsStamp | undefined): string {
   if (!stamp) return '';
-  return `VISTA · ${stamp.score}/${stamp.total}`;
+  return `WATCHED · ${stamp.score}/${stamp.total}`;
 }
