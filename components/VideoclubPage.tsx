@@ -12,6 +12,7 @@ import {
 } from '../data/vhsTapes';
 import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { loadVhsLineAudio, measureAudioMs } from '../vhsAudioClient';
+import { shuffleChoices } from '../vhsChoices';
 import { setVocabLessonContext, setVocabSignInHandler } from '../vocabulary';
 import { saveVocabularyWord } from '../vocabularyStore';
 import { stashShareWords, type ShareMissDraft } from '../shareGuest';
@@ -189,9 +190,9 @@ export function VideoclubPage({
       {tape && act === 'quiz' && (
         <ChoiceAct
           title="Act 2 · Quiz"
-          items={tape.quiz.map((item) => ({
+          items={tape.quiz.map((item, index) => ({
             prompt: item.prompt,
-            options: item.options,
+            options: shuffleChoices(item.options, `${tape.id}-quiz-${index}`),
             answer: item.options[item.answer],
             why: item.why,
           }))}
@@ -205,10 +206,11 @@ export function VideoclubPage({
       {tape && act === 'grammar' && (
         <ChoiceAct
           title="Act 3 · Scene grammar"
-          items={tape.grammar.map((item) => ({
+          items={tape.grammar.map((item, index) => ({
             prompt: gappedLine(item),
-            quote: item.line,
-            options: item.options,
+            speaker: tape.turns.find((turn) => turn.line === item.line)?.speaker,
+            reveal: item.line,
+            options: shuffleChoices(item.options, `${tape.id}-grammar-${index}`),
             answer: item.answer,
             why: item.why,
           }))}
@@ -516,7 +518,7 @@ function ChoiceAct({
   onDone,
 }: {
   title: string;
-  items: { prompt: string; quote?: string; options: string[]; answer: string; why: string }[];
+  items: { prompt: string; speaker?: string; reveal?: string; options: string[]; answer: string; why: string }[];
   onDone: (score: number) => void;
 }) {
   const [index, setIndex] = useState(0);
@@ -543,7 +545,7 @@ function ChoiceAct({
     <section className="vhs-card" ref={anchor.ref}>
       <h2 className="vhs-title">{title}</h2>
       <p className="vhs-meta">Question {index + 1} of {items.length}</p>
-      {item.quote && <p className="vhs-note">«{item.quote}»</p>}
+      {item.speaker && <p className="vhs-meta">{item.speaker}</p>}
       <p className="vhs-lead">{item.prompt}</p>
       <div className="vhs-choices">
         {item.options.map((option, optionIndex) => (
@@ -566,6 +568,7 @@ function ChoiceAct({
           actionLabel={index + 1 >= items.length ? 'Continue' : 'Next'}
           onAction={next}
         >
+          {item.reveal && <p>"{item.reveal}"</p>}
           <p>{item.why}</p>
         </AnswerFeedback>
       )}
@@ -666,7 +669,7 @@ function VocabAct({
         <p className="vhs-meta">{step + 1} of {tape.builder.length}</p>
         <p className="vhs-lead">{item.prompt}</p>
         <div className="vhs-choices">
-          {item.options.map((option) => (
+          {shuffleChoices(item.options, `${tape.id}-builder-${step}`).map((option) => (
             <button
               key={option}
               type="button"
@@ -717,7 +720,7 @@ function VocabAct({
         ) : (
           <span>
             <strong>{flash.term}</strong>
-            <span className="vhs-note">«{flash.quote}»</span>
+            <span className="vhs-note">"{flash.quote}"</span>
           </span>
         )}
       </button>

@@ -6,6 +6,7 @@ import { markVhsSeen, readVhsProgress, stampLabel, VHS_PROGRESS_KEY } from '../v
 import { cueFromDurations, elapsedFromCue, formatVhsClock, rewindMs, tapeDurationMs, turnIndexAt } from '../vhsPlayback.ts';
 import { resolveVhsAudioLine, vhsLineSsml, vhsVoiceForTurn } from '../vhsTapeAudio.ts';
 import { AZURE_VOICE_FEMALE, AZURE_VOICE_MALE } from '../azureSpeech.ts';
+import { answerIndex, shuffleChoices } from '../vhsChoices.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -138,4 +139,46 @@ test('measured clip lengths keep the highlighted line on the audio clock', () =>
   assert.equal(cueFromDurations(durations, 5000).index, 2);
   assert.equal(elapsedFromCue(durations, 1, 500), 2500);
   assert.equal(cueFromDurations(durations, rewindMs(2500)).index, 0);
+});
+
+function hasWholeAnswer(text: string, answer: string): boolean {
+  const escaped = answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^A-Za-z])${escaped}(?:$|[^A-Za-z])`, 'i').test(text);
+}
+
+test('scene grammar hides the spoken line until the answer, and choices are not all A', () => {
+  const page = read('../components/VideoclubPage.tsx');
+  const tapes = read('../data/vhsTapes.ts');
+  assert.equal(page.includes('«'), false);
+  assert.equal(page.includes('»'), false);
+  assert.equal(tapes.includes('«'), false);
+  assert.equal(page.includes('item.quote'), false);
+  assert.match(page, /item\.reveal && <p>"\{item\.reveal\}"<\/p>/);
+  assert.match(page, /shuffleChoices\(item\.options, `\$\{tape\.id\}-grammar-/);
+
+  const grammarSlots = new Set<number>();
+  const quizSlots = new Set<number>();
+  for (const tape of VHS_TAPES) {
+    tape.grammar.forEach((item, index) => {
+      const prompt = gappedLine(item);
+      assert.equal(prompt.includes(item.line), false, item.line);
+      assert.equal(hasWholeAnswer(prompt, item.answer), false, `${tape.id}: ${prompt}`);
+      const options = shuffleChoices(item.options, `${tape.id}-grammar-${index}`);
+      const slot = answerIndex(options, item.answer);
+      assert.equal(slot >= 0, true, item.answer);
+      grammarSlots.add(slot);
+    });
+    tape.quiz.forEach((item, index) => {
+      const correct = item.options[item.answer];
+      assert.equal(hasWholeAnswer(item.prompt, correct), false, item.prompt);
+      const options = shuffleChoices(item.options, `${tape.id}-quiz-${index}`);
+      quizSlots.add(answerIndex(options, correct));
+    });
+    tape.builder.forEach((item) => {
+      assert.equal(hasWholeAnswer(item.prompt, item.answer), false, item.prompt);
+    });
+  }
+  assert.equal(grammarSlots.size >= 3, true, [...grammarSlots].join(','));
+  assert.equal(quizSlots.size >= 3, true, [...quizSlots].join(','));
+  assert.equal([...grammarSlots].every((slot) => slot === 0), false);
 });
