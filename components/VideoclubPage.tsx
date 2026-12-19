@@ -268,18 +268,24 @@ function InsertScene({ tape, onDone }: { tape: VhsTape; onDone: () => void }) {
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   useEffect(() => {
-    const timer = window.setTimeout(() => doneRef.current(), 2100);
+    const timer = window.setTimeout(() => doneRef.current(), 1800);
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <button type="button" className="vhs-insert" onClick={onDone} aria-label="Saltar la animación">
-      <span className="vhs-deck">
-        <strong>{tape.title}</strong>
-        <span className="vhs-cassette" aria-hidden="true" />
-        <span className="vhs-slot" aria-hidden="true" />
-        <span className="vhs-note">Toca para saltar</span>
-      </span>
-    </button>
+    <div className="vhs-insert" onClick={onDone}>
+      <div className="vhs-insert-stack">
+        <div className="vhs-vcr-deck">
+          <span className="vhs-slot-label">INSERT VHS</span>
+          <span className="vhs-slot" aria-hidden="true" />
+          <span className="vhs-cassette" aria-hidden="true">
+            <span className="vhs-reel vhs-reel-left" />
+            <span className="vhs-reel vhs-reel-right" />
+            <span className="vhs-cassette-label">{tape.title}</span>
+          </span>
+        </div>
+        <button type="button" className="vhs-skip" onClick={onDone}>Toca para saltar</button>
+      </div>
+    </div>
   );
 }
 
@@ -299,17 +305,26 @@ function ListenAct({
   const [subs, setSubs] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [turn, setTurn] = useState(0);
-  const [osd, setOsd] = useState(true);
+  const [osd, setOsd] = useState<'PLAY' | 'PAUSE' | 'REW'>('PLAY');
+  const [osdBright, setOsdBright] = useState(true);
   const [staticBurst, setStaticBurst] = useState(!prefersReducedMotion());
   const playId = useRef(0);
   const elapsedRef = useRef(0);
   const playingRef = useRef(false);
+  const osdTimer = useRef(0);
+
+  const flashOsd = (mode: 'PLAY' | 'PAUSE' | 'REW') => {
+    setOsd(mode);
+    setOsdBright(true);
+    window.clearTimeout(osdTimer.current);
+    osdTimer.current = window.setTimeout(() => setOsdBright(false), 2500);
+  };
 
   useEffect(() => {
-    const hide = window.setTimeout(() => setOsd(false), 1400);
+    flashOsd('PLAY');
     const clearStatic = window.setTimeout(() => setStaticBurst(false), 450);
     return () => {
-      window.clearTimeout(hide);
+      window.clearTimeout(osdTimer.current);
       window.clearTimeout(clearStatic);
       playId.current += 1;
       playingRef.current = false;
@@ -384,8 +399,7 @@ function ListenAct({
     }
     playingRef.current = true;
     setPlaying(true);
-    setOsd(true);
-    window.setTimeout(() => setOsd(false), 1200);
+    flashOsd('PLAY');
     speakFrom(turnIndexAt(tape.turns, elapsedRef.current));
   };
 
@@ -393,6 +407,7 @@ function ListenAct({
     playingRef.current = false;
     playId.current += 1;
     setPlaying(false);
+    flashOsd('PAUSE');
     stopSpeech();
   };
 
@@ -402,6 +417,7 @@ function ListenAct({
     setElapsed(next);
     const index = turnIndexAt(tape.turns, next);
     setTurn(index);
+    flashOsd('REW');
     if (playingRef.current) speakFrom(index);
   };
 
@@ -413,7 +429,11 @@ function ListenAct({
           <span className="vhs-scanlines" />
           <span className="vhs-vignette" />
           {staticBurst && <span className="vhs-static" />}
-          {osd && <span className="vhs-osd">PLAY ▶<br />SP {formatVhsClock(elapsed)}</span>}
+          <span className={`vhs-osd${osdBright ? '' : ' vhs-osd-soft'}`} aria-live="polite">
+            {osd === 'PLAY' ? 'PLAY ▶' : osd === 'PAUSE' ? 'PAUSE ❚❚' : 'REW ◀◀'}
+            <br />
+            SP {formatVhsClock(elapsed)}
+          </span>
         </div>
       </div>
       <div className="vhs-vcr">
@@ -580,14 +600,22 @@ function VocabAct({
         {signedIn ? (
           <button type="button" className="vhs-btn" onClick={() => { void saveAll(); }}>Guardar palabras en mi Vocabulario</button>
         ) : (
-          <div>
+          <div className="vhs-finale-actions">
             <p className="vhs-lead">Guarda estas palabras gratis en tu vocabulario.</p>
+            <button
+              type="button"
+              className="vhs-btn vhs-btn-primary"
+              onClick={() => {
+                void saveAll().then(() => window.location.assign('/#sign-in'));
+              }}
+            >
+              Crear cuenta gratis
+            </button>
             <button type="button" className="vhs-btn" onClick={() => { void saveAll(); }}>Guardar en este navegador</button>
-            <p className="vhs-note"><a href="/#sign-in">Crear cuenta gratis</a></p>
           </div>
         )}
         {saveNote && <p className="vhs-note" role="status">{saveNote}</p>}
-        <p className="vhs-note">
+        <p className="vhs-finale-actions">
           <button type="button" className="vhs-btn" onClick={onShelf}>Volver al Videoclub</button>
         </p>
       </section>

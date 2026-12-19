@@ -87,5 +87,16 @@ test('videoclub is reachable without a new database table', () => {
   assert.match(page, /saveVocabularyWord/);
   assert.match(page, /Pasar al Quiz/);
   assert.match(page, /SUBS ON/);
+  assert.match(page, /INSERT VHS/);
+  assert.match(page, /PAUSE ❚❚/);
+  assert.match(page, /REW ◀◀/);
+  assert.match(page, /vhs-btn-primary/);
+  assert.match(page, /Crear cuenta gratis/);
+  const css = read('../videoclub.css');
+  assert.match(css, /flex-direction:\s*column/);
+  assert.match(css, /width:\s*240px/);
+  assert.match(css, /#39ff14/);
+  assert.match(css, /html\[data-theme="retro95"\] \.vhs-step/);
+  assert.match(css, /border-radius:\s*0/);
   assert.equal(page.includes('supabase'), false);
 });
