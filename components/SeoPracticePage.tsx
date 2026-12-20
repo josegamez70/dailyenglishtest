@@ -55,7 +55,6 @@ function SeoBody({ page, signedIn }: { page: SeoPage; signedIn: boolean }) {
       <p className="seo-kicker"><a href="/">Daily English Test</a> · Nivel {page.level}</p>
       <h1>{page.h1}</h1>
       <p className="seo-lead">{page.intro}</p>
-      <p className="seo-note">Material de práctica de nivel {page.level}. No es un examen oficial ni un certificado.</p>
 
       {page.kind === 'listening' && <ListeningBlock page={page} />}
       {page.kind === 'reading' && <ReadingBlock page={page} />}

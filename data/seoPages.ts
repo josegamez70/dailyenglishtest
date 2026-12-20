@@ -154,7 +154,7 @@ export const SEO_PAGES: SeoPage[] = [
       { question: '¿Este vocabulario B2 sirve para un examen oficial?', answer: 'Puedes usarlo para practicar inglés de nivel B2. Daily English Test no es un centro examinador y no da certificados oficiales.' },
       { question: '¿Puedo usar las flashcards sin cuenta?', answer: 'Sí. Puedes girar las tarjetas y hacer el quiz sin registrarte. Para guardar las palabras hace falta una cuenta gratuita.' },
       { question: '¿Las definiciones están en inglés?', answer: 'Sí. Cada tarjeta muestra una definición breve en inglés, el significado en español y una frase de entrevista.' },
-      { question: '¿Estos ejercicios son ilimitados?', answer: 'Esta página ofrece una práctica concreta. Con una cuenta puedes crear práctica diaria y usar temas personales, dentro de las condiciones de la cuenta.' },
+      { question: '¿Cuántos ejercicios puedo hacer gratis al día?', answer: 'Puedes hacer esta página sin cuenta. Si te registras, puedes practicar cada día ejercicios gratis con tus propios temas, con el límite diario de la cuenta gratuita.' },
     ],
   },
 ];

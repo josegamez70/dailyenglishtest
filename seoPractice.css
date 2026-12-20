@@ -5,6 +5,19 @@
   padding: 1rem 0.75rem 2rem;
 }
 
+/* The feedback dialog is portaled to the body. Keep it centered on these pages. */
+body:has(.seo-page) .answer-feedback-scrim {
+  position: fixed;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+body:has(.seo-page) .answer-feedback-card {
+  margin: auto;
+  max-height: min(85dvh, calc(100dvh - 2rem));
+}
+
 html.editorial-dark .seo-page {
   background: #172033;
   color: #eef1f5;

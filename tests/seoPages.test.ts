@@ -86,3 +86,16 @@ test('the SEO HTML rewrite gives crawlers a Spanish page before React runs', () 
   assert.equal(api.includes('auth_required'), false);
   assert.match(api, /body.text != null/);
 });
+
+test('SEO page copy does not repeat the disclaimer or mention unlimited practice', () => {
+  const catalog = read('../data/seoPages.ts');
+  const page = read('../components/SeoPracticePage.tsx');
+  assert.equal(/ilimitad/i.test(catalog), false);
+  assert.equal(/ilimitad/i.test(page), false);
+  assert.equal(page.includes('Material de práctica de nivel'), false);
+  for (const item of SEO_PAGES) {
+    const disclaimerCount = `${item.intro}`.split('examen oficial').length - 1;
+    assert.equal(disclaimerCount, 1, item.slug);
+  }
+  assert.match(catalog, /¿Cuántos ejercicios puedo hacer gratis al día\?/);
+});
