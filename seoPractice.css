@@ -1,0 +1,177 @@
+.seo-page {
+  min-height: 100vh;
+  background: #e7eef6;
+  color: #172033;
+  padding: 1rem 0.75rem 2rem;
+}
+
+html.editorial-dark .seo-page {
+  background: #172033;
+  color: #eef1f5;
+}
+
+.seo-main {
+  width: 100%;
+  max-width: 42rem;
+  margin: 0 auto;
+  overflow-x: hidden;
+}
+
+.seo-main h1 {
+  margin: 0.3rem 0 0;
+  font-size: 1.7rem;
+  line-height: 1.2;
+}
+
+.seo-kicker,
+.seo-note,
+.seo-lead {
+  margin: 0.55rem 0 0;
+  line-height: 1.45;
+}
+
+.seo-card {
+  margin-top: 0.9rem;
+  padding: 0.85rem;
+  border: 2px solid #cbd5e1;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+html.editorial-dark .seo-card {
+  background: #1e293b;
+  border-color: #475569;
+}
+
+.seo-article p {
+  margin: 0.7rem 0 0;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.seo-player,
+.seo-choices,
+.seo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+}
+
+.seo-choices {
+  display: grid;
+}
+
+.seo-btn,
+.seo-choice,
+.seo-word,
+.seo-flash {
+  min-height: 44px;
+  border: 2px solid #172033;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #172033;
+  font-weight: 800;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.seo-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #1e3a8a;
+  text-decoration: none;
+}
+
+html.editorial-dark .seo-btn,
+html.editorial-dark .seo-choice,
+html.editorial-dark .seo-word,
+html.editorial-dark .seo-flash {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+html.editorial-dark .seo-btn-primary {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.seo-choice,
+.seo-word,
+.seo-flash {
+  width: 100%;
+}
+
+.seo-choice-on,
+.seo-word-on {
+  border-color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.seo-progress {
+  margin: 0.7rem 0;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: #cbd5e1;
+  overflow: hidden;
+}
+
+.seo-progress span {
+  display: block;
+  height: 100%;
+  background: #1d4ed8;
+}
+
+.seo-transcript {
+  margin-top: 0.7rem;
+  line-height: 1.5;
+}
+
+.seo-words {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.seo-word span,
+.seo-flash span {
+  display: block;
+  margin-top: 0.25rem;
+  font-weight: 600;
+}
+
+.seo-flash {
+  min-height: 8rem;
+  text-align: center;
+}
+
+.seo-links a {
+  color: inherit;
+  font-weight: 800;
+}
+
+html[data-theme="retro95"] .seo-page {
+  background: #008080;
+  color: #000;
+}
+
+html[data-theme="retro95"] .seo-card,
+html[data-theme="retro95"] .seo-btn,
+html[data-theme="retro95"] .seo-choice,
+html[data-theme="retro95"] .seo-word,
+html[data-theme="retro95"] .seo-flash {
+  border-radius: 0;
+  border-color: #000;
+  box-shadow: 2px 2px 0 #000;
+}
+
+html[data-theme="retro95"] .seo-btn-primary {
+  background: #000080;
+  color: #fff;
+}

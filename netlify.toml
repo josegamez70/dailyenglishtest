@@ -81,6 +81,60 @@
   to = "/index.html"
   status = 200
 
+[[edge_functions]]
+  function = "seo-pages"
+  path = "/listening-b2"
+
+[[edge_functions]]
+  function = "seo-pages"
+  path = "/listening-b2/"
+
+[[edge_functions]]
+  function = "seo-pages"
+  path = "/reading-c1"
+
+[[edge_functions]]
+  function = "seo-pages"
+  path = "/reading-c1/"
+
+[[edge_functions]]
+  function = "seo-pages"
+  path = "/vocabulario-b2-entrevista"
+
+[[edge_functions]]
+  function = "seo-pages"
+  path = "/vocabulario-b2-entrevista/"
+
+[[redirects]]
+  from = "/listening-b2"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/listening-b2/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/reading-c1"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/reading-c1/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/vocabulario-b2-entrevista"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/vocabulario-b2-entrevista/"
+  to = "/index.html"
+  status = 200
+
 [[redirects]]
   from = "/videoclub"
   to = "/index.html"

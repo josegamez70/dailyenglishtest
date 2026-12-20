@@ -28,6 +28,7 @@ import { saveStashedShareWords } from './shareGuestSave';
 import { FreeLimitNotice } from './components/FreeLimitNotice';
 import { freeAccountBlocked } from './freeLessons';
 import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, taskPackIdFromPath } from './returnPath';
+import { seoSlugFromPath } from './data/seoPages';
 import { AppShell, type ShellItem } from './components/AppShell';
 import { BackButton } from './components/BackButton';
 import type { ThemeChoice } from './themeChoice';
@@ -104,6 +105,7 @@ const GrammarPage = lazy(() => import('./components/GrammarPage').then((mod) => 
 const DailyChallengePage = lazy(() => import('./components/DailyChallengePage').then((mod) => ({ default: mod.DailyChallengePage })));
 const TasksPage = lazy(() => import('./components/TasksPage').then((mod) => ({ default: mod.TasksPage })));
 const VideoclubPage = lazy(() => import('./components/VideoclubPage').then((mod) => ({ default: mod.VideoclubPage })));
+const SeoPracticePage = lazy(() => import('./components/SeoPracticePage').then((mod) => ({ default: mod.SeoPracticePage })));
 
 function isKnownPath(path: string): boolean {
   const clean = path.replace(/\/+$/, '') || '/';
@@ -111,6 +113,7 @@ function isKnownPath(path: string): boolean {
   return [
     '/grammar', '/saved', '/vocabulary', '/progress', '/profile', '/academy', '/join',
     '/tasks', '/task-packs', '/scoreboard', '/retro-legends', '/situations', '/daily-challenge', '/videoclub',
+    '/listening-b2', '/reading-c1', '/vocabulario-b2-entrevista',
     '/learn', '/help', '/legal', '/privacy', '/terms', '/share', '/academy-sign-in', '/pilot', '/admin/pilots',
   ].includes(clean) || isTaskPacksPath(clean);
 }
@@ -2214,6 +2217,14 @@ const App: React.FC = () => {
   const sharedId = shareIdFromPath(path);
   if (path === '/share' || sharedId) return <Suspense fallback={<PageFallback />}><SharePage id={sharedId} /></Suspense>;
   if (!account.ready) return <AuthLoading />;
+  const seoSlug = seoSlugFromPath(path);
+  if (seoSlug) {
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <SeoPracticePage slug={seoSlug} signedIn={account.signedIn} />
+      </Suspense>
+    );
+  }
   if (path === '/videoclub' && !account.signedIn) {
     return (
       <div className="min-h-screen bg-slate-100 px-3 py-4 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
