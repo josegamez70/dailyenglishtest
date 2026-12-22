@@ -3,13 +3,16 @@ import { profileHandle } from './profileHandle';
 import { publicLesson, resolvePublishedShare, shareIdFromPath, type ShareCard } from './shareChallenge';
 import {
   normalizeShareStats,
+  orderShareStatsOldest,
   SHARE_CHANNELS,
   shareOpenQuery,
+  shareTitleWithDay,
   visitorDedupeKey,
   withShareChannel,
   type ShareChannel,
   type ShareStat,
 } from './shareOpens';
+import { madridDayKey } from './tasks';
 
 const SHARE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHARE_CODE = /^[abcdefghjkmnpqrstuvwxyz23456789]{7}$/;
@@ -113,12 +116,45 @@ export async function stampShareUrl(url: string, channel: ShareChannel): Promise
   return withShareChannel(url, data, channel);
 }
 
+async function shareTimes(supabase: NonNullable<ReturnType<typeof getSupabase>>): Promise<Map<string, string>> {
+  const times = new Map<string, string>();
+  const { data, error } = await supabase
+    .from('exercise_share_sends')
+    .select('share_ref, created_at')
+    .order('created_at', { ascending: true });
+  if (error || !Array.isArray(data)) return times;
+  for (const row of data) {
+    const ref = String((row as { share_ref?: string }).share_ref ?? '').trim().toLowerCase();
+    const created = String((row as { created_at?: string }).created_at ?? '');
+    if (!ref || !Number.isFinite(Date.parse(created)) || times.has(ref)) continue;
+    times.set(ref, created);
+  }
+  return times;
+}
+
+async function challengeDayFor(ref: string): Promise<string> {
+  const card = await loadSharedExercise(ref);
+  const day = card?.mode === 'challenge' ? String(card.lesson.day ?? '') : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
+}
+
 export async function loadMyShareStats(): Promise<ShareStat[] | null> {
   const supabase = getSupabase();
   if (!supabase) return null;
   const { data, error } = await supabase.rpc('my_exercise_share_stats');
   if (error) return null;
-  return normalizeShareStats(data);
+  const times = await shareTimes(supabase);
+  const rows = normalizeShareStats(data).map((row) => ({
+    ...row,
+    createdAt: row.createdAt || times.get(row.shareRef) || '',
+  }));
+  const dated = await Promise.all(rows.map(async (row) => {
+    if (!/^daily challenge\b/i.test(row.title) || /\d{4}-\d{2}-\d{2}/.test(row.title)) return row;
+    const day = await challengeDayFor(row.shareRef);
+    const fallback = !day && row.createdAt ? madridDayKey(new Date(row.createdAt)) : '';
+    return { ...row, title: shareTitleWithDay(row.title, day || fallback) };
+  }));
+  return orderShareStatsOldest(dated);
 }
 
 /** Start, finish, or signup. The same browser key counts once per step. Link previews never call this. */

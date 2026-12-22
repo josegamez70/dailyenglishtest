@@ -364,10 +364,14 @@ export function buildShareLink(origin: string, input: {
   const senderCorrect = whole(input.senderCorrect, 1000);
   const senderTotal = whole(input.senderTotal, 1000);
   const known = senderCorrect != null && senderTotal != null && senderTotal > 0 && senderCorrect <= senderTotal;
+  const baseTitle = text(input.title, 80) || text(lesson.title, 80);
+  const challengeDay = input.mode === 'challenge' ? text(lesson.day, 10) : '';
   const card: ShareCard = {
     v: 1,
     mode: input.mode,
-    title: text(input.title, 80) || text(lesson.title, 80),
+    title: challengeDay && /^\d{4}-\d{2}-\d{2}$/.test(challengeDay) && !baseTitle.includes(challengeDay)
+      ? `${baseTitle} · ${challengeDay}`.slice(0, 80)
+      : baseTitle,
     handle,
     percent,
     senderCorrect: known ? senderCorrect : null,

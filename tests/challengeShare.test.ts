@@ -62,6 +62,7 @@ test('a shared daily challenge keeps the day and level and expires at midnight i
   const card = decodeShare(link?.url.split('#')[1] ?? '');
   assert.equal(card?.mode, 'challenge');
   assert.equal(card?.lesson.day, '2026-03-28');
+  assert.equal(card?.title, 'Daily challenge · 2026-03-28');
   assert.equal(card?.lesson.level, 'B2');
   assert.equal((card?.lesson.listening as { bankId?: string }).bankId, '33333333-3333-4333-8333-333333333333');
   assert.equal(JSON.stringify(card).includes('audioUrl'), false);
