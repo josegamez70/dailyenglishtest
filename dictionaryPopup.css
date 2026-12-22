@@ -1,0 +1,99 @@
+/* Shared dictionary popup. One surface for Reading, Listening, Grammar, Vocabulary, Video Club, and Situations. */
+.lookup-popup {
+  background: #fff4cc;
+  color: #13203f;
+  border-color: #8a5a00;
+  box-shadow: 0 10px 28px rgba(19, 32, 63, 0.28);
+}
+
+.lookup-popup-muted {
+  color: #3f4a2a;
+}
+
+.lookup-popup-spanish,
+.lookup-popup-example {
+  color: #13203f;
+}
+
+.lookup-popup-say {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.lookup-popup-say:hover {
+  background: #1e40af;
+}
+
+.lookup-popup-close {
+  background: #fffdf6;
+  color: #13203f;
+  border: 1px solid #8a5a00;
+}
+
+.lookup-popup-save {
+  background: #fffdf6;
+  color: #13203f;
+  border-color: #13203f;
+}
+
+.lookup-popup-save-on {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #1e3a8a;
+}
+
+html.editorial-dark .lookup-popup {
+  background: #3d4f1f;
+  color: #f7fee7;
+  border-color: #d9f99d;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+html.editorial-dark .lookup-popup-muted,
+html.editorial-dark .lookup-popup-spanish,
+html.editorial-dark .lookup-popup-example {
+  color: #ecfccb;
+}
+
+html.editorial-dark .lookup-popup-close,
+html.editorial-dark .lookup-popup-save {
+  background: #1a2e05;
+  color: #f7fee7;
+  border-color: #d9f99d;
+}
+
+html.editorial-dark .lookup-popup-save-on {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #bfdbfe;
+}
+
+html.editorial-dark .lookup-popup .text-blue-800 {
+  color: #d9f99d;
+}
+
+html[data-theme="retro95"] .lookup-popup {
+  background: #ffffcc !important;
+  color: #000000 !important;
+  border: 2px solid #000000 !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 #000000 !important;
+}
+
+html[data-theme="retro95"] .lookup-popup-muted,
+html[data-theme="retro95"] .lookup-popup-spanish,
+html[data-theme="retro95"] .lookup-popup-example {
+  color: #000000 !important;
+}
+
+html[data-theme="retro95"] .lookup-popup-say,
+html[data-theme="retro95"] .lookup-popup-save-on {
+  background: #000080 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="retro95"] .lookup-popup-close,
+html[data-theme="retro95"] .lookup-popup-save {
+  background: #c0c0c0 !important;
+  color: #000000 !important;
+}
