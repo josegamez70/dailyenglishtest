@@ -29,4 +29,12 @@ test('the adventure player is only wired for hospital and airport', () => {
   assert.match(player, /EXPERT/);
   assert.match(player, /most natural/);
   assert.match(player, /Replay the conversation/);
+  assert.match(player, /adventure-chip/);
+  const css = readFileSync(new URL('../situationsPrototype.css', import.meta.url), 'utf8');
+  assert.match(css, /\.adventure-chip \{[^}]*color:\s*#0f172a/);
+  assert.match(css, /html\.editorial-dark \.adventure-chip,[\s\S]*?background:\s*#1a2438/);
+  assert.match(css, /html\.editorial-dark \.adventure-chip,[\s\S]*?color:\s*#eef1f5/);
+  assert.match(css, /html\.editorial-dark \.adventure-chip\.is-done,[\s\S]*?color:\s*#f0fdf4/);
+  assert.match(css, /html\[data-theme="retro95"\] \.adventure-chip \{[^}]*color:\s*#000/);
+  assert.match(css, /html\[data-theme="retro95"\] \.adventure-chip\.is-done \{[^}]*color:\s*#fff/);
 });
