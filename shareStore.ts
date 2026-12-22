@@ -3,7 +3,7 @@ import { profileHandle } from './profileHandle';
 import { publicLesson, resolvePublishedShare, shareIdFromPath, type ShareCard } from './shareChallenge';
 import {
   normalizeShareStats,
-  orderShareStatsOldest,
+  orderShareStatsNewest,
   SHARE_CHANNELS,
   shareOpenQuery,
   shareTitleWithDay,
@@ -121,13 +121,14 @@ async function shareTimes(supabase: NonNullable<ReturnType<typeof getSupabase>>)
   const { data, error } = await supabase
     .from('exercise_share_sends')
     .select('share_ref, created_at')
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: false });
   if (error || !Array.isArray(data)) return times;
   for (const row of data) {
     const ref = String((row as { share_ref?: string }).share_ref ?? '').trim().toLowerCase();
     const created = String((row as { created_at?: string }).created_at ?? '');
-    if (!ref || !Number.isFinite(Date.parse(created)) || times.has(ref)) continue;
-    times.set(ref, created);
+    if (!ref || !Number.isFinite(Date.parse(created))) continue;
+    const previous = times.get(ref);
+    if (!previous || Date.parse(created) < Date.parse(previous)) times.set(ref, created);
   }
   return times;
 }
@@ -154,7 +155,7 @@ export async function loadMyShareStats(): Promise<ShareStat[] | null> {
     const fallback = !day && row.createdAt ? madridDayKey(new Date(row.createdAt)) : '';
     return { ...row, title: shareTitleWithDay(row.title, day || fallback) };
   }));
-  return orderShareStatsOldest(dated);
+  return orderShareStatsNewest(dated);
 }
 
 /** Start, finish, or signup. The same browser key counts once per step. Link previews never call this. */
