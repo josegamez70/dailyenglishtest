@@ -31,9 +31,35 @@ export type ChannelFunnels = Record<ShareChannel, FunnelCounts>;
 export type ShareStat = {
   shareRef: string;
   title: string;
+  createdAt: string;
   funnel: FunnelCounts;
   channels: ChannelFunnels;
 };
+
+const CHALLENGE_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Daily challenge shares need the day so two days are not both just "Daily challenge". */
+export function shareTitleWithDay(title: string, day: string): string {
+  const clean = title.replace(/\s+/g, ' ').trim() || 'Exercise';
+  if (!CHALLENGE_DAY.test(day) || clean.includes(day)) return clean.slice(0, 80);
+  return `${clean} · ${day}`.slice(0, 80);
+}
+
+/** Oldest shared link first. Rows with no time stay after the dated ones, in their current order. */
+export function orderShareStatsOldest(rows: ShareStat[]): ShareStat[] {
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((left, right) => {
+      const leftTime = Date.parse(left.row.createdAt);
+      const rightTime = Date.parse(right.row.createdAt);
+      const leftKnown = Number.isFinite(leftTime);
+      const rightKnown = Number.isFinite(rightTime);
+      if (leftKnown && rightKnown && leftTime !== rightTime) return leftTime - rightTime;
+      if (leftKnown !== rightKnown) return leftKnown ? -1 : 1;
+      return left.index - right.index;
+    })
+    .map((item) => item.row);
+}
 
 export type ShareTotals = {
   funnel: FunnelCounts;
@@ -160,9 +186,11 @@ export function normalizeShareStat(value: unknown): ShareStat | null {
   const raw = value as Record<string, unknown>;
   const shareRef = String(raw.shareRef ?? raw.share_ref ?? '').trim().toLowerCase();
   if (!shareRef) return null;
+  const created = String(raw.createdAt ?? raw.created_at ?? '').trim();
   return {
     shareRef,
     title: String(raw.title ?? 'Exercise').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Exercise',
+    createdAt: Number.isFinite(Date.parse(created)) ? created : '',
     funnel: funnelFrom(raw),
     channels: channelsFrom(raw.channels),
   };
@@ -178,7 +206,7 @@ export function normalizeShareStats(value: unknown): ShareStat[] {
 
 export function normalizeShareTotals(value: unknown): ShareTotals {
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-  const exercises = normalizeShareStats(raw.exercises);
+  const exercises = orderShareStatsOldest(normalizeShareStats(raw.exercises));
   return {
     funnel: funnelFrom(raw),
     channels: channelsFrom(raw.channels),

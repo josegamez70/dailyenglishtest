@@ -5,7 +5,10 @@ import {
   SHARE_OPEN_WINDOW_MS,
   SHARE_VISITOR_KEY,
   emptyFunnel,
+  normalizeShareStats,
   normalizeShareTotals,
+  orderShareStatsOldest,
+  shareTitleWithDay,
   shareChannel,
   shareFunnelLine,
   shareOpenDue,
@@ -152,4 +155,22 @@ test('opens are counted in the browser, and the sharer still has WhatsApp, email
   assert.equal(sql.toLowerCase().includes('ip_address'), false);
   assert.equal(sql.toLowerCase().includes('user_agent'), false);
   assert.equal(sql.toLowerCase().includes('grant insert'), false);
+});
+
+test('shared links list oldest first, and a daily challenge title keeps its day', () => {
+  assert.equal(shareTitleWithDay('Daily challenge', '2026-03-28'), 'Daily challenge · 2026-03-28');
+  assert.equal(shareTitleWithDay('Daily challenge · 2026-03-28', '2026-03-28'), 'Daily challenge · 2026-03-28');
+  assert.equal(shareTitleWithDay('The corner shop', ''), 'The corner shop');
+  const rows = normalizeShareStats([
+    { shareRef: 'bbbbbbb', title: 'Later', createdAt: '2026-03-29T10:00:00Z', opened: 9 },
+    { shareRef: 'aaaaaaa', title: 'Daily challenge', createdAt: '2026-03-28T08:00:00Z', opened: 1 },
+  ]);
+  assert.deepEqual(orderShareStatsOldest(rows).map((row) => row.shareRef), ['aaaaaaa', 'bbbbbbb']);
+  const orderSql = readFileSync(new URL('../supabase/migrations/20261223_share_profile_order.sql', import.meta.url), 'utf8');
+  assert.match(orderSql, /order by refs\.shared_at asc, refs\.share_ref/);
+  assert.match(orderSql, /Daily challenge/);
+  assert.match(orderSql, /payload->'lesson'->>'day'/);
+  assert.equal(/update\s+public\./i.test(orderSql), false);
+  assert.match(readFileSync(new URL('../shareStore.ts', import.meta.url), 'utf8'), /orderShareStatsOldest/);
+  assert.match(readFileSync(new URL('../shareStore.ts', import.meta.url), 'utf8'), /created_at/);
 });
