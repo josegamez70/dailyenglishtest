@@ -45,8 +45,8 @@ export function shareTitleWithDay(title: string, day: string): string {
   return `${clean} · ${day}`.slice(0, 80);
 }
 
-/** Oldest shared link first. Rows with no time stay after the dated ones, in their current order. */
-export function orderShareStatsOldest(rows: ShareStat[]): ShareStat[] {
+/** Newest shared link first. Rows with no time stay after the dated ones, in their current order. */
+export function orderShareStatsNewest(rows: ShareStat[]): ShareStat[] {
   return rows
     .map((row, index) => ({ row, index }))
     .sort((left, right) => {
@@ -54,7 +54,7 @@ export function orderShareStatsOldest(rows: ShareStat[]): ShareStat[] {
       const rightTime = Date.parse(right.row.createdAt);
       const leftKnown = Number.isFinite(leftTime);
       const rightKnown = Number.isFinite(rightTime);
-      if (leftKnown && rightKnown && leftTime !== rightTime) return leftTime - rightTime;
+      if (leftKnown && rightKnown && leftTime !== rightTime) return rightTime - leftTime;
       if (leftKnown !== rightKnown) return leftKnown ? -1 : 1;
       return left.index - right.index;
     })
@@ -206,7 +206,7 @@ export function normalizeShareStats(value: unknown): ShareStat[] {
 
 export function normalizeShareTotals(value: unknown): ShareTotals {
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-  const exercises = orderShareStatsOldest(normalizeShareStats(raw.exercises));
+  const exercises = orderShareStatsNewest(normalizeShareStats(raw.exercises));
   return {
     funnel: funnelFrom(raw),
     channels: channelsFrom(raw.channels),
