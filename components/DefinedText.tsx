@@ -207,24 +207,24 @@ export function DictionaryPopup() {
       data-lookup-popup
       onMouseEnter={cancelClose}
       onMouseLeave={scheduleClose}
-      className="fixed z-[70] w-[min(18rem,calc(100vw-1rem))] max-h-[min(70vh,calc(100vh-7rem))] overflow-y-auto rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-lg dark:border-slate-500 dark:bg-slate-800 dark:text-slate-50"
+      className="lookup-popup fixed z-[70] w-[min(18rem,calc(100vw-1rem))] max-h-[min(70vh,calc(100vh-7rem))] overflow-y-auto rounded-lg border p-3 text-sm shadow-lg"
       style={{ top: position.top, left: position.left, visibility: placed ? 'visible' : 'hidden' }}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold break-words">{entry?.word ?? savedLookupTerm(open.surface)}</p>
           {status === 'ready' && entry?.note && (
-            <p className="text-sm text-slate-600 dark:text-slate-300">{entry.note}</p>
+            <p className="lookup-popup-muted text-sm">{entry.note}</p>
           )}
           {status === 'ready' && entry?.phonetic && (
-            <p className="text-slate-600 dark:text-slate-300">{entry.phonetic}</p>
+            <p className="lookup-popup-muted">{entry.phonetic}</p>
           )}
         </div>
         <button
           type="button"
           aria-label="Say this word"
           onClick={() => sayWord(entry?.word ?? open.surface)}
-          className="shrink-0 rounded-md bg-blue-700 px-2 py-1 text-sm font-bold text-white hover:bg-blue-800"
+          className="lookup-popup-say shrink-0 rounded-md px-2 py-1 text-sm font-bold"
         >
           Say
         </button>
@@ -232,7 +232,7 @@ export function DictionaryPopup() {
           type="button"
           aria-label="Close"
           onClick={() => emit(null)}
-          className="shrink-0 rounded-md px-2 py-1 text-base font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-700"
+          className="lookup-popup-close shrink-0 rounded-md px-2 py-1 text-base font-bold"
         >
           X
         </button>
@@ -243,8 +243,8 @@ export function DictionaryPopup() {
         disabled={saving || status === 'loading'}
         onClick={toggleSaved}
         className={saved
-          ? 'mt-3 w-full rounded-lg border-2 border-blue-800 bg-blue-700 py-2 text-base font-bold text-white'
-          : 'mt-3 w-full rounded-lg border-2 border-slate-900 bg-white py-2 text-base font-bold text-slate-900 hover:bg-slate-100 dark:border-slate-100 dark:bg-slate-900 dark:text-slate-50'}
+          ? 'lookup-popup-save lookup-popup-save-on mt-3 w-full rounded-lg border-2 py-2 text-base font-bold'
+          : 'lookup-popup-save mt-3 w-full rounded-lg border-2 py-2 text-base font-bold'}
       >
         {lesson?.signedIn ? (saved ? 'Saved' : 'Save word') : 'Sign in to save'}
       </button>
@@ -254,8 +254,8 @@ export function DictionaryPopup() {
           {status === 'ready' && entry && (
             <div className="mt-2">
               <SenseText senses={entry.senses} />
-              {entry.spanish && <p className="mt-2 text-slate-800 dark:text-slate-100">Español: {entry.spanish}</p>}
-              {entry.example && <p className="mt-2 text-slate-700 dark:text-slate-200">Example: {entry.example}</p>}
+              {entry.spanish && <p className="lookup-popup-spanish mt-2">Español: {entry.spanish}</p>}
+              {entry.example && <p className="lookup-popup-example mt-2">Example: {entry.example}</p>}
             </div>
           )}
     </div>,
