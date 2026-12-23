@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnswerFeedback } from './AnswerFeedback';
 import { DefinedText, DictionaryPopup } from './DefinedText';
-import { VhsScene } from './VhsScenes';
 import {
   dialogueText,
   gappedLine,
+  tapeImageSrc,
   tapesForLevel,
   type VhsLevel,
   type VhsTape,
@@ -32,6 +32,28 @@ const STEPS = ['1 Listening', '2 Quiz', '3 Grammar', '4 Vocab'];
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function TapeStill({
+  tape,
+  lazy,
+  decorative,
+}: {
+  tape: VhsTape;
+  lazy?: boolean;
+  decorative?: boolean;
+}) {
+  return (
+    <img
+      className="vhs-scene-photo"
+      src={tapeImageSrc(tape.id)}
+      alt={decorative ? '' : tape.imageAlt}
+      width={1280}
+      height={720}
+      loading={lazy ? 'lazy' : 'eager'}
+      decoding="async"
+    />
+  );
 }
 
 function sessionWords(tape: VhsTape, tapped: string[]): VhsWord[] {
@@ -149,7 +171,11 @@ export function VideoclubPage({
           <div className="vhs-shelf">
             {shelf.map((item) => (
               <button key={item.id} type="button" className="vhs-sleeve" onClick={() => openTape(item)}>
-                <span className="vhs-spine" style={{ background: item.accent }} />
+                <span className="vhs-cover">
+                  <span className="vhs-spine" style={{ background: item.accent }} />
+                  <TapeStill tape={item} lazy decorative />
+                  <span className="vhs-cover-film" aria-hidden="true" />
+                </span>
                 <span className="vhs-sleeve-body">
                   <h2>{item.title}</h2>
                   <p className="vhs-meta">{item.place} · {item.genre} · {item.year}</p>
@@ -456,7 +482,7 @@ function ListenAct({
     <section>
       <div className="vhs-tv">
         <div className={`vhs-screen${playing ? ' vhs-screen-play' : ''}`}>
-          <VhsScene tapeId={tape.id} />
+          <TapeStill tape={tape} />
           <span className="vhs-scanlines" />
           <span className="vhs-vignette" />
           {staticBurst && <span className="vhs-static" />}
