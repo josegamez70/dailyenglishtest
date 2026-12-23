@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { VHS_TAPES, dialogueText, gappedLine, tapesForLevel } from '../data/vhsTapes.ts';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { VHS_TAPES, dialogueText, gappedLine, tapeImageSrc, tapesForLevel } from '../data/vhsTapes.ts';
 import { markVhsSeen, readVhsProgress, stampLabel, VHS_PROGRESS_KEY } from '../vhsProgress.ts';
 import { cueFromDurations, elapsedFromCue, formatVhsClock, rewindMs, tapeDurationMs, turnIndexAt } from '../vhsPlayback.ts';
 import { resolveVhsAudioLine, vhsLineSsml, vhsVoiceForTurn } from '../vhsTapeAudio.ts';
@@ -10,8 +10,8 @@ import { answerIndex, shuffleChoices } from '../vhsChoices.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('the shelf has two tapes at each level', () => {
-  assert.equal(VHS_TAPES.length, 6);
+test('the shelf has four tapes at each level', () => {
+  assert.equal(VHS_TAPES.length, 12);
   assert.deepEqual(VHS_TAPES.map((tape) => tape.title), [
     'Last Boarding Call',
     'Coffee Shop Mix-Up',
@@ -19,9 +19,15 @@ test('the shelf has two tapes at each level', () => {
     'The Missing Briefcase',
     'Neon Diner 1994',
     'Boardroom Twist',
+    'Night Train to York',
+    'The Wrong Parcel',
+    'Backstage Pass',
+    'Last Ferry Home',
+    'The Auction Lot',
+    'The Press Embargo',
   ]);
   for (const level of ['B1', 'B2', 'C1'] as const) {
-    assert.equal(tapesForLevel(level).length, 2);
+    assert.equal(tapesForLevel(level).length, 4);
     assert.equal(tapesForLevel(level).every((tape) => tape.level === level), true);
   }
 });
@@ -39,13 +45,16 @@ test('each tape is a complete four-act session', () => {
     for (const item of tape.quiz) {
       assert.equal(item.options.length, 4, tape.id);
       assert.equal(item.answer >= 0 && item.answer < 4, true, tape.id);
+      assert.equal(item.options[item.answer].length > 0, true, tape.id);
       assert.equal(item.why.length > 8, true, tape.id);
     }
     for (const item of tape.grammar) {
       assert.equal(spoken.includes(item.line), true, item.line);
-      assert.equal(item.line.toLowerCase().includes(item.answer.toLowerCase()), true, item.answer);
+      assert.equal(item.line.includes(item.answer) || item.line.toLowerCase().includes(item.answer.toLowerCase()), true, item.answer);
+      assert.equal(item.line.toLowerCase().includes(item.answer.toLowerCase()), true, `${tape.id}: ${item.answer} missing from line`);
       assert.equal(item.options.includes(item.answer), true, item.answer);
       assert.equal(gappedLine(item).includes('____'), true, item.line);
+      assert.equal(gappedLine(item).includes(item.line), false, item.line);
       assert.equal(item.why.length > 8, true, tape.id);
     }
     for (const word of tape.words) {
@@ -100,6 +109,10 @@ test('videoclub is reachable without a new database table', () => {
   assert.match(page, /Create free account/);
   assert.match(page, /Tap to skip/);
   assert.match(page, /Level \{item.level\}/);
+  assert.match(page, /tapeImageSrc/);
+  assert.match(page, /loading=\{lazy \? 'lazy' : 'eager'\}/);
+  assert.match(page, /vhs-scene-photo/);
+  assert.equal(page.includes('VhsScene'), false);
   assert.match(landing, /VHS Video Club/);
   const spanish = /Todas|Nivel |Cinta vista|Toca para|Guardar en|Crear cuenta|Volver al|VISTA|Pasar al|Gramática|Pregunta/;
   assert.equal(spanish.test(page), false);
@@ -108,6 +121,8 @@ test('videoclub is reachable without a new database table', () => {
   assert.match(css, /flex-direction:\s*column/);
   assert.match(css, /width:\s*240px/);
   assert.match(css, /#39ff14/);
+  assert.match(css, /object-fit:\s*cover/);
+  assert.match(css, /aspect-ratio:\s*16\s*\/\s*9/);
   assert.match(css, /html\[data-theme="retro95"\] \.vhs-step/);
   assert.match(css, /border-radius:\s*0/);
   assert.equal(page.includes('supabase'), false);
@@ -123,6 +138,12 @@ test('tape audio looks up a curated line and picks the character voice', () => {
   assert.equal(resolveVhsAudioLine('last-boarding-call', 99), null);
   assert.equal(resolveVhsAudioLine('../secret', 0), null);
   assert.equal(resolveVhsAudioLine('last-boarding-call', '1;drop'), null);
+  const york = resolveVhsAudioLine('night-train-to-york', 0);
+  const embargo = resolveVhsAudioLine('the-press-embargo', 7);
+  assert.equal(york?.voice, AZURE_VOICE_FEMALE);
+  assert.equal(embargo?.voice, AZURE_VOICE_MALE);
+  assert.match(york?.turn.line ?? '', /compartment four/);
+  assert.match(embargo?.turn.line ?? '', /hold the page/);
   const ssml = vhsLineSsml(female!);
   assert.match(ssml.ssml, /en-US-AvaMultilingualNeural/);
   assert.match(ssml.ssml, /night flight to Lisbon/);
@@ -199,4 +220,37 @@ test('tape notes and meanings stay in English and are long enough to save', () =
   assert.match(desk?.note ?? '', /gate counter/);
   assert.match(dead?.note ?? '', /connection suddenly cuts off/);
   assert.equal(VHS_TAPES[0].words.find((word) => word.term === 'ticket')?.meaning, 'a printed or digital pass for a flight');
+});
+
+test('every tape has a cinematic JPEG and a working gapped grammar line', () => {
+  const page = read('../components/VideoclubPage.tsx');
+  assert.match(page, /\/videoclub\/|tapeImageSrc/);
+  for (const tape of VHS_TAPES) {
+    const src = tapeImageSrc(tape.id);
+    assert.equal(src, `/videoclub/${tape.id}.jpg`);
+    assert.equal(tape.imageAlt.length > 12, true, tape.id);
+    const file = new URL(`../public${src}`, import.meta.url);
+    assert.equal(existsSync(file), true, src);
+    const bytes = readFileSync(file);
+    assert.equal(bytes.length > 1000, true, src);
+    assert.equal(bytes[0], 0xff, src);
+    assert.equal(bytes[1], 0xd8, src);
+    assert.equal(statSync(file).size, bytes.length);
+    assert.equal(tape.turns.length, 8, tape.id);
+    assert.equal(tape.turns.every((turn, index) => turn.gender === (index % 2 === 0 ? 'female' : 'male')), true, tape.id);
+    assert.equal(tape.quiz.length, 4, tape.id);
+    assert.equal(tape.grammar.length, 3, tape.id);
+    assert.equal(tape.words.length >= 5 && tape.words.length <= 6, true, tape.id);
+    assert.equal(tape.builder.length, 4, tape.id);
+    for (const item of tape.quiz) {
+      assert.equal(item.options.length, 4, tape.id);
+      assert.equal(Number.isInteger(item.answer) && item.answer >= 0 && item.answer <= 3, true, tape.id);
+    }
+    for (const item of tape.grammar) {
+      assert.equal(item.line.includes(item.answer) || item.line.toLowerCase().includes(item.answer.toLowerCase()), true, `${tape.id} ${item.answer}`);
+      const gapped = gappedLine(item);
+      assert.equal(gapped.includes('____'), true, `${tape.id}: ${item.line}`);
+      assert.equal(gapped === item.line, false, `${tape.id}: gappedLine missed ${item.answer}`);
+    }
+  }
 });

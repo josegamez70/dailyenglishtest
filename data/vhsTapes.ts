@@ -41,6 +41,7 @@ export type VhsTape = {
   place: string;
   level: VhsLevel;
   accent: string;
+  imageAlt: string;
   turns: VhsTurn[];
   quiz: VhsQuizItem[];
   grammar: VhsGrammarItem[];
@@ -59,6 +60,7 @@ export const VHS_TAPES: VhsTape[] = [
     place: 'Airport',
     level: 'B1',
     accent: '#c2410c',
+    imageAlt: 'An empty airport gate at dusk, with rows of seats facing a jet bridge.',
     turns: [
       { speaker: 'Mara', gender: 'female', line: 'Excuse me. Is this the gate for the night flight to Lisbon?' },
       { speaker: 'Owen', gender: 'male', line: 'Yes, but the board just changed. They moved us to gate twelve.' },
@@ -102,6 +104,7 @@ export const VHS_TAPES: VhsTape[] = [
     place: 'Coffee shop',
     level: 'B1',
     accent: '#b45309',
+    imageAlt: 'A barista at a wooden coffee counter, with cups and steam in warm afternoon light.',
     turns: [
       { speaker: 'Nina', gender: 'female', line: 'Hi. I ordered a small coffee with milk, but this cup says Leo.' },
       { speaker: 'Leo', gender: 'male', line: 'That is my name. I think the barista mixed up our orders.' },
@@ -145,6 +148,7 @@ export const VHS_TAPES: VhsTape[] = [
     place: 'Payphone',
     level: 'B2',
     accent: '#1d4ed8',
+    imageAlt: 'A lit phone box on a wet city street at night, with lamps reflecting on the road.',
     turns: [
       { speaker: 'Elena', gender: 'female', line: 'The payphone is ringing, but nobody is on this street.' },
       { speaker: 'Victor', gender: 'male', line: 'Do not answer it yet. The last call came from a number that does not exist.' },
@@ -189,6 +193,7 @@ export const VHS_TAPES: VhsTape[] = [
     place: 'Hotel',
     level: 'B2',
     accent: '#0f766e',
+    imageAlt: 'A hotel lobby at night, with a leather briefcase beside an armchair near the desk.',
     turns: [
       { speaker: 'Clara', gender: 'female', line: 'The briefcase was on the chair when I left the room. Now it is gone.' },
       { speaker: 'Hugo', gender: 'male', line: 'Did anyone else have a key? The lock does not look broken.' },
@@ -233,6 +238,7 @@ export const VHS_TAPES: VhsTape[] = [
     place: 'Diner',
     level: 'C1',
     accent: '#7c3aed',
+    imageAlt: 'A neon diner at night, with rain on the window, red booths, and a long counter.',
     turns: [
       { speaker: 'Rhea', gender: 'female', line: 'Every clock in this diner shows 11:47, and the neon sign keeps flickering.' },
       { speaker: 'Jonas', gender: 'male', line: 'The radio has been repeating the same weather report since we sat down.' },
@@ -277,6 +283,7 @@ export const VHS_TAPES: VhsTape[] = [
     place: 'Boardroom',
     level: 'C1',
     accent: '#9f1239',
+    imageAlt: 'A man in a suit at a boardroom table, with folders and a city skyline at dusk.',
     turns: [
       { speaker: 'Helena', gender: 'female', line: 'The vote was supposed to be routine, yet half the board brought the same sealed folder.' },
       { speaker: 'Marcus', gender: 'male', line: 'If those folders hold the revised figures, someone leaked the draft.' },
@@ -313,10 +320,278 @@ export const VHS_TAPES: VhsTape[] = [
       { prompt: 'Call a short ______ before anyone votes.', options: ['recess', 'audit', 'draft', 'board'], answer: 'recess' },
     ],
   },
+  {
+    id: 'night-train-to-york',
+    title: 'Night Train to York',
+    year: 1995,
+    genre: 'Travel comedy',
+    place: 'Train',
+    level: 'B1',
+    accent: '#1e3a8a',
+    imageAlt: 'A woman reading in a dim train compartment at night, with rain on the window.',
+    turns: [
+      { speaker: 'Hannah', gender: 'female', line: 'Excuse me. Is this compartment four? My ticket says seat twelve.' },
+      { speaker: 'Peter', gender: 'male', line: 'This is compartment six. The numbers on the doors are hard to read at night.' },
+      { speaker: 'Hannah', gender: 'female', line: 'Then I am in the wrong place. My bag is still on the rack above seat twelve.' },
+      { speaker: 'Peter', gender: 'male', line: 'I can walk with you. The corridor is narrow, and the train is moving fast.' },
+      { speaker: 'Hannah', gender: 'female', line: 'Thank you. I hope nobody has taken my seat while I was looking for it.' },
+      { speaker: 'Peter', gender: 'male', line: 'The conductor is coming this way. He can check both tickets for us.' },
+      { speaker: 'Hannah', gender: 'female', line: 'Good. I do not want to argue with the person sitting there now.' },
+      { speaker: 'Peter', gender: 'male', line: 'Stay calm. We will sort this out before the train reaches York.' },
+    ],
+    quiz: [
+      { prompt: 'Where are Hannah and Peter?', options: ['In a hotel lobby', 'On a night train', 'At a bus station', 'In an airport cafe'], answer: 1, why: 'They are talking about a compartment, a ticket, and the train to York.' },
+      { prompt: 'What mistake has Hannah made?', options: ['She lost her ticket', 'She sat in the wrong compartment', 'She missed the last stop', 'She left York too early'], answer: 1, why: 'Hannah thought she was in compartment four, but Peter says this is compartment six.' },
+      { prompt: 'Where is Hannah\'s bag?', options: ['Under Peter\'s seat', 'On the rack above seat twelve', 'With the conductor', 'In the dining car'], answer: 1, why: 'Hannah says her bag is still on the rack above seat twelve.' },
+      { prompt: 'Who can check the tickets?', options: ['The driver only', 'The conductor coming down the corridor', 'A passenger in seat twelve', 'The station clerk in York'], answer: 1, why: 'Peter says the conductor is coming and can check both tickets.' },
+    ],
+    grammar: [
+      { line: 'Excuse me. Is this compartment four? My ticket says seat twelve.', answer: 'Is', options: ['Is', 'Are', 'Do', 'Does'], why: 'A question about one compartment uses Is + this.' },
+      { line: 'I do not want to argue with the person sitting there now.', answer: 'do not', options: ['do not', 'does not', 'did not', 'am not'], why: 'With I, the present negative is do not + the base verb.' },
+      { line: 'The conductor is coming this way. He can check both tickets for us.', answer: 'can', options: ['can', 'cans', 'could to', 'must to'], why: 'Can + base verb means he is able to check the tickets.' },
+    ],
+    words: [
+      { term: 'compartment', meaning: 'a separate seating room inside a railway carriage', quote: 'Excuse me. Is this compartment four?', note: 'On some trains, a compartment is a small closed seating area.' },
+      { term: 'ticket', meaning: 'a printed pass that shows the reserved seat', quote: 'My ticket says seat twelve.', note: 'A train ticket can show the compartment and the seat number.' },
+      { term: 'rack', meaning: 'a shelf above the seats for bags', quote: 'My bag is still on the rack above seat twelve.', note: 'On a train, the rack holds luggage above the seats.' },
+      { term: 'conductor', meaning: 'the railway worker who checks passenger tickets', quote: 'The conductor is coming this way.', note: 'The conductor walks through the train and checks tickets.' },
+      { term: 'corridor', meaning: 'the narrow passage that runs along the train', quote: 'The corridor is narrow, and the train is moving fast.', note: 'Passengers walk along the corridor to reach another compartment.' },
+    ],
+    builder: [
+      { prompt: 'My ______ says seat twelve.', options: ['ticket', 'rack', 'corridor', 'night'], answer: 'ticket' },
+      { prompt: 'This is ______ six.', options: ['compartment', 'ticket', 'seat', 'train'], answer: 'compartment' },
+      { prompt: 'The ______ is coming this way.', options: ['conductor', 'corridor', 'rack', 'bag'], answer: 'conductor' },
+      { prompt: 'My bag is still on the ______ above seat twelve.', options: ['rack', 'ticket', 'door', 'seat'], answer: 'rack' },
+    ],
+  },
+  {
+    id: 'the-wrong-parcel',
+    title: 'The Wrong Parcel',
+    year: 1996,
+    genre: 'Everyday mystery',
+    place: 'Bookshop',
+    level: 'B1',
+    accent: '#92400e',
+    imageAlt: 'A brown-paper parcel tied with string, sitting among stacks of books in a shop.',
+    turns: [
+      { speaker: 'Sophie', gender: 'female', line: 'This brown-paper parcel is on the counter, but it is not for our bookshop.' },
+      { speaker: 'Daniel', gender: 'male', line: 'The label says Hill Street, number nine. We are number nineteen.' },
+      { speaker: 'Sophie', gender: 'female', line: 'Should we open it? There is no sender name on the paper.' },
+      { speaker: 'Daniel', gender: 'male', line: 'No. We should keep it closed and call the delivery office.' },
+      { speaker: 'Sophie', gender: 'female', line: 'I already rang them. They said the driver may come back after lunch.' },
+      { speaker: 'Daniel', gender: 'male', line: 'Then we can leave it behind the desk until someone collects it.' },
+      { speaker: 'Sophie', gender: 'female', line: 'There is a small tear in the paper. I can see a blue notebook inside.' },
+      { speaker: 'Daniel', gender: 'male', line: 'Do not pull it out. If this is a mistake, the owner will want it sealed.' },
+    ],
+    quiz: [
+      { prompt: 'Where has the parcel been left?', options: ['At a railway station', 'On the bookshop counter', 'Inside a cafe', 'At the delivery office'], answer: 1, why: 'Sophie says the brown-paper parcel is on the counter of the bookshop.' },
+      { prompt: 'Why is the address a problem?', options: ['The street name is missing', 'The label shows the wrong house number', 'The parcel has no paper', 'The shop has moved city'], answer: 1, why: 'The label says number nine, but the bookshop is number nineteen.' },
+      { prompt: 'What do they decide to do first?', options: ['Open the parcel at once', 'Keep it closed and call the delivery office', 'Throw the parcel away', 'Sell the notebook in the shop'], answer: 1, why: 'Daniel says they should keep it closed and call the delivery office.' },
+      { prompt: 'What can Sophie see through the tear?', options: ['A train ticket', 'A blue notebook', 'A shop receipt', 'A house key'], answer: 1, why: 'Sophie says she can see a blue notebook inside.' },
+    ],
+    grammar: [
+      { line: 'The label says Hill Street, number nine. We are number nineteen.', answer: 'says', options: ['says', 'say', 'saying', 'said to'], why: 'The label is singular, so the present verb is says.' },
+      { line: 'We should keep it closed and call the delivery office.', answer: 'should', options: ['should', 'should to', 'must to', 'ought'], why: 'Should + base verb gives advice about the right action.' },
+      { line: 'Do not pull it out. If this is a mistake, the owner will want it sealed.', answer: 'Do not', options: ['Do not', 'Does not', 'Did not', 'Are not'], why: 'A negative order uses Do not + the base verb.' },
+    ],
+    words: [
+      { term: 'parcel', meaning: 'a package wrapped in paper and tied with string', quote: 'This brown-paper parcel is on the counter, but it is not for our bookshop.', note: 'A parcel is something sent or delivered in wrapping.' },
+      { term: 'label', meaning: 'a paper tag that shows the delivery address', quote: 'The label says Hill Street, number nine.', note: 'The label tells the driver where the parcel should go.' },
+      { term: 'bookshop', meaning: 'a shop that sells books to the public', quote: 'This brown-paper parcel is on the counter, but it is not for our bookshop.', note: 'A bookshop sells books. It is not a library.' },
+      { term: 'delivery', meaning: 'the act of bringing a package to an address', quote: 'No. We should keep it closed and call the delivery office.', note: 'A delivery office handles parcels that arrive at the wrong place.' },
+      { term: 'sealed', meaning: 'closed so that the contents stay inside', quote: 'If this is a mistake, the owner will want it sealed.', note: 'If a parcel stays sealed, nobody has opened it.' },
+    ],
+    builder: [
+      { prompt: 'This brown-paper ______ is on the counter.', options: ['parcel', 'label', 'desk', 'driver'], answer: 'parcel' },
+      { prompt: 'The ______ says Hill Street, number nine.', options: ['label', 'parcel', 'tear', 'desk'], answer: 'label' },
+      { prompt: 'We should call the ______ office.', options: ['delivery', 'bookshop', 'lunch', 'paper'], answer: 'delivery' },
+      { prompt: 'The owner will want it ______.', options: ['sealed', 'open', 'torn', 'lost'], answer: 'sealed' },
+    ],
+  },
+  {
+    id: 'backstage-pass',
+    title: 'Backstage Pass',
+    year: 1994,
+    genre: 'Music drama',
+    place: 'Concert venue',
+    level: 'B2',
+    accent: '#7c2d12',
+    imageAlt: 'Flight cases and coiled cables backstage, with a curtain opening onto a lit stage.',
+    turns: [
+      { speaker: 'Maya', gender: 'female', line: 'The left speaker just cut out, and the band walks on in twelve minutes.' },
+      { speaker: 'Chris', gender: 'male', line: 'Can you fix it before the doors open? The crowd is already loud outside.' },
+      { speaker: 'Maya', gender: 'female', line: 'I need a spare cable from the flight case. The old one is cracked near the plug.' },
+      { speaker: 'Chris', gender: 'male', line: 'I will stay out of your way. I only need two quotes after the sound check.' },
+      { speaker: 'Maya', gender: 'female', line: 'Ask me after the first song. If I talk now, I may miss a second fault.' },
+      { speaker: 'Chris', gender: 'male', line: 'Fair enough. My editor wants the review tonight, but the gig comes first.' },
+      { speaker: 'Maya', gender: 'female', line: 'The spare cable is in. Listen. The left speaker is live again.' },
+      { speaker: 'Chris', gender: 'male', line: 'Good. I will wait by the curtain and keep my recorder switched off until then.' },
+    ],
+    quiz: [
+      { prompt: 'What has gone wrong backstage?', options: ['The singer has lost a microphone', 'The left speaker has cut out', 'The doors will not open', 'The journalist has lost a pass'], answer: 1, why: 'Maya says the left speaker just cut out before the band walks on.' },
+      { prompt: 'What does Maya need from the flight case?', options: ['A new guitar', 'A spare cable', 'Two press quotes', 'A louder drum'], answer: 1, why: 'Maya needs a spare cable because the old one is cracked near the plug.' },
+      { prompt: 'Why does Maya refuse to talk yet?', options: ['She does not like journalists', 'She may miss a second fault if she talks now', 'The editor cancelled the review', 'The crowd has already gone home'], answer: 1, why: 'Maya says that if she talks now, she may miss a second fault.' },
+      { prompt: 'What will Chris do after the repair?', options: ['Start recording at once', 'Wait by the curtain with his recorder switched off', 'Open the doors himself', 'Call the editor from the stage'], answer: 1, why: 'Chris will wait by the curtain and keep the recorder switched off until then.' },
+    ],
+    grammar: [
+      { line: 'Can you fix it before the doors open? The crowd is already loud outside.', answer: 'Can', options: ['Can', 'Do', 'Are', 'Must to'], why: 'Can you + base verb asks if someone is able to do something.' },
+      { line: 'Ask me after the first song. If I talk now, I may miss a second fault.', answer: 'may', options: ['may', 'must', 'did', 'am'], why: 'May expresses a possibility: she might miss another fault.' },
+      { line: 'Good. I will wait by the curtain and keep my recorder switched off until then.', answer: 'will', options: ['will', 'will to', 'am wait', 'waiting'], why: 'Will + base verb states a future decision.' },
+    ],
+    words: [
+      { term: 'speaker', meaning: 'a box that sends music or voices into a room', quote: 'The left speaker just cut out, and the band walks on in twelve minutes.', note: 'At a gig, a speaker is the loudspeaker, not the person talking.' },
+      { term: 'flight case', meaning: 'a strong box used to carry music equipment', quote: 'I need a spare cable from the flight case.', note: 'Crews keep cables and spare parts in a flight case.' },
+      { term: 'sound check', meaning: 'a short test of the music system before a show', quote: 'I only need two quotes after the sound check.', note: 'The band tests the sound before the audience comes in.' },
+      { term: 'gig', meaning: 'a live music performance in front of an audience', quote: 'My editor wants the review tonight, but the gig comes first.', note: 'A gig is a live concert, often in a club or hall.' },
+      { term: 'curtain', meaning: 'a heavy cloth that hides the stage from the audience', quote: 'I will wait by the curtain and keep my recorder switched off until then.', note: 'Backstage, people wait by the curtain until the show starts.' },
+    ],
+    builder: [
+      { prompt: 'The left ______ just cut out.', options: ['speaker', 'curtain', 'editor', 'crowd'], answer: 'speaker' },
+      { prompt: 'I need a spare cable from the ______.', options: ['flight case', 'sound check', 'press pass', 'front door'], answer: 'flight case' },
+      { prompt: 'I only need two quotes after the ______.', options: ['sound check', 'flight case', 'left speaker', 'night editor'], answer: 'sound check' },
+      { prompt: 'I will wait by the ______.', options: ['curtain', 'cable', 'plug', 'review'], answer: 'curtain' },
+    ],
+  },
+  {
+    id: 'last-ferry-home',
+    title: 'Last Ferry Home',
+    year: 1992,
+    genre: 'Coastal suspense',
+    place: 'Harbor',
+    level: 'B2',
+    accent: '#0e7490',
+    imageAlt: 'A lit ferry at a foggy harbor pier at night, with two figures walking the wet quay.',
+    turns: [
+      { speaker: 'Irene', gender: 'female', line: 'The fog is so thick that I can hardly see the ferry lights.' },
+      { speaker: 'Callum', gender: 'male', line: 'This is the last sailing tonight. If we miss it, we sleep in the waiting room.' },
+      { speaker: 'Irene', gender: 'female', line: 'The board still says delayed. Nobody has opened the gate yet.' },
+      { speaker: 'Callum', gender: 'male', line: 'Listen. That horn means they are ready, even if the board has not changed.' },
+      { speaker: 'Irene', gender: 'female', line: 'Then we should walk to the ramp now. The wet stones are slippery.' },
+      { speaker: 'Callum', gender: 'male', line: 'Stay on the yellow line. The harbour edge is hard to see in this fog.' },
+      { speaker: 'Irene', gender: 'female', line: 'I have both tickets. Please do not run. The ramp is already down.' },
+      { speaker: 'Callum', gender: 'male', line: 'We made it. Find a seat inside before the deck fills with spray.' },
+    ],
+    quiz: [
+      { prompt: 'Why is the harbor difficult to cross?', options: ['The lights are too bright', 'The fog is too thick to see clearly', 'The ferry has already left', 'The waiting room is locked'], answer: 1, why: 'Irene says the fog is so thick that she can hardly see the ferry lights.' },
+      { prompt: 'What happens if they miss this sailing?', options: ['They take a taxi home', 'They sleep in the waiting room', 'They swim to the next town', 'They wait for a morning train'], answer: 1, why: 'Callum says that if they miss the last sailing, they sleep in the waiting room.' },
+      { prompt: 'Why does Callum think the ferry is ready?', options: ['The board now says boarding', 'A horn means they are ready', 'The gate has been open for hours', 'Irene can see the captain'], answer: 1, why: 'Callum hears a horn and says it means they are ready.' },
+      { prompt: 'Where should they sit once they are on board?', options: ['On the open deck', 'Inside, before the deck fills with spray', 'In the waiting room', 'By the harbor gate'], answer: 1, why: 'Callum tells Irene to find a seat inside before the deck fills with spray.' },
+    ],
+    grammar: [
+      { line: 'This is the last sailing tonight. If we miss it, we sleep in the waiting room.', answer: 'miss', options: ['miss', 'missed', 'missing', 'misses'], why: 'In a first conditional, the if-clause uses the present: if we miss it.' },
+      { line: 'I have both tickets. Please do not run. The ramp is already down.', answer: 'do not', options: ['do not', 'does not', 'did not', 'are not'], why: 'A negative request uses do not + the base verb.' },
+      { line: 'Stay on the yellow line. The harbour edge is hard to see in this fog.', answer: 'hard', options: ['hard', 'hardly', 'harder to', 'hardness'], why: 'Hard to see means difficult to see. Hardly would mean almost not.' },
+    ],
+    words: [
+      { term: 'fog', meaning: 'thick cloud near the ground that hides things', quote: 'The fog is so thick that I can hardly see the ferry lights.', note: 'Fog makes it hard to see lights, edges, and signs.' },
+      { term: 'sailing', meaning: 'a planned ferry departure at a set time', quote: 'This is the last sailing tonight.', note: 'The last sailing is the final ferry of the night.' },
+      { term: 'ramp', meaning: 'a sloping path used to board a ferry', quote: 'Then we should walk to the ramp now.', note: 'Passengers walk up the ramp to get onto the ferry.' },
+      { term: 'harbour', meaning: 'a sheltered place where boats and ferries stop', quote: 'The harbour edge is hard to see in this fog.', note: 'The harbour is the water and the quay around the ferry.' },
+      { term: 'spray', meaning: 'small drops of water blown up from the sea', quote: 'Find a seat inside before the deck fills with spray.', note: 'On a windy night, spray can soak the open deck.' },
+    ],
+    builder: [
+      { prompt: 'The ______ is so thick that I can hardly see the ferry lights.', options: ['fog', 'ramp', 'ticket', 'seat'], answer: 'fog' },
+      { prompt: 'This is the last ______ tonight.', options: ['sailing', 'harbour', 'spray', 'stone'], answer: 'sailing' },
+      { prompt: 'Then we should walk to the ______ now.', options: ['ramp', 'fog', 'horn', 'deck'], answer: 'ramp' },
+      { prompt: 'Find a seat inside before the deck fills with ______.', options: ['spray', 'fog', 'tickets', 'gates'], answer: 'spray' },
+    ],
+  },
+  {
+    id: 'the-auction-lot',
+    title: 'The Auction Lot',
+    year: 1996,
+    genre: 'Art thriller',
+    place: 'Auction house',
+    level: 'C1',
+    accent: '#854d0e',
+    imageAlt: 'A gilt-framed landscape painting on an easel, roped off in a dim auction room.',
+    turns: [
+      { speaker: 'Adrienne', gender: 'female', line: 'Lot forty-two is due in eight minutes, and the varnish still looks too new.' },
+      { speaker: 'Julian', gender: 'male', line: 'If the landscape is a later copy, the catalogue note is misleading.' },
+      { speaker: 'Adrienne', gender: 'female', line: 'I would rather withdraw the lot than sell a painting we cannot defend.' },
+      { speaker: 'Julian', gender: 'male', line: 'The vendor insists the signature matches the eighteen ninety sketchbook.' },
+      { speaker: 'Adrienne', gender: 'female', line: 'The craquelure stops at the edge of the sky. That pattern is not natural.' },
+      { speaker: 'Julian', gender: 'male', line: 'Then we need a second opinion before the auctioneer opens the bidding.' },
+      { speaker: 'Adrienne', gender: 'female', line: 'Ask the conservator to come up. She is still in the viewing room.' },
+      { speaker: 'Julian', gender: 'male', line: 'Agreed. If she shares our doubt, we pull the lot and explain why.' },
+    ],
+    quiz: [
+      { prompt: 'What worries Adrienne about the painting?', options: ['The frame is broken', 'The varnish still looks too new', 'The lot number is missing', 'The viewing room is closed'], answer: 1, why: 'Adrienne says the varnish still looks too new, minutes before the lot is due.' },
+      { prompt: 'What would Adrienne rather do?', options: ['Sell the painting at once', 'Withdraw the lot rather than sell a painting they cannot defend', 'Hide the catalogue note', 'Lower the starting price'], answer: 1, why: 'Adrienne would rather withdraw the lot than sell a painting they cannot defend.' },
+      { prompt: 'What looks unnatural on the canvas?', options: ['The river in the landscape', 'The craquelure stopping at the edge of the sky', 'The gold frame', 'The vendor signature on the back'], answer: 1, why: 'Adrienne says the craquelure stops at the edge of the sky, which is not natural.' },
+      { prompt: 'Who do they want a second opinion from?', options: ['The vendor', 'The conservator in the viewing room', 'The auctioneer only', 'A bidder in the front row'], answer: 1, why: 'Adrienne asks Julian to call the conservator, who is still in the viewing room.' },
+    ],
+    grammar: [
+      { line: 'I would rather withdraw the lot than sell a painting we cannot defend.', answer: 'would rather', options: ['would rather', 'rather would', 'had rather to', 'will rather'], why: 'Would rather + base verb expresses a preference.' },
+      { line: 'If the landscape is a later copy, the catalogue note is misleading.', answer: 'misleading', options: ['misleading', 'mislead', 'misled', 'misleadingly'], why: 'Misleading is the adjective: the note gives a false impression.' },
+      { line: 'Agreed. If she shares our doubt, we pull the lot and explain why.', answer: 'shares', options: ['shares', 'share', 'shared', 'sharing'], why: 'In a first conditional, a singular subject takes shares.' },
+    ],
+    words: [
+      { term: 'varnish', meaning: 'a clear coating painted over a finished picture', quote: 'Lot forty-two is due in eight minutes, and the varnish still looks too new.', note: 'Fresh varnish can make an old painting look newer than it is.' },
+      { term: 'catalogue', meaning: 'the printed list of works offered in a sale', quote: 'If the landscape is a later copy, the catalogue note is misleading.', note: 'A catalogue note describes the lot for buyers.' },
+      { term: 'craquelure', meaning: 'the fine cracks that form in old paint', quote: 'The craquelure stops at the edge of the sky.', note: 'Natural craquelure usually covers the whole painted surface.' },
+      { term: 'auctioneer', meaning: 'the person who calls bids and sells each lot', quote: 'Then we need a second opinion before the auctioneer opens the bidding.', note: 'The auctioneer opens the bidding when the sale of a lot begins.' },
+      { term: 'conservator', meaning: 'a specialist who examines and cares for artworks', quote: 'Ask the conservator to come up.', note: 'A conservator can judge whether a painting is genuine.' },
+    ],
+    builder: [
+      { prompt: 'The ______ still looks too new.', options: ['varnish', 'bidding', 'doubt', 'vendor'], answer: 'varnish' },
+      { prompt: 'The ______ note is misleading.', options: ['catalogue', 'varnish', 'sketchbook', 'viewing'], answer: 'catalogue' },
+      { prompt: 'The ______ stops at the edge of the sky.', options: ['craquelure', 'auctioneer', 'signature', 'landscape'], answer: 'craquelure' },
+      { prompt: 'Ask the ______ to come up.', options: ['conservator', 'auctioneer', 'vendor', 'bidder'], answer: 'conservator' },
+    ],
+  },
+  {
+    id: 'the-press-embargo',
+    title: 'The Press Embargo',
+    year: 1998,
+    genre: 'Newsroom drama',
+    place: 'Newsroom',
+    level: 'C1',
+    accent: '#365314',
+    imageAlt: 'A midnight newsroom with green desk lamps, old monitors, and stacks of papers.',
+    turns: [
+      { speaker: 'Naomi', gender: 'female', line: 'The embargo lifts at six, but a rival site has already posted the headline.' },
+      { speaker: 'Felix', gender: 'male', line: 'If we wait, we lose the story. If we publish now, we break the agreement.' },
+      { speaker: 'Naomi', gender: 'female', line: 'A leaked headline is not the same as a confirmed report from our desk.' },
+      { speaker: 'Felix', gender: 'male', line: 'The print deadline is in forty minutes. The night editor wants a decision.' },
+      { speaker: 'Naomi', gender: 'female', line: 'I would rather be second with the facts than first with a rumour.' },
+      { speaker: 'Felix', gender: 'male', line: 'Then we call the press office and ask whether the embargo still stands.' },
+      { speaker: 'Naomi', gender: 'female', line: 'If they confirm the leak, we can publish with a clear source.' },
+      { speaker: 'Felix', gender: 'male', line: 'Make the call. I will hold the page until we know where we stand.' },
+    ],
+    quiz: [
+      { prompt: 'What has already happened before the official time?', options: ['The paper has gone to print', 'A rival site has posted the headline', 'The night editor has left', 'The press office has closed'], answer: 1, why: 'Naomi says a rival site has already posted the headline, even though the embargo lifts at six.' },
+      { prompt: 'Why is Felix worried about waiting?', options: ['The lamps will go out', 'If they wait, they lose the story', 'The rival site will apologise', 'The print deadline is tomorrow'], answer: 1, why: 'Felix says that if they wait, they lose the story.' },
+      { prompt: 'What does Naomi prefer?', options: ['Publishing a rumour first', 'Being second with the facts rather than first with a rumour', 'Ignoring the press office', 'Holding the page until morning'], answer: 1, why: 'Naomi would rather be second with the facts than first with a rumour.' },
+      { prompt: 'What will Felix do while Naomi phones?', options: ['Post the headline himself', 'Hold the page until they know where they stand', 'Leave the newsroom', 'Call the rival site'], answer: 1, why: 'Felix will hold the page until they know where they stand.' },
+    ],
+    grammar: [
+      { line: 'If we wait, we lose the story. If we publish now, we break the agreement.', answer: 'publish', options: ['publish', 'published', 'publishing', 'publishes'], why: 'In a first conditional, the if-clause uses the present: if we publish now.' },
+      { line: 'I would rather be second with the facts than first with a rumour.', answer: 'would rather', options: ['would rather', 'rather would', 'had rather to', 'will rather'], why: 'Would rather + base verb expresses a preference.' },
+      { line: 'If they confirm the leak, we can publish with a clear source.', answer: 'can', options: ['can', 'could have', 'must to', 'did'], why: 'Can means they will be able to publish once the leak is confirmed.' },
+    ],
+    words: [
+      { term: 'embargo', meaning: 'an order not to publish a story before a set time', quote: 'The embargo lifts at six, but a rival site has already posted the headline.', note: 'A press embargo keeps a story private until the agreed hour.' },
+      { term: 'headline', meaning: 'the short title printed above a news story', quote: 'The embargo lifts at six, but a rival site has already posted the headline.', note: 'A headline tells readers what the story is about.' },
+      { term: 'deadline', meaning: 'the latest time by which work must be finished', quote: 'The print deadline is in forty minutes.', note: 'After the print deadline, the page cannot be changed.' },
+      { term: 'rumour', meaning: 'a story that is spreading without firm proof', quote: 'I would rather be second with the facts than first with a rumour.', note: 'A rumour may be untrue, even if many people repeat it.' },
+      { term: 'source', meaning: 'a person or office that supplies information for a story', quote: 'If they confirm the leak, we can publish with a clear source.', note: 'A clear source lets readers see where the facts came from.' },
+    ],
+    builder: [
+      { prompt: 'The ______ lifts at six.', options: ['embargo', 'rumour', 'deadline', 'headline'], answer: 'embargo' },
+      { prompt: 'A rival site has already posted the ______.', options: ['headline', 'embargo', 'source', 'page'], answer: 'headline' },
+      { prompt: 'The print ______ is in forty minutes.', options: ['deadline', 'rumour', 'leak', 'desk'], answer: 'deadline' },
+      { prompt: 'We can publish with a clear ______.', options: ['source', 'rumour', 'lamp', 'rival'], answer: 'source' },
+    ],
+  },
 ];
 
 export function tapeById(id: string): VhsTape | undefined {
   return VHS_TAPES.find((tape) => tape.id === id);
+}
+
+export function tapeImageSrc(id: string): string {
+  return `/videoclub/${id}.jpg`;
 }
 
 export function tapesForLevel(level: 'all' | VhsLevel): VhsTape[] {
