@@ -75,6 +75,7 @@ import { helpPageFromPath } from './helpContent';
 import { learnerHelpPageFromPath } from './learnerHelp';
 import { SiteFooter, legalPageFromPath } from './components/LegalPages';
 import { AuthLoading, Landing, focusSignIn } from './components/Landing';
+import { DailyChallengeGuestLanding } from './components/GuestLandings';
 import { UsernameGate } from './components/UsernameGate';
 import { ExpiredPilotNotice, PilotAdminPage, PilotRedeemPage } from './components/PilotPages';
 import Configurator from './components/Configurator';
@@ -2245,6 +2246,7 @@ const App: React.FC = () => {
   }
 
   const showLanding = !account.signedIn;
+  const guestChallenge = showLanding && path === '/daily-challenge';
   const inAcademy = account.academyRole === 'owner' || account.academyRole === 'student';
   const statusText = planStatusText(account.plan, account.lessonsLeft, account.academyRole === 'student');
   const inviteCode = (() => {
@@ -2348,7 +2350,7 @@ const App: React.FC = () => {
                   onClick={() => focusSignIn()}
                   className="min-h-11 rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white hover:bg-blue-800 sm:px-4 sm:text-base"
                 >
-                  Sign in
+                  {guestChallenge ? 'Entrar' : 'Sign in'}
                 </button>
               )}
               {view === 'config' && (
@@ -2390,7 +2392,7 @@ const App: React.FC = () => {
             {inviteBannerText(inviteName)}
           </p>
         )}
-        <Landing />
+        {guestChallenge ? <DailyChallengeGuestLanding /> : <Landing />}
       </>
       ) : (
       <main className="w-full">
