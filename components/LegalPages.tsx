@@ -14,19 +14,20 @@ export function legalPageFromPath(pathname: string): LegalPageId | null {
   return null;
 }
 
-export function SiteFooter() {
+export function SiteFooter({ locale = 'en' }: { locale?: 'en' | 'es' }) {
+  const spanish = locale === 'es';
   return (
     <footer className="mt-auto w-full border-t border-slate-300 px-4 py-6 text-center text-sm text-slate-700 dark:border-slate-600 dark:text-slate-300">
       <nav className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1" aria-label="Legal">
-        <a href="/learn" className="inline-flex min-h-11 items-center underline">For learners</a>
+        <a href="/learn" className="inline-flex min-h-11 items-center underline">{spanish ? 'Para estudiantes' : 'For learners'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/help" className="inline-flex min-h-11 items-center underline">For academies</a>
+        <a href="/help" className="inline-flex min-h-11 items-center underline">{spanish ? 'Para academias' : 'For academies'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/legal" className="inline-flex min-h-11 items-center underline">Legal Notice</a>
+        <a href="/legal" className="inline-flex min-h-11 items-center underline">{spanish ? 'Aviso legal' : 'Legal Notice'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/privacy" className="inline-flex min-h-11 items-center underline">Privacy</a>
+        <a href="/privacy" className="inline-flex min-h-11 items-center underline">{spanish ? 'Privacidad' : 'Privacy'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/terms" className="inline-flex min-h-11 items-center underline">Terms</a>
+        <a href="/terms" className="inline-flex min-h-11 items-center underline">{spanish ? 'Términos' : 'Terms'}</a>
       </nav>
       <p className="mt-2">© 2026 Daily English Test</p>
     </footer>

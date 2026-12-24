@@ -152,6 +152,36 @@ export async function submitChallenge(answers: {
   }
 }
 
+export async function loadPublicChallengeBoard(level: ChallengeLevel): Promise<{ missing: boolean; rows: ChallengeEntry[] }> {
+  try {
+    const response = await fetch(`/api/daily-challenge-board?level=${encodeURIComponent(level)}`);
+    const body = await response.json() as { ok?: boolean; missing?: boolean; rows?: unknown };
+    if (!response.ok || body.ok !== true || body.missing || !Array.isArray(body.rows)) {
+      return { missing: true, rows: [] };
+    }
+    const rows = (body.rows as {
+      alias?: unknown;
+      correct?: unknown;
+      total?: unknown;
+      seconds?: unknown;
+    }[]).flatMap((row) => {
+      const alias = String(row.alias ?? '').trim();
+      if (!alias || alias.includes('@')) return [];
+      return [{
+        alias: alias.slice(0, 40),
+        isSelf: false,
+        demo: false,
+        correct: Number(row.correct ?? 0),
+        total: Number(row.total ?? 0),
+        seconds: Number(row.seconds ?? 0),
+      }];
+    });
+    return { missing: false, rows };
+  } catch {
+    return { missing: true, rows: [] };
+  }
+}
+
 export async function loadChallengeBoard(level: ChallengeLevel): Promise<{ missing: boolean; rows: ChallengeEntry[] }> {
   const supabase = getSupabase();
   if (!supabase) return { missing: true, rows: [] };

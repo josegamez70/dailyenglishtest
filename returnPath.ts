@@ -1,6 +1,7 @@
 /** App pages a sign-in link may return to. The home page is not stored. */
 export const APP_RETURN_PATHS = new Set([
   '/task-packs',
+  '/daily-challenge',
   '/tasks',
   '/grammar',
   '/saved',
