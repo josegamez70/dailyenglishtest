@@ -240,8 +240,9 @@ html[data-theme="retro95"] button.situation-level.is-selected {
 }
 .situation-menu {
   margin-top: 4px;
-  max-height: 240px;
+  max-height: min(50vh, 320px);
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
   border: 2px solid #0f172a;
   background: #fff;
 }
@@ -249,6 +250,16 @@ html[data-theme="retro95"] button.situation-level.is-selected {
   display: block;
   border-width: 0 0 1px;
   border-color: #cbd5e1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.situation-option-group {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 .situation-option[aria-selected="true"],
 html[data-theme="retro95"] button.situation-option[aria-selected="true"] {
@@ -259,6 +270,15 @@ html[data-theme="retro95"] button.situation-select,
 html[data-theme="retro95"] button.situation-option {
   background: #fff !important;
   color: #000 !important;
+}
+html.editorial-dark .situation-option-group,
+html.dark .situation-option-group {
+  background: #243056;
+  color: #eef1f5;
+}
+html[data-theme="retro95"] .situation-option-group {
+  background: #c0c0c0;
+  color: #000;
 }
 .adventure-scene {
   position: relative;

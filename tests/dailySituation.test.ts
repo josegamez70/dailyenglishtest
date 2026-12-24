@@ -6,6 +6,8 @@ import {
   AZURE_NEURAL_FREE_PER_MINUTE,
   DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
+  archiveExampleLabel,
+  archivedDailyExample,
   chooseDailyPlace,
   dailyPlaceCards,
   dailySituationProblems,
@@ -13,9 +15,12 @@ import {
   generateDailySituation,
   monthlyAzureEstimate,
   inferSituationGender,
+  isArchivedDailyDay,
   parseDailySituation,
+  playableStoredScenario,
   situationClips,
   situationGender,
+  sortArchivedDailyExamples,
   withPlacePhotos,
   situationLineSsml,
   situationVoices,
@@ -255,4 +260,84 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(/insert into public\.daily_situations/i.test(sql), false);
   assert.equal(sql.toLowerCase().includes('alter table public.test_results'), false);
   assert.match(toml, /\[functions\."daily-situation-generate-background"\]\n  timeout = 900/);
+});
+
+test('past generated daily situations become labelled examples, and skipped or today stay out', () => {
+  assert.equal(isArchivedDailyDay('2026-12-23', '2026-12-24'), true);
+  assert.equal(isArchivedDailyDay('2026-12-24', '2026-12-24'), false);
+  assert.equal(isArchivedDailyDay('2026-12-25', '2026-12-24'), false);
+  assert.equal(archiveExampleLabel("At the Doctor's", 'B1', '2026-12-11'), "At the Doctor's · B1 · 11 Dec 2026");
+  const parsed = parseDailySituation(sampleRaw(), { day: DAY, level: 'B1', placeId: 'hotel', avoidMissions: [] });
+  assert.ok(parsed.scenario);
+  const payload = {
+    placeId: 'hotel',
+    scenario: parsed.scenario,
+    clips: { n1: 'https://example.test/n1.mp3' },
+  };
+  const archived = archivedDailyExample({
+    day: DAY,
+    level: 'B1',
+    source: 'generated',
+    payload,
+    today: '2026-12-24',
+  });
+  assert.ok(archived);
+  assert.equal(archived?.label, 'At the Hotel · B1 · 11 Dec 2026');
+  assert.equal(archived?.scenario.situationId, 'archive');
+  assert.equal(archived?.scenario.clips?.n1, 'https://example.test/n1.mp3');
+  assert.equal(archivedDailyExample({ day: DAY, level: 'B1', source: 'skipped', payload, today: '2026-12-24' }), null);
+  assert.equal(archivedDailyExample({ day: '2026-12-24', level: 'B1', source: 'generated', payload, today: '2026-12-24' }), null);
+  const ordered = sortArchivedDailyExamples([
+    { day: '2026-12-11', level: 'C1' as const },
+    { day: '2026-12-12', level: 'B2' as const },
+    { day: '2026-12-12', level: 'B1' as const },
+  ]);
+  assert.deepEqual(ordered.map((item) => `${item.day}-${item.level}`), ['2026-12-12-B1', '2026-12-12-B2', '2026-12-11-C1']);
+});
+
+test('an older stored daily situation without audio keys or gender is still playable', () => {
+  const older = playableStoredScenario({
+    title: "At the Doctor's",
+    mission: 'Explain a symptom.',
+    character: { name: 'Dr. Sarah Miller', role: 'General Practitioner', portrait: '/situations/claire-bennett.jpg' },
+    scene: { image: '/situations/doctor.svg', alt: 'A doctor’s desk.' },
+    start: 'n1',
+    nodes: [
+      {
+        id: 'n1',
+        text: 'Good morning. What seems to be the problem?',
+        options: [
+          { id: 'a', text: 'I have a headache.', quality: 'correct', next: 'done' },
+          { id: 'b', text: 'I am fine.', quality: 'partial', explanation: 'Say the symptom.', next: 'stopped' },
+          { id: 'c', text: 'That is your job.', quality: 'wrong', explanation: 'Stay polite.', next: 'stopped' },
+        ],
+      },
+    ],
+    endings: [
+      { id: 'done', title: 'Helped', missionAchieved: true, summary: 'The doctor has the symptom.' },
+      { id: 'stopped', title: 'Stopped', missionAchieved: false, summary: 'The visit stopped.' },
+    ],
+  }, { day: DAY, level: 'B1', placeId: 'doctor' });
+  assert.ok(older);
+  assert.equal(older?.situationId, 'archive');
+  assert.equal(older?.nodes[0]?.audioKey, 'n1');
+  assert.equal(older?.character.gender, 'female');
+  assert.equal(older?.scene.image, '/situations/doctor.jpg');
+  assert.equal(older?.character.portrait, '/situations/doctor-female.jpg');
+  const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
+  const api = readFileSync(new URL('../api/daily-situation.ts', import.meta.url), 'utf8');
+  const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
+  const client = readFileSync(new URL('../dailySituationClient.ts', import.meta.url), 'utf8');
+  assert.match(page, /loadArchivedDailyExamples/);
+  assert.match(page, /Past daily situations/);
+  assert.match(page, /playKind === 'daily'/);
+  assert.equal(page.includes("scenario.situationId === 'daily' && turns.length > 0"), false);
+  assert.match(api, /action === 'archive'/);
+  assert.match(api, /listArchivedDailySituations/);
+  assert.match(api, /readArchivedDailySituation/);
+  assert.equal(api.slice(api.indexOf('async function archiveResponse'), api.indexOf('export default')).includes('daily_situation_attempts'), false);
+  assert.match(store, /eq\('source', 'generated'\)/);
+  assert.equal(store.includes('daily_situation_attempts'), false);
+  assert.match(client, /action: 'archive'/);
+  assert.equal(client.includes('daily_situation_attempts'), false);
 });

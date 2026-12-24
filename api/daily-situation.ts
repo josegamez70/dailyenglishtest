@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
-import { withPlacePhotos } from '../dailySituation.ts';
-import { audioLockFresh, ensureDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
+import { isMadridDay, withPlacePhotos } from '../dailySituation.ts';
+import { audioLockFresh, ensureDailySituation, listArchivedDailySituations, readArchivedDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
 import { situationClips } from '../dailySituation.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';
@@ -50,21 +50,46 @@ async function readAttempt(admin: SupabaseClient, userId: string, day: string): 
   return { attempt: (result.data ?? null) as AttemptRow | null, missing: false };
 }
 
+async function archiveResponse(admin: SupabaseClient, today: string, body: { action?: string; day?: unknown; level?: unknown }) {
+  if (body.action === 'archive-load') {
+    const day = typeof body.day === 'string' ? body.day.slice(0, 10) : '';
+    const level = levelOf(body.level);
+    if (!isMadridDay(day)) return json(200, { ok: false, missing: false, example: null, message: 'That example is not available.' });
+    const loaded = await readArchivedDailySituation(admin, today, day, level);
+    if (loaded.missing) return json(200, { ok: false, missing: true, example: null });
+    if (!loaded.example) return json(200, { ok: false, missing: false, example: null, message: 'That example is not available.' });
+    return json(200, {
+      ok: true,
+      missing: false,
+      example: {
+        id: loaded.example.id,
+        day: loaded.example.day,
+        level: loaded.example.level,
+        title: loaded.example.title,
+        mission: loaded.example.mission,
+        placeId: loaded.example.placeId,
+        image: loaded.example.image,
+        imageAlt: loaded.example.imageAlt,
+        label: loaded.example.label,
+        situation: loaded.example.scenario,
+      },
+    });
+  }
+  const listed = await listArchivedDailySituations(admin, today);
+  if (listed.missing) return json(200, { ok: false, missing: true, day: today, examples: [] });
+  return json(200, { ok: true, missing: false, day: today, examples: listed.examples, count: listed.examples.length });
+}
+
 export default async (req: Request) => {
-  if (req.method !== 'POST') return json(405, { ok: false });
-  const token = bearer(req);
-  if (!token) return json(401, { ok: false, signedIn: false, message: 'Sign in to play today\'s situation.' });
+  if (req.method !== 'POST' && req.method !== 'GET') return json(405, { ok: false });
   const env = runtimeEnv();
   const url = readEnvValue(env, 'SUPABASE_URL') || readEnvValue(env, 'VITE_SUPABASE_URL');
   const key = readEnvValue(env, 'SUPABASE_SERVICE_ROLE_KEY');
-  if (!url || !key) return json(200, { ok: false, missing: true, message: 'Today\'s situation is not ready yet.' });
-  const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const userResult = await admin.auth.getUser(token);
-  const userId = userResult.data.user?.id;
-  if (userResult.error || !userId) return json(401, { ok: false, signedIn: false, message: 'Sign in to play today\'s situation.' });
+  const today = todayMadrid();
 
   let body: {
     action?: string;
+    day?: unknown;
     level?: unknown;
     endingId?: unknown;
     percent?: unknown;
@@ -72,12 +97,37 @@ export default async (req: Request) => {
     quizTotal?: unknown;
     missionAchieved?: unknown;
   } = {};
-  try {
-    body = await req.json() as typeof body;
-  } catch {
-    body = {};
+  if (req.method === 'GET') {
+    const params = new URL(req.url).searchParams;
+    body = {
+      action: params.get('action') || 'archive',
+      day: params.get('day') || undefined,
+      level: params.get('level') || undefined,
+    };
+  } else {
+    try {
+      body = await req.json() as typeof body;
+    } catch {
+      body = {};
+    }
   }
-  const day = todayMadrid();
+
+  if (body.action === 'archive' || body.action === 'archive-load' || req.method === 'GET') {
+    if (!url || !key) return json(200, { ok: false, missing: true, day: today, examples: [], example: null });
+    const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    return archiveResponse(admin, today, body);
+  }
+
+  if (req.method !== 'POST') return json(405, { ok: false });
+  const token = bearer(req);
+  if (!token) return json(401, { ok: false, signedIn: false, message: 'Sign in to play today\'s situation.' });
+  if (!url || !key) return json(200, { ok: false, missing: true, message: 'Today\'s situation is not ready yet.' });
+  const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const userResult = await admin.auth.getUser(token);
+  const userId = userResult.data.user?.id;
+  if (userResult.error || !userId) return json(401, { ok: false, signedIn: false, message: 'Sign in to play today\'s situation.' });
+
+  const day = today;
   const level = levelOf(body.level);
 
   if (body.action === 'complete') {

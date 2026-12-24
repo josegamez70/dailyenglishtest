@@ -437,3 +437,232 @@ export async function generateDailySituation(input: {
   }
   return { ok: false, problems, attempts: tried };
 }
+
+const ARCHIVE_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LEVEL_ORDER: Record<SituationLevel, number> = { B1: 0, B2: 1, C1: 2 };
+
+export type ArchivedDailyExample = {
+  id: string;
+  day: string;
+  level: SituationLevel;
+  title: string;
+  mission: string;
+  placeId: string;
+  image: string;
+  imageAlt: string;
+  label: string;
+};
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function asText(value: unknown, max = 280): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+export function isMadridDay(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+/** A generated visit becomes an example on the next Madrid day. */
+export function isArchivedDailyDay(day: string, today: string): boolean {
+  return isMadridDay(day) && isMadridDay(today) && day < today;
+}
+
+export function archiveExampleId(day: string, level: string): string {
+  return `archive:${day}:${level}`;
+}
+
+export function archiveDayLabel(day: string): string {
+  const match = day.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return day;
+  const month = ARCHIVE_MONTHS[Number(match[2]) - 1] ?? match[2];
+  return `${Number(match[3])} ${month} ${match[1]}`;
+}
+
+export function archiveExampleLabel(title: string, level: string, day: string): string {
+  return `${title} · ${level} · ${archiveDayLabel(day)}`;
+}
+
+export function dailyPlaceIdFromTitle(title: string): string {
+  return dailyPlaceCards().find((card) => card.title === title)?.id ?? '';
+}
+
+function optionQuality(value: unknown, correct: unknown): ReplyQuality | null {
+  if (value === 'correct' || value === 'partial' || value === 'wrong') return value;
+  if (correct === true) return 'correct';
+  if (correct === false) return 'wrong';
+  return null;
+}
+
+function storedNodes(raw: unknown): SituationScenario['nodes'] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+  return list.flatMap((item, nodeIndex) => {
+    const row = asRecord(item);
+    const id = asText(row.id, 40) || `n${nodeIndex + 1}`;
+    const text = asText(row.text, 200);
+    const optionsRaw = Array.isArray(row.options) ? row.options : [];
+    const options = optionsRaw.slice(0, 3).flatMap((option, optionIndex) => {
+      const choice = asRecord(option);
+      const replyQuality = optionQuality(choice.quality, choice.correct);
+      const reply = asText(choice.text, 140);
+      const explanation = asText(choice.explanation, 280) || 'Keep the reply clear and polite.';
+      const next = asText(choice.next, 40);
+      if (!replyQuality || !reply || !next) return [];
+      return [{
+        id: asText(choice.id, 40) || `${id}-${optionIndex + 1}`,
+        text: reply,
+        quality: replyQuality,
+        explanation,
+        next,
+      }];
+    });
+    if (!text || options.length !== 3) return [];
+    return [{
+      id,
+      speaker: 'character' as const,
+      text,
+      audioKey: asText(row.audioKey, 80) || id,
+      options: options as SituationScenario['nodes'][number]['options'],
+    }];
+  });
+}
+
+function storedEndings(raw: unknown): SituationScenario['endings'] {
+  const list = Array.isArray(raw) ? raw : [];
+  return list.flatMap((item, index) => {
+    const row = asRecord(item);
+    const id = asText(row.id, 40) || `ending-${index + 1}`;
+    const title = asText(row.title, 80) || (row.missionAchieved === true || row.success === true ? 'Mission achieved' : 'Visit ended');
+    const summary = asText(row.summary, 280) || title;
+    const known = typeof row.missionAchieved === 'boolean' || row.success === true || row.success === false;
+    if (!known && !asText(row.id, 40)) return [];
+    const missionAchieved = row.missionAchieved === true || row.success === true;
+    return [{ id, title, missionAchieved, summary }];
+  });
+}
+
+function storedVocabulary(raw: unknown): SituationVocab[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const row = asRecord(item);
+    const word = asText(row.word, 40);
+    const meaning = asText(row.meaning, 120);
+    const example = asText(row.example, 140) || word;
+    if (!word || !meaning) return [];
+    return [{ word, meaning, example }];
+  }).slice(0, 6);
+}
+
+/** Turn a stored daily visit into a playable example without rewriting the row. */
+export function playableStoredScenario(raw: unknown, input: {
+  day: string;
+  level: SituationLevel;
+  placeId: string;
+}): SituationScenario | null {
+  const root = asRecord(raw);
+  const nested = asRecord(root.scenario);
+  const source = Array.isArray(root.nodes) || (root.nodes && typeof root.nodes === 'object')
+    ? root
+    : nested;
+  const nodes = storedNodes(source.nodes);
+  const endings = storedEndings(source.endings);
+  if (!nodes.length || !endings.length) return null;
+  const character = asRecord(source.character);
+  const name = asText(character.name, 60) || 'The guide';
+  const role = asText(character.role, 60) || 'Staff';
+  const person = situationGender({ gender: character.gender, name, role });
+  const placeId = dailyPlaceCards().some((card) => card.id === input.placeId)
+    ? input.placeId
+    : dailyPlaceIdFromTitle(asText(source.title, 80));
+  if (!placeId) return null;
+  const card = SITUATION_CARDS.find((item) => item.id === placeId);
+  const start = asText(source.start, 40);
+  const startId = nodes.some((node) => node.id === start) ? start : nodes[0].id;
+  const scene = asRecord(source.scene);
+  const scenario: SituationScenario = {
+    id: asText(source.id, 80) || `daily-${input.day}-${input.level.toLowerCase()}`,
+    situationId: 'archive',
+    title: asText(source.title, 80) || card?.title || 'Real Life Situation',
+    level: input.level,
+    mission: asText(source.mission, 220) || card?.mission || 'Complete the visit.',
+    character: {
+      name,
+      role,
+      gender: person,
+      portrait: asText(character.portrait, 180) || placePortrait(placeId, person),
+      portraitCredit: asText(character.portraitCredit, 220) || `Portrait of ${name}.`,
+    },
+    scene: {
+      image: asText(scene.image, 180) || placeScene(placeId),
+      alt: asText(scene.alt, 160) || card?.imageAlt || 'A service counter.',
+      credit: asText(scene.credit, 220) || 'Original scene generated for this prototype.',
+    },
+    modes: { guided: true, writing: false, speaking: false },
+    start: startId,
+    nodes,
+    endings,
+    vocabulary: storedVocabulary(source.vocabulary),
+    expressions: Array.isArray(source.expressions)
+      ? source.expressions.map((item) => asText(item, 140)).filter(Boolean).slice(0, 6)
+      : [],
+  };
+  return withPlacePhotos(scenario, placeId);
+}
+
+export function storedDailyClips(payload: unknown): Record<string, string> {
+  const clips = asRecord(asRecord(payload).clips);
+  const ready: Record<string, string> = {};
+  for (const [key, value] of Object.entries(clips)) {
+    if (!/^[a-z0-9-]{1,80}$/.test(key)) continue;
+    if (typeof value === 'string' && /^https?:\/\//i.test(value)) ready[key] = value;
+  }
+  return ready;
+}
+
+export function archivedDailyExample(input: {
+  day: string;
+  level: string;
+  source: string;
+  payload: unknown;
+  today: string;
+}): (ArchivedDailyExample & { scenario: SituationScenario; clips: Record<string, string> }) | null {
+  if (input.source !== 'generated') return null;
+  if (input.level !== 'B1' && input.level !== 'B2' && input.level !== 'C1') return null;
+  if (!isArchivedDailyDay(input.day, input.today)) return null;
+  const payload = asRecord(input.payload);
+  const placeId = asText(payload.placeId, 40);
+  const scenario = playableStoredScenario(payload.scenario ?? payload, {
+    day: input.day,
+    level: input.level,
+    placeId,
+  });
+  if (!scenario) return null;
+  const resolvedPlace = placeId || dailyPlaceIdFromTitle(scenario.title);
+  const card = SITUATION_CARDS.find((item) => item.id === resolvedPlace);
+  return {
+    id: archiveExampleId(input.day, input.level),
+    day: input.day,
+    level: input.level,
+    title: scenario.title,
+    mission: scenario.mission,
+    placeId: resolvedPlace,
+    image: scenario.scene.image,
+    imageAlt: scenario.scene.alt || card?.imageAlt || 'A service counter.',
+    label: archiveExampleLabel(scenario.title, input.level, input.day),
+    scenario: { ...scenario, clips: storedDailyClips(payload) },
+    clips: storedDailyClips(payload),
+  };
+}
+
+export function sortArchivedDailyExamples<T extends { day: string; level: SituationLevel }>(examples: readonly T[]): T[] {
+  return [...examples].sort((left, right) => {
+    if (left.day !== right.day) return right.day.localeCompare(left.day);
+    return LEVEL_ORDER[left.level] - LEVEL_ORDER[right.level];
+  });
+}
