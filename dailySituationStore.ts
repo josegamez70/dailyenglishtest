@@ -3,7 +3,10 @@ import { bankUnavailable } from './exerciseBank.ts';
 import { freshWindow } from './challengeFresh.ts';
 import { generateLessonJson } from './api/generate.ts';
 import {
+  archivedDailyExample,
   generateDailySituation,
+  sortArchivedDailyExamples,
+  type ArchivedDailyExample,
   type DailyAttempt,
 } from './dailySituation.ts';
 import type { SituationLevel, SituationScenario } from './situations/types.ts';
@@ -204,4 +207,81 @@ export async function saveSituationClip(admin: SupabaseClient, situation: Stored
   clips[key] = url;
   situation.clips[key] = url;
   await save(admin, situation.day, situation.level, 'generated', { ...payload, clips });
+}
+
+type ArchiveRow = {
+  madrid_day?: string;
+  level?: string;
+  source?: string;
+  payload?: unknown;
+};
+
+async function generatedRows(admin: SupabaseClient): Promise<{ rows: ArchiveRow[]; missing: boolean }> {
+  const rows: ArchiveRow[] = [];
+  const page = 500;
+  for (let from = 0; from < 5000; from += page) {
+    const result = await admin
+      .from('daily_situations')
+      .select('madrid_day, level, source, payload')
+      .eq('source', 'generated')
+      .order('madrid_day', { ascending: false })
+      .range(from, from + page - 1);
+    if (result.error) return { rows: [], missing: bankUnavailable(result.error) };
+    const batch = Array.isArray(result.data) ? result.data as ArchiveRow[] : [];
+    rows.push(...batch);
+    if (batch.length < page) break;
+  }
+  return { rows, missing: false };
+}
+
+function archiveFromRow(row: ArchiveRow, today: string) {
+  const day = String(row.madrid_day ?? '').slice(0, 10);
+  return archivedDailyExample({
+    day,
+    level: String(row.level ?? ''),
+    source: String(row.source ?? ''),
+    payload: row.payload,
+    today,
+  });
+}
+
+/** Past generated visits only. Skipped, pending, and today's rows stay out. */
+export async function listArchivedDailySituations(admin: SupabaseClient, today: string): Promise<{
+  examples: ArchivedDailyExample[];
+  missing: boolean;
+}> {
+  const loaded = await generatedRows(admin);
+  if (loaded.missing) return { examples: [], missing: true };
+  const examples = loaded.rows.flatMap((row) => {
+    const archived = archiveFromRow(row, today);
+    if (!archived) return [];
+    return [{
+      id: archived.id,
+      day: archived.day,
+      level: archived.level,
+      title: archived.title,
+      mission: archived.mission,
+      placeId: archived.placeId,
+      image: archived.image,
+      imageAlt: archived.imageAlt,
+      label: archived.label,
+      dateLabel: archived.dateLabel,
+    }];
+  });
+  return { examples: sortArchivedDailyExamples(examples), missing: false };
+}
+
+export async function readArchivedDailySituation(admin: SupabaseClient, today: string, day: string, level: SituationLevel): Promise<{
+  example: (ArchivedDailyExample & { scenario: SituationScenario; clips: Record<string, string> }) | null;
+  missing: boolean;
+}> {
+  const result = await admin
+    .from('daily_situations')
+    .select('madrid_day, level, source, payload')
+    .eq('madrid_day', day)
+    .eq('level', level)
+    .maybeSingle();
+  if (result.error) return { example: null, missing: bankUnavailable(result.error) };
+  const archived = archiveFromRow((result.data ?? {}) as ArchiveRow, today);
+  return { example: archived, missing: false };
 }

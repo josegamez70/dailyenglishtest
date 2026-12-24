@@ -8,7 +8,7 @@ import { exampleCards, SITUATION_LEVELS, SITUATION_SCENARIOS, scenarioFor } from
 import { adventureById, adventureFor } from '../situations/adventures';
 import { SituationAdventure } from './SituationAdventure';
 import { saveSituationCompletion } from '../situationsStore';
-import { completeDailySituation, loadDailySituation, type DailySituationView } from '../dailySituationClient';
+import { completeDailySituation, loadArchivedDailyExample, loadArchivedDailyExamples, loadDailySituation, type ArchivedDailyExampleView, type DailySituationView } from '../dailySituationClient';
 import {
   replyAudioKey,
   scenarioEnding,
@@ -24,6 +24,7 @@ import type { SituationLevel, SituationOption, SituationScenario } from '../situ
 import '../situationsPrototype.css';
 
 type Phase = 'pick' | 'talk' | 'done' | 'adventure';
+type PlayKind = 'catalog' | 'daily' | 'archive';
 
 let lineAudio: HTMLAudioElement | null = null;
 let speakSerial = 0;
@@ -147,6 +148,8 @@ export function SituationsPage() {
   const [adventureId, setAdventureId] = useState<string | null>(null);
   const [today, setToday] = useState<DailySituationView | null>(null);
   const [dailyPlay, setDailyPlay] = useState<SituationScenario | null>(null);
+  const [playKind, setPlayKind] = useState<PlayKind>('catalog');
+  const [archives, setArchives] = useState<ArchivedDailyExampleView[]>([]);
   const catalogScenario = useMemo(
     () => SITUATION_SCENARIOS.find((item) => item.id === scenarioId) ?? SITUATION_SCENARIOS[0],
     [scenarioId],
@@ -164,6 +167,17 @@ export function SituationsPage() {
     });
     return () => { ignore = true; };
   }, [phase, todayLevel]);
+
+  useEffect(() => {
+    if (phase !== 'pick') return undefined;
+    let ignore = false;
+    loadArchivedDailyExamples().then((view) => {
+      if (!ignore) setArchives(view.examples);
+    }).catch(() => {
+      if (!ignore) setArchives([]);
+    });
+    return () => { ignore = true; };
+  }, [phase]);
 
   useEffect(() => {
     const fill = () => window.speechSynthesis?.getVoices();
@@ -212,11 +226,12 @@ export function SituationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node?.id]);
 
-  const begin = (next: SituationScenario, daily: SituationScenario | null) => {
+  const begin = (next: SituationScenario, kind: PlayKind) => {
     const start = scenarioNode(next, next.start);
     heardNode.current = start?.id ?? null;
     flushSync(() => {
-      setDailyPlay(daily);
+      setDailyPlay(kind === 'catalog' ? null : next);
+      setPlayKind(kind);
       setScenarioId(next.id);
       setNodeId(next.start);
       setSelected(null);
@@ -233,12 +248,16 @@ export function SituationsPage() {
   const openScenario = (id: string) => {
     const next = SITUATION_SCENARIOS.find((item) => item.id === id);
     if (!next) return;
-    begin(next, null);
+    begin(next, 'catalog');
   };
 
   const openToday = () => {
     if (!today?.situation) return;
-    begin(today.situation, today.situation);
+    begin(today.situation, 'daily');
+  };
+
+  const openArchive = (next: SituationScenario) => {
+    begin(next, 'archive');
   };
 
   const commit = (option: SituationOption) => {
@@ -276,7 +295,7 @@ export function SituationsPage() {
       setSpeaker(null);
       const percent = situationPercent(turns);
       const correct = turns.filter((turn) => turn.quality === 'correct').length;
-      if (scenario.situationId === 'daily' && turns.length > 0) {
+      if (playKind === 'daily' && turns.length > 0) {
         void completeDailySituation({
           level: scenario.level,
           endingId: nextEnding.id,
@@ -354,6 +373,8 @@ export function SituationsPage() {
                 onLevel={setTodayLevel}
                 onStart={openToday}
                 onPlay={openScenario}
+                archives={archives}
+                onPlayArchive={openArchive}
                 onPlayAdventure={(id) => { stopLine(); setAdventureId(id); setPhase('adventure'); }}
               />
             )}
@@ -389,6 +410,7 @@ export function SituationsPage() {
             {phase === 'done' && ending && (
               <Summary
                 scenario={scenario}
+                playKind={playKind}
                 endingTitle={ending.title}
                 missionAchieved={ending.missionAchieved}
                 summary={ending.summary}
@@ -396,7 +418,7 @@ export function SituationsPage() {
                 savedWords={savedWords}
                 saveNote={saveNote}
                 onSave={saveWord}
-                onAgain={() => (scenario.situationId === 'daily' ? openToday() : openScenario(scenario.id))}
+                onAgain={() => (playKind === 'daily' ? openToday() : playKind === 'archive' && dailyPlay ? openArchive(dailyPlay) : openScenario(scenario.id))}
                 onMenu={() => setPhase('pick')}
               />
             )}
@@ -413,6 +435,8 @@ function Selector({
   onLevel,
   onStart,
   onPlay,
+  archives,
+  onPlayArchive,
   onPlayAdventure,
 }: {
   today: DailySituationView | null;
@@ -420,13 +444,19 @@ function Selector({
   onLevel: (level: SituationLevel) => void;
   onStart: () => void;
   onPlay: (scenarioId: string) => void;
+  archives: ArchivedDailyExampleView[];
+  onPlayArchive: (scenario: SituationScenario) => void;
   onPlayAdventure: (adventureId: string) => void;
 }) {
   const cards = exampleCards();
   const [exampleId, setExampleId] = useState('');
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveNote, setArchiveNote] = useState<string | null>(null);
   const chosen = cards.find((card) => card.id === exampleId) ?? null;
+  const archived = archives.find((item) => item.id === exampleId) ?? null;
   const ready = Boolean(today?.signedIn && today.situation && !today.finished);
+  const selectedLabel = archived?.label ?? chosen?.title ?? 'Choose an example';
   return (
     <div>
       <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
@@ -472,7 +502,7 @@ function Selector({
           onClick={() => setExamplesOpen((open) => !open)}
           className="situation-select"
         >
-          <span>{chosen ? chosen.title : 'Choose an example'}</span>
+          <span>{selectedLabel}</span>
           <span aria-hidden="true">{examplesOpen ? '▴' : '▾'}</span>
         </button>
         {examplesOpen && (
@@ -487,6 +517,7 @@ function Selector({
                     aria-selected={exampleId === card.id}
                     onClick={() => {
                       setExampleId(card.id);
+                      setArchiveNote(null);
                       setExamplesOpen(false);
                     }}
                     className="situation-option"
@@ -496,6 +527,26 @@ function Selector({
                 </li>
               );
             })}
+            {archives.length > 0 && (
+              <li role="presentation" className="situation-option situation-option-group">Past daily situations</li>
+            )}
+            {archives.map((item) => (
+              <li key={item.id} role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={exampleId === item.id}
+                  onClick={() => {
+                    setExampleId(item.id);
+                    setArchiveNote(null);
+                    setExamplesOpen(false);
+                  }}
+                  className="situation-option"
+                >
+                  {item.label}
+                </button>
+              </li>
+            ))}
           </ul>
         )}
       </div>
@@ -523,6 +574,37 @@ function Selector({
               );
             })}
           </span>
+        </div>
+      )}
+      {archived && (
+        <div className="situation-card mt-3 p-3">
+          <img src={archived.image} alt={archived.imageAlt} className="h-28 w-full object-cover" />
+          <span className="mt-2 block text-lg font-bold">{archived.title}</span>
+          <span className="mt-1 block text-sm">{archived.level} · {archived.dateLabel || archived.day}</span>
+          <span className="mt-1 block text-sm">{archived.mission}</span>
+          {archiveNote && <p className="mt-2 text-sm" role="status">{archiveNote}</p>}
+          <button
+            type="button"
+            disabled={archiveBusy}
+            onClick={() => {
+              setArchiveBusy(true);
+              setArchiveNote(null);
+              void loadArchivedDailyExample(archived.day, archived.level).then((view) => {
+                setArchiveBusy(false);
+                if (!view.example?.situation) {
+                  setArchiveNote(view.message || 'That example is not available.');
+                  return;
+                }
+                onPlayArchive(view.example.situation);
+              }).catch(() => {
+                setArchiveBusy(false);
+                setArchiveNote('That example is not available.');
+              });
+            }}
+            className="mt-3 w-full bg-blue-800 py-3 text-lg font-bold text-white disabled:opacity-60"
+          >
+            {archiveBusy ? 'Loading...' : 'Start'}
+          </button>
         </div>
       )}
     </div>
@@ -636,6 +718,7 @@ function betterReply(scenario: SituationScenario, turn: SituationTurn): string {
 
 function Summary({
   scenario,
+  playKind,
   endingTitle,
   missionAchieved,
   summary,
@@ -647,6 +730,7 @@ function Summary({
   onMenu,
 }: {
   scenario: SituationScenario;
+  playKind: PlayKind;
   endingTitle: string;
   missionAchieved: boolean;
   summary: string;
@@ -697,7 +781,7 @@ function Summary({
         {scenario.expressions.map((line) => <li key={line}>{line}</li>)}
       </ul>
       <p className="mt-4 text-sm">Writing and speaking are coming soon. Guided choices are the mode you just played.</p>
-      {scenario.situationId === 'daily' ? (
+      {playKind === 'daily' ? (
         <p className="mt-3">Today's attempt is saved. One visit a day.</p>
       ) : (
         <button type="button" onClick={onAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Try this level again</button>
