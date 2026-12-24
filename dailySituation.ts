@@ -451,6 +451,7 @@ export type ArchivedDailyExample = {
   image: string;
   imageAlt: string;
   label: string;
+  dateLabel: string;
 };
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -655,6 +656,7 @@ export function archivedDailyExample(input: {
     image: scenario.scene.image,
     imageAlt: scenario.scene.alt || card?.imageAlt || 'A service counter.',
     label: archiveExampleLabel(scenario.title, input.level, input.day),
+    dateLabel: archiveDayLabel(input.day),
     scenario: { ...scenario, clips: storedDailyClips(payload) },
     clips: storedDailyClips(payload),
   };

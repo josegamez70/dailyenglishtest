@@ -265,6 +265,7 @@ export async function listArchivedDailySituations(admin: SupabaseClient, today: 
       image: archived.image,
       imageAlt: archived.imageAlt,
       label: archived.label,
+      dateLabel: archived.dateLabel,
     }];
   });
   return { examples: sortArchivedDailyExamples(examples), missing: false };

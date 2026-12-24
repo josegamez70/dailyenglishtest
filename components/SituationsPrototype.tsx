@@ -580,7 +580,7 @@ function Selector({
         <div className="situation-card mt-3 p-3">
           <img src={archived.image} alt={archived.imageAlt} className="h-28 w-full object-cover" />
           <span className="mt-2 block text-lg font-bold">{archived.title}</span>
-          <span className="mt-1 block text-sm">{archived.level} · {archived.day}</span>
+          <span className="mt-1 block text-sm">{archived.level} · {archived.dateLabel || archived.day}</span>
           <span className="mt-1 block text-sm">{archived.mission}</span>
           {archiveNote && <p className="mt-2 text-sm" role="status">{archiveNote}</p>}
           <button

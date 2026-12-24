@@ -71,6 +71,7 @@ async function archiveResponse(admin: SupabaseClient, today: string, body: { act
         image: loaded.example.image,
         imageAlt: loaded.example.imageAlt,
         label: loaded.example.label,
+        dateLabel: loaded.example.dateLabel,
         situation: loaded.example.scenario,
       },
     });

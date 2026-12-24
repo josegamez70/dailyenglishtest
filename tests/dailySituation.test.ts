@@ -283,6 +283,7 @@ test('past generated daily situations become labelled examples, and skipped or t
   });
   assert.ok(archived);
   assert.equal(archived?.label, 'At the Hotel · B1 · 11 Dec 2026');
+  assert.equal(archived?.dateLabel, '11 Dec 2026');
   assert.equal(archived?.scenario.situationId, 'archive');
   assert.equal(archived?.scenario.clips?.n1, 'https://example.test/n1.mp3');
   assert.equal(archivedDailyExample({ day: DAY, level: 'B1', source: 'skipped', payload, today: '2026-12-24' }), null);
