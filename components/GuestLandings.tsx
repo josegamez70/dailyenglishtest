@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadChallengeBoard } from '../dailyChallengeClient';
+import { loadPublicChallengeBoard } from '../dailyChallengeClient';
 import { formatDuration, presentChallenge, type ChallengeEntry, type ChallengeLevel } from '../dailyChallenge';
 import { formatPercent } from '../scoreboard';
 import { SignInBox } from './SignInBox';
@@ -35,7 +35,7 @@ function ChallengeBoardPreview() {
   useEffect(() => {
     let ignore = false;
     Promise.all(LEVELS.map(async (level) => {
-      const next = await loadChallengeBoard(level.id);
+      const next = await loadPublicChallengeBoard(level.id);
       const rows = next.rows.flatMap((row) => {
         const alias = publicAlias(row.alias);
         return alias ? [{ ...row, alias, demo: false }] : [];
@@ -71,7 +71,7 @@ function ChallengeBoardPreview() {
       )}
       {unavailable && boards && (
         <p className="mt-3 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base leading-relaxed text-slate-600 dark:border-slate-400/30 dark:bg-[#22304a] dark:text-slate-300" role="note">
-          El marcador de hoy no se puede mostrar sin iniciar sesión. Aquí no hay puntuaciones ni nombres de ejemplo. Entra para ver el marcador real.
+          El marcador de hoy no está disponible ahora. Aquí no hay puntuaciones ni nombres de ejemplo.
         </p>
       )}
       {empty && (

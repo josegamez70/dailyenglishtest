@@ -2311,7 +2311,7 @@ const App: React.FC = () => {
           <div className="flex items-center gap-2 sm:gap-4">
             <a
               href="/"
-              aria-label="Go to home"
+              aria-label={guestChallenge ? 'Ir al inicio' : 'Go to home'}
               className="home-logo flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg no-underline sm:gap-3"
             >
               <UKFlagIcon className={`shrink-0 rounded-lg shadow-md ${showLanding ? 'h-10 w-10 sm:h-12 sm:w-12' : 'h-14 w-14 sm:h-20 sm:w-20'}`} />
@@ -2360,7 +2360,7 @@ const App: React.FC = () => {
                   aria-pressed={darkOn}
                   className="inline-flex min-h-11 shrink-0 items-center rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100 sm:px-4 sm:text-base dark:border-slate-100 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
                 >
-                  {darkOn ? 'Light mode' : 'Dark mode'}
+                  {guestChallenge ? (darkOn ? 'Modo claro' : 'Modo oscuro') : (darkOn ? 'Light mode' : 'Dark mode')}
                 </button>
               )}
             </div>
@@ -2443,7 +2443,7 @@ const App: React.FC = () => {
         </div>
       </main>
       )}
-      {!account.signedIn && <SiteFooter />}
+      {!account.signedIn && <SiteFooter locale={guestChallenge ? 'es' : 'en'} />}
     </div>
   );
 

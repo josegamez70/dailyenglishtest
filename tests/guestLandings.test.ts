@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isAppReturnPath, returnPathAfterSignIn, signInReturnUrl } from '../returnPath.ts';
+import { publicChallengeAlias } from '../dailyChallenge.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -35,7 +36,11 @@ test('signed-out /daily-challenge shows the Spanish challenge landing and leaves
   assert.match(landings, /Quiero hacer el reto de hoy/);
   assert.match(landings, /Te enviamos un enlace para entrar\. Sin contraseña\. Gratis/);
   assert.match(landings, /No es un certificador oficial de B1, B2 o C1/);
-  assert.match(landings, /El marcador de hoy no se puede mostrar sin iniciar sesión/);
+  assert.match(landings, /loadPublicChallengeBoard/);
+  assert.match(landings, /Todavía no hay resultados en el marcador de hoy/);
+  assert.equal(landings.includes('El marcador de hoy no se puede mostrar sin iniciar sesión'), false);
+  assert.match(app, /Modo oscuro/);
+  assert.match(app, /SiteFooter locale=\{guestChallenge \? 'es' : 'en'\}/);
   assert.equal(landings.includes('TaskPacksGuestLanding'), false);
   assert.equal(landings.includes('Packs de tareas'), false);
   assert.equal(landings.includes('demoRows'), false);
@@ -45,9 +50,29 @@ test('signed-out /daily-challenge shows the Spanish challenge landing and leaves
   assert.match(challengePage, /Daily challenge/);
 });
 
-test('the public challenge board stays closed to signed-out visitors', () => {
+test('the signed-in challenge board stays closed to anonymous database callers', () => {
   const sql = read('../supabase/migrations/20261203_public_display_name.sql');
   assert.match(sql, /revoke all on function public\.daily_challenge_board\(text\) from public, anon;/);
   assert.match(sql, /grant execute on function public\.daily_challenge_board\(text\) to authenticated;/);
   assert.match(sql, /if me is null or p_level not in \('B1', 'B2', 'C1'\) then/);
+});
+
+test('a public challenge alias never uses an email', () => {
+  assert.equal(publicChallengeAlias({ scoreboardAlias: 'Marta', displayName: 'Other', userId: 'abcd1234-0000-0000-0000-000000000000' }), 'Marta');
+  assert.equal(publicChallengeAlias({ scoreboardAlias: 'marta@example.com', displayName: 'Luis', userId: 'abcd1234-0000-0000-0000-000000000000' }), 'Luis');
+  assert.equal(publicChallengeAlias({ scoreboardAlias: '', displayName: 'luis@example.com', userId: 'abcd1234-0000-0000-0000-000000000000' }), 'Learner ABCD');
+});
+
+test('the guest landing reads today\'s public challenge board without emails', () => {
+  const api = read('../api/daily-challenge-board.ts');
+  const client = read('../dailyChallengeClient.ts');
+  const footer = read('../components/LegalPages.tsx');
+  assert.match(api, /path: '\/api\/daily-challenge-board'/);
+  assert.match(api, /todayMadrid\(\)/);
+  assert.match(api, /publicChallengeAlias/);
+  assert.match(api, /academy_members/);
+  assert.equal(api.includes('email'), false);
+  assert.match(client, /\/api\/daily-challenge-board\?level=/);
+  assert.match(footer, /Para estudiantes/);
+  assert.match(footer, /For learners/);
 });

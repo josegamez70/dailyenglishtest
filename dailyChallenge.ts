@@ -218,6 +218,19 @@ export function listeningLevelForChallenge(level: ChallengeLevel): 'Beginner' | 
   return 'Beginner';
 }
 
+/** Public challenge label. Emails never become the name. */
+export function publicChallengeAlias(input: {
+  scoreboardAlias?: string | null;
+  displayName?: string | null;
+  userId: string;
+}): string {
+  const alias = String(input.scoreboardAlias ?? '').trim();
+  if (alias && !alias.includes('@')) return alias.slice(0, 40);
+  const name = String(input.displayName ?? '').trim();
+  if (name && !name.includes('@')) return name.slice(0, 40);
+  return `Learner ${input.userId.slice(0, 4).toUpperCase()}`;
+}
+
 export function formatDuration(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   const hours = Math.floor(whole / 3600);
