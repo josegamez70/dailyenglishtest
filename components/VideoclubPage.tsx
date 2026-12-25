@@ -188,14 +188,17 @@ export function VideoclubPage({
       }
       setArchiveCards(archive.cards);
       if (daily.fallback) {
-        window.setTimeout(() => {
-          if (cancelled) return;
-          void loadDailyVhs().then((again) => {
-            if (cancelled || !again.tape || again.fallback) return;
-            setDailyTape(again.tape);
-            setDailyNote('');
-          });
-        }, 4000);
+        const delays = [4000, 12000, 24000];
+        delays.forEach((delay) => {
+          window.setTimeout(() => {
+            if (cancelled) return;
+            void loadDailyVhs().then((again) => {
+              if (cancelled || !again.tape || again.fallback) return;
+              setDailyTape(again.tape);
+              setDailyNote('');
+            });
+          }, delay);
+        });
       }
     };
     void load();

@@ -33,6 +33,7 @@ export const handler = async (event: HandlerEvent) => {
     apiKey,
     attempts: 3,
     deadline: Date.now() + 50000,
+    retrySkipped: true,
   });
   console.log(JSON.stringify({
     dailyVhs: 'background',

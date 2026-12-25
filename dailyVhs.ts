@@ -13,6 +13,7 @@ import {
 } from './data/vhsTapes.ts';
 
 export const DAILY_VHS_ATTEMPTS = 3;
+export const DAILY_VHS_RETRY_MS = 10 * 60 * 1000;
 
 export const VHS_SHELF_GENRES = [
   'Sci-Fi',
@@ -216,12 +217,51 @@ function levelOf(value: unknown): VhsLevel | null {
   return value === 'B1' || value === 'B2' || value === 'C1' ? value : null;
 }
 
+function optionText(value: unknown, max: number): string {
+  if (typeof value === 'string' || typeof value === 'number') return clip(String(value), max);
+  const row = asRecord(value);
+  return clip(row.text ?? row.option ?? row.label ?? row.value, max);
+}
+
+function uniqueOptions(values: unknown, max: number, count: number): string[] {
+  if (!Array.isArray(values)) return [];
+  const options: string[] = [];
+  for (const value of values) {
+    const text = optionText(value, max);
+    if (!text) continue;
+    if (options.some((item) => item.toLowerCase() === text.toLowerCase())) continue;
+    options.push(text);
+    if (options.length === count) break;
+  }
+  return options;
+}
+
+function answerIndex(answer: unknown, options: readonly string[]): number {
+  if (typeof answer === 'number' && Number.isInteger(answer)) {
+    if (answer >= 0 && answer < options.length) return answer;
+    if (answer >= 1 && answer <= options.length) return answer - 1;
+  }
+  const text = clip(answer, 80);
+  if (/^[A-Da-d]$/.test(text)) return text.toUpperCase().charCodeAt(0) - 65;
+  if (/^[1-4]$/.test(text)) return Number(text) - 1;
+  return options.findIndex((option) => option.toLowerCase() === text.toLowerCase());
+}
+
+function spokenLineFor(turns: readonly VhsTurn[], line: string, answer: string): string {
+  const exact = turns.find((turn) => turn.line.toLowerCase() === line.toLowerCase());
+  if (exact) return exact.line;
+  const containsLine = turns.find((turn) => line && turn.line.toLowerCase().includes(line.toLowerCase()));
+  if (containsLine) return containsLine.line;
+  const containsAnswer = turns.find((turn) => answer && turn.line.toLowerCase().includes(answer.toLowerCase()));
+  return containsAnswer?.line ?? line;
+}
+
 function parseTurns(raw: unknown): VhsTurn[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 8).flatMap((item, index) => {
     const row = asRecord(item);
-    const speaker = clip(row.speaker, 40);
-    const line = clip(row.line, 180);
+    const speaker = clip(row.speaker ?? row.name, 40);
+    const line = clip(row.line ?? row.text, 180);
     if (!speaker || !line) return [];
     return [{ speaker, gender: index % 2 === 0 ? 'female' : 'male', line }];
   });
@@ -231,27 +271,29 @@ function parseQuiz(raw: unknown): VhsQuizItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 4).flatMap((item) => {
     const row = asRecord(item);
-    const prompt = clip(row.prompt, 180);
-    const optionsRaw = Array.isArray(row.options) ? row.options.map((option) => clip(option, 80)).filter(Boolean) : [];
-    const why = clip(row.why, 220);
-    const answer = Number(row.answer);
-    if (!prompt || optionsRaw.length !== 4 || !why || !Number.isInteger(answer) || answer < 0 || answer > 3) return [];
-    if (new Set(optionsRaw.map((option) => option.toLowerCase())).size !== 4) return [];
+    const prompt = clip(row.prompt ?? row.question, 180);
+    const optionsRaw = uniqueOptions(row.options ?? row.choices, 80, 4);
+    const why = clip(row.why ?? row.explanation, 220) || 'The scene gives this answer.';
+    const answer = answerIndex(row.answer ?? row.correctAnswer ?? row.correct, optionsRaw);
+    if (!prompt || optionsRaw.length !== 4 || answer < 0 || answer > 3) return [];
     return [{ prompt, options: optionsRaw as VhsQuizItem['options'], answer, why }];
   });
 }
 
-function parseGrammar(raw: unknown): VhsGrammarItem[] {
+function parseGrammar(raw: unknown, turns: readonly VhsTurn[]): VhsGrammarItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 3).flatMap((item) => {
     const row = asRecord(item);
-    const line = clip(row.line, 180);
-    const answer = clip(row.answer, 40);
-    const options = Array.isArray(row.options) ? row.options.map((option) => clip(option, 40)).filter(Boolean).slice(0, 4) : [];
-    const why = clip(row.why, 220);
-    if (!line || !answer || options.length !== 4 || !why) return [];
-    if (!options.includes(answer)) return [];
-    return [{ line, answer, options, why }];
+    const answer = clip(row.answer ?? row.correct ?? row.correctAnswer, 40);
+    const line = spokenLineFor(turns, clip(row.line ?? row.sentence, 180), answer);
+    const options = uniqueOptions(row.options ?? row.choices, 40, 4);
+    const why = clip(row.why ?? row.explanation, 220) || 'This is the form used in the scene.';
+    if (!line || !answer) return [];
+    const filled = options.some((option) => option.toLowerCase() === answer.toLowerCase())
+      ? options
+      : [answer, ...options].slice(0, 4);
+    if (filled.length !== 4) return [];
+    return [{ line, answer, options: filled, why }];
   });
 }
 
@@ -259,11 +301,11 @@ function parseWords(raw: unknown): VhsWord[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 6).flatMap((item) => {
     const row = asRecord(item);
-    const term = clip(row.term, 40);
-    const meaning = clip(row.meaning, 120);
-    const quote = clip(row.quote, 180);
-    const note = clip(row.note, 180);
-    if (!term || !meaning || !quote || !note) return [];
+    const term = clip(row.term ?? row.word, 40);
+    const meaning = clip(row.meaning ?? row.definition, 120);
+    const quote = clip(row.quote ?? row.example, 180) || term;
+    const note = clip(row.note, 180) || meaning;
+    if (!term || !meaning) return [];
     return [{ term, meaning, quote, note }];
   });
 }
@@ -272,11 +314,19 @@ function parseBuilder(raw: unknown): VhsBuilderItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 4).flatMap((item) => {
     const row = asRecord(item);
-    const prompt = clip(row.prompt, 160);
-    const answer = clip(row.answer, 40);
-    const options = Array.isArray(row.options) ? row.options.map((option) => clip(option, 40)).filter(Boolean).slice(0, 4) : [];
-    if (!prompt || !answer || options.length !== 4 || !options.includes(answer)) return [];
-    return [{ prompt, options, answer }];
+    const answer = clip(row.answer ?? row.correct, 40);
+    let prompt = clip(row.prompt ?? row.line, 160);
+    const options = uniqueOptions(row.options ?? row.choices, 40, 4);
+    if (!prompt || !answer) return [];
+    if (!prompt.includes('______') && prompt.toLowerCase().includes(answer.toLowerCase())) {
+      const at = prompt.toLowerCase().indexOf(answer.toLowerCase());
+      prompt = `${prompt.slice(0, at)}______${prompt.slice(at + answer.length)}`;
+    }
+    const filled = options.some((option) => option.toLowerCase() === answer.toLowerCase())
+      ? options
+      : [answer, ...options].slice(0, 4);
+    if (filled.length !== 4) return [];
+    return [{ prompt, options: filled, answer }];
   });
 }
 
@@ -288,7 +338,7 @@ export function dailyVhsProblems(tape: VhsTape, avoidTitles: readonly string[] =
   if (tape.turns.some((turn, index) => turn.gender !== (index % 2 === 0 ? 'female' : 'male'))) problems.push('voices');
   if (tape.quiz.length !== 4) problems.push('quiz');
   if (tape.grammar.length !== 3) problems.push('grammar');
-  if (tape.words.length < 5 || tape.words.length > 6) problems.push('words');
+  if (tape.words.length < 4 || tape.words.length > 6) problems.push('words');
   if (tape.builder.length !== 4) problems.push('builder');
   const spoken = dialogueText(tape);
   for (const item of tape.grammar) {
@@ -320,7 +370,10 @@ export function playableVhsTape(raw: unknown, input: {
   const tape: VhsTape = {
     id: dailyVhsTapeId(day),
     title: clip(source.title, 60),
-    year: Number.isInteger(Number(source.year)) ? Number(source.year) : 1994,
+    year: (() => {
+      const year = Number(source.year);
+      return Number.isInteger(year) && year >= 1990 && year <= 1999 ? year : 1994;
+    })(),
     genre: clip(source.genre, 40) || shelf,
     place: clip(source.place, 40) || 'Night street',
     level,
@@ -328,8 +381,8 @@ export function playableVhsTape(raw: unknown, input: {
     imageAlt: clip(source.imageAlt, 160) || `A 1990s ${shelf} scene for this Video Club tape.`,
     turns: parseTurns(source.turns),
     quiz: parseQuiz(source.quiz),
-    grammar: parseGrammar(source.grammar),
-    words: parseWords(source.words),
+    grammar: parseGrammar(source.grammar, parseTurns(source.turns)),
+    words: parseWords(source.words ?? source.vocabulary),
     builder: parseBuilder(source.builder),
     coverId,
     day,
@@ -363,9 +416,60 @@ export function parseDailyVhs(raw: string, input: {
   const tape = playableVhsTape(parsed, input);
   if (!tape) {
     const loose = playableVhsTape(parsed, { ...input, avoidTitles: [] });
-    return { tape: null, problems: loose ? dailyVhsProblems(stamp(loose), input.avoidTitles ?? []) : ['shape'] };
+    if (loose) return { tape: null, problems: dailyVhsProblems(stamp(loose), input.avoidTitles ?? []) };
+    const diagnosed = diagnoseDailyVhs(parsed, input);
+    return { tape: null, problems: diagnosed.length ? diagnosed : ['shape'] };
   }
   return { tape: stamp(tape) };
+}
+
+function diagnoseDailyVhs(raw: unknown, input: {
+  day: string;
+  genre?: string;
+  level?: VhsLevel;
+  avoidTitles?: readonly string[];
+}): string[] {
+  const root = asRecord(raw);
+  const nested = asRecord(root.tape);
+  const source = Array.isArray(root.turns) || root.turns ? root : nested;
+  if (!Object.keys(source).length) return ['shape'];
+  const tape: VhsTape = {
+    id: dailyVhsTapeId(input.day),
+    title: clip(source.title, 60),
+    year: 1994,
+    genre: clip(source.genre, 40) || clip(input.genre, 40) || 'Drama',
+    place: clip(source.place, 40) || 'Night street',
+    level: levelOf(source.level) || input.level || 'B1',
+    accent: genreAccent(clip(input.genre, 40) || 'Drama'),
+    imageAlt: clip(source.imageAlt, 160) || 'A 1990s Video Club scene.',
+    turns: parseTurns(source.turns),
+    quiz: parseQuiz(source.quiz),
+    grammar: parseGrammar(source.grammar, parseTurns(source.turns)),
+    words: parseWords(source.words ?? source.vocabulary),
+    builder: parseBuilder(source.builder),
+  };
+  const problems = dailyVhsProblems(tape, input.avoidTitles ?? []);
+  if (!Array.isArray(source.turns)) problems.push('turns missing');
+  if (!Array.isArray(source.quiz)) problems.push('quiz missing');
+  if (!Array.isArray(source.grammar)) problems.push('grammar missing');
+  if (!Array.isArray(source.words) && !Array.isArray(source.vocabulary)) problems.push('words missing');
+  if (!Array.isArray(source.builder)) problems.push('builder missing');
+  return [...new Set(problems)].slice(0, 8);
+}
+
+export function dailyVhsModelProblem(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  if (/deadline/i.test(message)) return 'deadline';
+  if (/too long|CLIENT_TIMEOUT|504/i.test(message)) return 'timeout';
+  if (/busy|429|503/i.test(message)) return 'busy';
+  if (/EMPTY_MODEL_OUTPUT/i.test(message)) return 'empty';
+  return message ? `model ${message.replace(/\s+/g, ' ').trim().slice(0, 80)}` : 'model';
+}
+
+export function dailyVhsRetryDue(retryAt: string | undefined, now = Date.now(), waitMs = DAILY_VHS_RETRY_MS): boolean {
+  if (!retryAt) return true;
+  const then = Date.parse(retryAt);
+  return !Number.isFinite(then) || now - then >= waitMs;
 }
 
 export function dailyVhsPrompt(input: {
@@ -383,8 +487,8 @@ export function dailyVhsPrompt(input: {
   return `Write one original 1990s VHS Video Club listening tape for an English learner at ${input.level}. ${tone}
 The shelf genre is ${input.genre}. Set the scene in one everyday or cinematic place. Use two fictional speakers: a woman first, then a man, alternating for exactly 8 turns.
 Return JSON only, with this shape:
-{"title":"","year":1994,"genre":"${input.genre}","place":"","level":"${input.level}","imageAlt":"","turns":[{"speaker":"","gender":"female","line":""}],"quiz":[{"prompt":"","options":["","","",""],"answer":0,"why":""}],"grammar":[{"line":"","answer":"","options":["","","",""],"why":""}],"words":[{"term":"","meaning":"","quote":"","note":""}],"builder":[{"prompt":"","options":["","","",""],"answer":""}]}
-Use exactly 8 turns, 4 quiz questions, 3 grammar items, 5 or 6 vocabulary words, and 4 builder items. Each quiz item has 4 distinct options and answer as the index of the correct option. Each grammar line must be copied from a spoken turn, and the answer must appear in that line. Each builder prompt must hide the answer with ______. Keep every learner-facing sentence in English. Year must be from 1990 to 1999.
+{"title":"","year":1994,"genre":"${input.genre}","place":"","level":"${input.level}","imageAlt":"","turns":[{"speaker":"Mara","gender":"female","line":"The last train leaves in six minutes."},{"speaker":"Owen","gender":"male","line":"Then we should walk to platform two now."}],"quiz":[{"prompt":"Where are the speakers?","options":["At a station","In a shop","On a plane","At school"],"answer":0,"why":"They talk about a train and a platform."}],"grammar":[{"line":"Then we should walk to platform two now.","answer":"should","options":["should","should to","must to","ought"],"why":"Should takes the base verb walk."}],"words":[{"term":"platform","meaning":"the raised area beside a railway track","quote":"Then we should walk to platform two now.","note":"Passengers wait on the platform."}],"builder":[{"prompt":"Then we ______ walk to platform two now.","options":["should","shop","train","now"],"answer":"should"}]}
+Use exactly 8 turns, 4 quiz questions, 3 grammar items, 5 vocabulary words, and 4 builder items. Each quiz answer is the 0-based index of the correct option. Copy each grammar line exactly from one spoken turn, and keep the answer inside that line. Each vocabulary term must appear in the dialogue. Each builder prompt must hide the answer with ______. Keep every learner-facing sentence in English. Year must be from 1990 to 1999.
 ${avoided ? `Do not repeat these titles:\n${avoided}` : ''}`;
 }
 
@@ -409,9 +513,10 @@ export async function generateDailyVhs(input: {
         level,
         avoidTitles: [...(input.avoidTitles ?? []), ...problems],
       }));
-    } catch {
-      problems = ['model'];
+    } catch (error) {
+      problems = [dailyVhsModelProblem(error)];
       tried.push({ attempt: attempt + 1, ok: false, problems });
+      console.log(JSON.stringify({ dailyVhs: 'attempt', day: input.day, attempt: attempt + 1, ok: false, problems }));
       continue;
     }
     const parsed = parseDailyVhs(raw, {
@@ -423,6 +528,7 @@ export async function generateDailyVhs(input: {
     if (!parsed.tape) {
       problems = parsed.problems.slice(0, 8);
       tried.push({ attempt: attempt + 1, ok: false, problems });
+      console.log(JSON.stringify({ dailyVhs: 'attempt', day: input.day, attempt: attempt + 1, ok: false, problems }));
       continue;
     }
     tried.push({ attempt: attempt + 1, ok: true, problems: [] });

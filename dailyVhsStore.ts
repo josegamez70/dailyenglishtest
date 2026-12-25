@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { bankUnavailable } from './exerciseBank.ts';
-import { generateLessonJson } from './api/generate.ts';
+import { generateDailyVhsJson } from './api/generate.ts';
 import {
   archivedDailyVhs,
   chooseDailyVhsGenre,
   dailyAvoidWindow,
+  dailyVhsRetryDue,
   generateDailyVhs,
   playableVhsTape,
   type DailyVhsAttempt,
@@ -18,6 +19,7 @@ export type StoredDailyVhs = {
   tape: VhsTape | null;
   genre: string;
   level: string;
+  retryAt: string;
 };
 
 type Row = {
@@ -44,6 +46,7 @@ export function storedDailyVhs(day: string, row: Row | null): StoredDailyVhs | n
     tape,
     genre: typeof payload.genre === 'string' ? payload.genre : tape?.genre ?? '',
     level: typeof payload.level === 'string' ? payload.level : tape?.level ?? '',
+    retryAt: typeof payload.retryAt === 'string' ? payload.retryAt : row.created_at,
   };
 }
 
@@ -74,12 +77,24 @@ async function claim(admin: SupabaseClient, day: string): Promise<'owner' | 'bus
     .lt('created_at', stale)
     .select('madrid_day');
   if (taken.error) return bankUnavailable(taken.error) ? 'missing' : 'busy';
-  return Array.isArray(taken.data) && taken.data.length > 0 ? 'owner' : 'busy';
+  if (Array.isArray(taken.data) && taken.data.length > 0) return 'owner';
+  const retried = await admin
+    .from('daily_vhs_tapes')
+    .update({ source: 'pending', payload: {}, created_at: new Date().toISOString() })
+    .eq('madrid_day', day)
+    .eq('source', 'skipped')
+    .select('madrid_day');
+  if (retried.error) return bankUnavailable(retried.error) ? 'missing' : 'busy';
+  return Array.isArray(retried.data) && retried.data.length > 0 ? 'owner' : 'busy';
 }
 
 async function recentStored(admin: SupabaseClient, day: string): Promise<{ genres: string[]; titles: string[] }> {
   const days = new Set(dailyAvoidWindow(day));
-  const result = await admin.from('daily_vhs_tapes').select('madrid_day, payload').limit(200);
+  const result = await admin
+    .from('daily_vhs_tapes')
+    .select('madrid_day, payload')
+    .order('madrid_day', { ascending: false })
+    .limit(200);
   if (result.error || !Array.isArray(result.data)) return { genres: [], titles: [] };
   const genres: string[] = [];
   const titles: string[] = [];
@@ -98,7 +113,7 @@ async function recentStored(admin: SupabaseClient, day: string): Promise<{ genre
 async function save(admin: SupabaseClient, day: string, source: 'generated' | 'skipped', payload: Record<string, unknown>): Promise<void> {
   await admin
     .from('daily_vhs_tapes')
-    .update({ source, payload })
+    .update({ source, payload, created_at: new Date().toISOString() })
     .eq('madrid_day', day);
 }
 
@@ -109,12 +124,17 @@ export async function ensureDailyVhs(input: {
   apiKey: string;
   attempts?: number;
   deadline: number;
+  retrySkipped?: boolean;
 }): Promise<{ tape: StoredDailyVhs | null; missing: boolean; created: boolean; attempts: DailyVhsAttempt[] }> {
   const current = await readRow(input.admin, input.day);
   if (current.missing) return { tape: null, missing: true, created: false, attempts: [] };
   const saved = storedDailyVhs(input.day, current.row);
-  if (saved) return { tape: saved, missing: false, created: false, attempts: [] };
-  if (!input.apiKey) return { tape: null, missing: false, created: false, attempts: [] };
+  if (saved?.source === 'generated' && saved.tape) return { tape: saved, missing: false, created: false, attempts: [] };
+  if (saved?.source === 'skipped') {
+    const ready = dailyVhsRetryDue(saved.retryAt) || (input.retrySkipped === true && dailyVhsRetryDue(saved.retryAt, Date.now(), 90_000));
+    if (!ready) return { tape: saved, missing: false, created: false, attempts: [] };
+  }
+  if (!input.apiKey) return { tape: saved, missing: false, created: false, attempts: [] };
   const owner = await claim(input.admin, input.day);
   if (owner === 'missing') return { tape: null, missing: true, created: false, attempts: [] };
   if (owner === 'busy') {
@@ -127,16 +147,24 @@ export async function ensureDailyVhs(input: {
     recentGenres: recent.genres,
     avoidTitles: recent.titles,
     attempts: input.attempts,
-    complete: (prompt) => generateLessonJson(input.apiKey, prompt, input.deadline),
+    complete: (prompt) => generateDailyVhsJson(input.apiKey, prompt, input.deadline),
   });
   if (!generated.ok) {
+    const retryAt = new Date().toISOString();
     await save(input.admin, input.day, 'skipped', {
       problems: generated.problems,
       attempts: generated.attempts,
       genre: chooseDailyVhsGenre(input.day, recent.genres),
+      retryAt,
     });
+    console.log(JSON.stringify({
+      dailyVhs: 'skipped',
+      day: input.day,
+      problems: generated.problems,
+      attempts: generated.attempts,
+    }));
     return {
-      tape: { day: input.day, source: 'skipped', tape: null, genre: '', level: '' },
+      tape: { day: input.day, source: 'skipped', tape: null, genre: '', level: '', retryAt },
       missing: false,
       created: true,
       attempts: generated.attempts,
@@ -156,6 +184,7 @@ export async function ensureDailyVhs(input: {
       tape: generated.tape,
       genre: generated.genre,
       level: generated.level,
+      retryAt: '',
     },
     missing: false,
     created: true,

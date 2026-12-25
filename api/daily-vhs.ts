@@ -79,7 +79,7 @@ export default async (req: Request) => {
   if (ensured.missing) {
     return json(200, { ok: true, missing: true, day: today, ...tapeForClient(null, today) });
   }
-  if (!ensured.tape && geminiKey(env)) {
+  if ((!ensured.tape || ensured.tape.source !== 'generated' || !ensured.tape.tape) && geminiKey(env)) {
     await startDailyVhsJob(env, req.url);
   }
   const view = tapeForClient(ensured.tape, today);

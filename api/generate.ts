@@ -693,6 +693,112 @@ export function generateLessonJson(apiKey: string, prompt: string, deadline: num
   return generateRaw(apiKey, prompt, deadline, 8192);
 }
 
+const DAILY_VHS_SCHEMA: ResponseSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    title: { type: SchemaType.STRING },
+    year: { type: SchemaType.INTEGER },
+    genre: { type: SchemaType.STRING },
+    place: { type: SchemaType.STRING },
+    level: { type: SchemaType.STRING },
+    imageAlt: { type: SchemaType.STRING },
+    turns: {
+      type: SchemaType.ARRAY,
+      minItems: 8,
+      maxItems: 8,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          speaker: { type: SchemaType.STRING },
+          gender: { type: SchemaType.STRING },
+          line: { type: SchemaType.STRING },
+        },
+        required: ['speaker', 'gender', 'line'],
+      },
+    },
+    quiz: {
+      type: SchemaType.ARRAY,
+      minItems: 4,
+      maxItems: 4,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          prompt: { type: SchemaType.STRING },
+          options: {
+            type: SchemaType.ARRAY,
+            minItems: 4,
+            maxItems: 4,
+            items: { type: SchemaType.STRING },
+          },
+          answer: { type: SchemaType.INTEGER },
+          why: { type: SchemaType.STRING },
+        },
+        required: ['prompt', 'options', 'answer', 'why'],
+      },
+    },
+    grammar: {
+      type: SchemaType.ARRAY,
+      minItems: 3,
+      maxItems: 3,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          line: { type: SchemaType.STRING },
+          answer: { type: SchemaType.STRING },
+          options: {
+            type: SchemaType.ARRAY,
+            minItems: 4,
+            maxItems: 4,
+            items: { type: SchemaType.STRING },
+          },
+          why: { type: SchemaType.STRING },
+        },
+        required: ['line', 'answer', 'options', 'why'],
+      },
+    },
+    words: {
+      type: SchemaType.ARRAY,
+      minItems: 5,
+      maxItems: 6,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          term: { type: SchemaType.STRING },
+          meaning: { type: SchemaType.STRING },
+          quote: { type: SchemaType.STRING },
+          note: { type: SchemaType.STRING },
+        },
+        required: ['term', 'meaning', 'quote', 'note'],
+      },
+    },
+    builder: {
+      type: SchemaType.ARRAY,
+      minItems: 4,
+      maxItems: 4,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          prompt: { type: SchemaType.STRING },
+          options: {
+            type: SchemaType.ARRAY,
+            minItems: 4,
+            maxItems: 4,
+            items: { type: SchemaType.STRING },
+          },
+          answer: { type: SchemaType.STRING },
+        },
+        required: ['prompt', 'options', 'answer'],
+      },
+    },
+  },
+  required: ['title', 'year', 'genre', 'place', 'level', 'imageAlt', 'turns', 'quiz', 'grammar', 'words', 'builder'],
+};
+
+/** Video Club tapes need a schema so Gemini returns the four-act JSON on the first try. */
+export function generateDailyVhsJson(apiKey: string, prompt: string, deadline: number): Promise<string> {
+  return generateRaw(apiKey, prompt, deadline, 8192, DAILY_VHS_SCHEMA, 0.4);
+}
+
 async function generateRaw(
   apiKey: string,
   prompt: string,

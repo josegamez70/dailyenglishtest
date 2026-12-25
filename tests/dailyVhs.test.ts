@@ -8,8 +8,10 @@ import {
   chooseDailyVhsLevel,
   curatedShelfCard,
   dailyShelfCard,
+  dailyVhsModelProblem,
   dailyVhsProblems,
   dailyVhsPrompt,
+  dailyVhsRetryDue,
   dailyVhsTapeId,
   fallbackDailyTape,
   generateDailyVhs,
@@ -90,6 +92,46 @@ test('a generated daily tape parses, stays playable, and keeps a cover', async (
     avoidTitles: ['Night Desk Twelve'],
   });
   assert.equal(blocked.tape, null);
+  assert.ok(blocked.tape === null && blocked.problems.includes('repeat title'));
+  const messy = sampleTape({
+    quiz: VHS_TAPES[0].quiz.map((item) => ({
+      question: item.prompt,
+      choices: item.options.map((text) => ({ text })),
+      answer: String.fromCharCode(65 + item.answer),
+      explanation: item.why,
+    })),
+    grammar: VHS_TAPES[0].grammar.map((item) => ({
+      sentence: item.line.replace(/\.$/, ''),
+      answer: item.answer,
+      options: item.options.filter((option) => option !== item.answer).concat(['unused']),
+      explanation: item.why,
+    })),
+    words: VHS_TAPES[0].words.map((word) => ({
+      word: word.term,
+      definition: word.meaning,
+      example: word.quote,
+    })),
+    builder: VHS_TAPES[0].builder.map((item) => ({
+      line: item.prompt.replace('______', item.answer),
+      answer: item.answer,
+      options: item.options,
+    })),
+  });
+  const repaired = parseDailyVhs(JSON.stringify(messy), { day: DAY, genre: 'Horror', level: 'B2' });
+  assert.ok(repaired.tape);
+  assert.equal(repaired.tape?.genre, 'Horror');
+  assert.equal(repaired.tape?.level, 'B2');
+  const broken = parseDailyVhs(JSON.stringify({ title: 'Broken Tape', turns: [] }), {
+    day: DAY,
+    genre: 'Horror',
+    level: 'B1',
+  });
+  assert.equal(broken.tape, null);
+  assert.ok(broken.tape === null && broken.problems.includes('turns'));
+  assert.equal(broken.tape === null && broken.problems.includes('shape'), false);
+  assert.equal(dailyVhsModelProblem(new Error('CLIENT_TIMEOUT')), 'timeout');
+  assert.equal(dailyVhsRetryDue(new Date(Date.now() - 11 * 60 * 1000).toISOString()), true);
+  assert.equal(dailyVhsRetryDue(new Date().toISOString()), false);
   assert.match(dailyVhsPrompt({ day: DAY, genre: 'Sci-Fi', level: 'C1', avoidTitles: ['Neon Diner 1994'] }), /Sci-Fi/);
   assert.equal(chooseDailyVhsGenre(DAY), chooseDailyVhsGenre(DAY));
   assert.equal(chooseDailyVhsLevel(DAY), chooseDailyVhsLevel(DAY));
@@ -128,12 +170,21 @@ test('the daily VHS job, page, audio lookup, and migration stay additive', () =>
   const client = readFileSync(new URL('../dailyVhsClient.ts', import.meta.url), 'utf8');
   const sql = readFileSync(new URL('../supabase/migrations/20261225_daily_vhs_tapes.sql', import.meta.url), 'utf8');
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
+  const store = readFileSync(new URL('../dailyVhsStore.ts', import.meta.url), 'utf8');
+  const generate = readFileSync(new URL('../api/generate.ts', import.meta.url), 'utf8');
   assert.match(schedule, /5 22,23 \* \* \*/);
   assert.match(schedule, /madridMidnightHour/);
   assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
   assert.match(background, /attempts: 3/);
   assert.match(background, /ensureDailyVhs/);
+  assert.match(background, /retrySkipped: true/);
   assert.match(api, /ensureDailyVhs/);
+  assert.match(api, /startDailyVhsJob/);
+  assert.match(store, /order\('madrid_day', \{ ascending: false \}\)/);
+  assert.match(store, /dailyVhsRetryDue/);
+  assert.match(store, /generateDailyVhsJson/);
+  assert.match(generate, /export function generateDailyVhsJson/);
+  assert.match(generate, /DAILY_VHS_SCHEMA/);
   assert.match(api, /action === 'archive'/);
   assert.match(api, /listArchivedDailyVhs/);
   assert.match(api, /readArchivedDailyVhs/);
