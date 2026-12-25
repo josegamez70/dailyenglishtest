@@ -84,7 +84,7 @@ test('tape progress and the rewind clock stay local', () => {
   assert.equal(turnIndexAt(tape.turns, tapeDurationMs(tape.turns)), tape.turns.length - 1);
 });
 
-test('videoclub is reachable without a new database table', () => {
+test('videoclub stays reachable and keeps the four-act tape session', () => {
   const app = read('../App.tsx');
   const shell = read('../components/AppShell.tsx');
   const page = read('../components/VideoclubPage.tsx');
@@ -108,7 +108,9 @@ test('videoclub is reachable without a new database table', () => {
   assert.match(page, /vhs-btn-primary/);
   assert.match(page, /Create free account/);
   assert.match(page, /Tap to skip/);
-  assert.match(page, /Level \{item.level\}/);
+  assert.match(page, /Level \{view.level\}/);
+  assert.match(page, /Today&apos;s tape/);
+  assert.match(page, /The club shelves/);
   assert.match(page, /tapeImageSrc/);
   assert.match(page, /loading=\{lazy \? 'lazy' : 'eager'\}/);
   assert.match(page, /vhs-scene-photo/);

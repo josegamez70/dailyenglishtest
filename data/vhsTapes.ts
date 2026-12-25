@@ -47,6 +47,10 @@ export type VhsTape = {
   grammar: VhsGrammarItem[];
   words: VhsWord[];
   builder: VhsBuilderItem[];
+  /** Existing `/videoclub/<coverId>.jpg` still used when this tape has no photo of its own. */
+  coverId?: string;
+  /** Madrid day for a generated daily tape. */
+  day?: string;
 };
 
 export const VHS_LEVELS: VhsLevel[] = ['B1', 'B2', 'C1'];
@@ -590,8 +594,16 @@ export function tapeById(id: string): VhsTape | undefined {
   return VHS_TAPES.find((tape) => tape.id === id);
 }
 
-export function tapeImageSrc(id: string): string {
-  return `/videoclub/${id}.jpg`;
+const COVER_IDS = new Set(VHS_TAPES.map((tape) => tape.id));
+
+export function tapeCoverId(id: string, coverId?: string): string {
+  if (coverId && COVER_IDS.has(coverId)) return coverId;
+  if (COVER_IDS.has(id)) return id;
+  return 'midnight-payphone';
+}
+
+export function tapeImageSrc(id: string, coverId?: string): string {
+  return `/videoclub/${tapeCoverId(id, coverId)}.jpg`;
 }
 
 export function tapesForLevel(level: 'all' | VhsLevel): VhsTape[] {

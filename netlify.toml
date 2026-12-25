@@ -338,6 +338,10 @@
 [functions."daily-situation-generate-background"]
   timeout = 900
 
+# One Video Club tape for the Madrid day.
+[functions."daily-vhs-generate-background"]
+  timeout = 900
+
 # One reading, returned in the response. Stays under the synchronous limit.
 [functions."daily-challenge-dry-run"]
   timeout = 26

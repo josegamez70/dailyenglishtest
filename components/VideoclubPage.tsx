@@ -2,10 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { AnswerFeedback } from './AnswerFeedback';
 import { DefinedText, DictionaryPopup } from './DefinedText';
 import {
+  dailyShelfCard,
+  fallbackDailyTape,
+  groupVhsBank,
+  mergeVhsBank,
+  type VhsShelfCard,
+} from '../dailyVhs';
+import { loadArchivedDailyVhs, loadArchivedDailyVhsTape, loadDailyVhs } from '../dailyVhsClient';
+import {
   dialogueText,
   gappedLine,
+  tapeById,
   tapeImageSrc,
-  tapesForLevel,
   type VhsLevel,
   type VhsTape,
   type VhsWord,
@@ -39,20 +47,64 @@ function TapeStill({
   lazy,
   decorative,
 }: {
-  tape: VhsTape;
+  tape: Pick<VhsTape, 'id' | 'imageAlt' | 'coverId' | 'title' | 'accent'>;
   lazy?: boolean;
   decorative?: boolean;
 }) {
+  const [failed, setFailed] = useState(false);
+  const src = tapeImageSrc(tape.id, tape.coverId);
+  if (failed) {
+    return (
+      <span className="vhs-cover-fallback" style={{ background: tape.accent || '#1e293b' }} aria-hidden={decorative ? true : undefined}>
+        <span className="vhs-cover-fallback-title">{tape.title}</span>
+      </span>
+    );
+  }
   return (
     <img
       className="vhs-scene-photo"
-      src={tapeImageSrc(tape.id)}
+      src={src}
       alt={decorative ? '' : tape.imageAlt}
       width={1280}
       height={720}
       loading={lazy ? 'lazy' : 'eager'}
       decoding="async"
+      onError={() => setFailed(true)}
     />
+  );
+}
+
+function SleeveButton({
+  card,
+  stamp,
+  featured,
+  onOpen,
+}: {
+  card: VhsShelfCard | VhsTape;
+  stamp?: string;
+  featured?: boolean;
+  onOpen: () => void;
+}) {
+  const tape = 'turns' in card ? card : null;
+  const view = tape
+    ? dailyShelfCard(tape, tape.day || '')
+    : card;
+  return (
+    <button type="button" className={`vhs-sleeve${featured ? ' vhs-sleeve-featured' : ''}`} onClick={onOpen}>
+      <span className="vhs-cover">
+        <span className="vhs-spine" style={{ background: view.accent }} />
+        <TapeStill tape={{ id: view.id, imageAlt: view.imageAlt, coverId: view.coverId, title: view.title, accent: view.accent }} lazy={!featured} decorative />
+        <span className="vhs-cover-film" aria-hidden="true" />
+        <span className="vhs-cover-title">{view.title}</span>
+      </span>
+      <span className="vhs-sleeve-body">
+        <h2>{view.title}</h2>
+        <p className="vhs-meta">{view.place} · {view.genre} · {view.year}</p>
+        <span className="vhs-badge">Level {view.level}</span>
+        {view.day && <span className="vhs-badge vhs-badge-day">{view.day}</span>}
+        {stamp && <span className="vhs-stamp">{stamp}</span>}
+      </span>
+    </button>
   );
 }
 
@@ -97,6 +149,10 @@ export function VideoclubPage({
   const [act, setAct] = useState<Act>('shelf');
   const [tapped, setTapped] = useState<string[]>([]);
   const [score, setScore] = useState(0);
+  const [dailyTape, setDailyTape] = useState<VhsTape | null>(null);
+  const [dailyNote, setDailyNote] = useState('');
+  const [archiveCards, setArchiveCards] = useState<VhsShelfCard[]>([]);
+  const [openingId, setOpeningId] = useState('');
 
   useEffect(() => {
     setVocabLessonContext({
@@ -118,7 +174,40 @@ export function VideoclubPage({
     };
   }, [signedIn, tape]);
 
-  const shelf = tapesForLevel(filter);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const [daily, archive] = await Promise.all([loadDailyVhs(), loadArchivedDailyVhs()]);
+      if (cancelled) return;
+      if (daily.tape) {
+        setDailyTape(daily.tape);
+        setDailyNote(daily.fallback ? 'Today\'s generated tape is not ready yet. This club pick is on while the new tape is prepared.' : '');
+      } else {
+        setDailyTape(fallbackDailyTape(daily.day || '2026-01-01'));
+        setDailyNote('Today\'s tape is not ready yet. This club pick is on while the new tape is prepared.');
+      }
+      setArchiveCards(archive.cards);
+      if (daily.fallback) {
+        const delays = [4000, 12000, 24000];
+        delays.forEach((delay) => {
+          window.setTimeout(() => {
+            if (cancelled) return;
+            void loadDailyVhs().then((again) => {
+              if (cancelled || !again.tape || again.fallback) return;
+              setDailyTape(again.tape);
+              setDailyNote('');
+            });
+          }, delay);
+        });
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const bank = groupVhsBank(mergeVhsBank(archiveCards), filter);
 
   const openTape = (next: VhsTape) => {
     setTape(next);
@@ -126,6 +215,23 @@ export function VideoclubPage({
     setScore(0);
     setAct(prefersReducedMotion() ? 'listen' : 'insert');
     window.scrollTo({ top: 0 });
+  };
+
+  const openCard = async (card: VhsShelfCard) => {
+    const curated = tapeById(card.id);
+    if (curated) {
+      openTape(curated);
+      return;
+    }
+    if (dailyTape && dailyTape.id === card.id) {
+      openTape(dailyTape);
+      return;
+    }
+    if (!card.day) return;
+    setOpeningId(card.id);
+    const loaded = await loadArchivedDailyVhsTape(card.day);
+    setOpeningId('');
+    if (loaded.tape) openTape(loaded.tape);
   };
 
   const eject = () => {
@@ -149,12 +255,28 @@ export function VideoclubPage({
         <>
           <p className="vhs-kicker">Video Club</p>
           <h1 className="vhs-title">VHS Video Club</h1>
-          <p className="vhs-lead">Choose a tape. Watch the scene on the TV, then take the quiz, the grammar, and the words.</p>
+          <p className="vhs-lead">Play today&apos;s tape, then browse the club shelves. Watch the scene on the TV, then take the quiz, the grammar, and the words.</p>
           {onHome && (
             <p className="vhs-note">
               <button type="button" className="vhs-btn" onClick={onHome}>Back to home</button>
             </p>
           )}
+          <section className="vhs-daily" aria-labelledby="vhs-daily-title">
+            <h2 id="vhs-daily-title" className="vhs-shelf-title">Today&apos;s tape</h2>
+            {dailyTape ? (
+              <SleeveButton
+                card={dailyTape}
+                featured
+                stamp={stamps[dailyTape.id] ? stampLabel(stamps[dailyTape.id]) : undefined}
+                onOpen={() => openTape(dailyTape)}
+              />
+            ) : (
+              <p className="vhs-note">Loading today&apos;s tape…</p>
+            )}
+            {dailyNote && dailyTape && <p className="vhs-note" role="status">{dailyNote}</p>}
+          </section>
+          <h2 className="vhs-shelf-title">The club shelves</h2>
+          <p className="vhs-lead">Past daily tapes join these genre shelves the next day. The original twelve stay in the bank.</p>
           <div className="vhs-filters" role="group" aria-label="Level">
             {(['all', 'B1', 'B2', 'C1'] as const).map((level) => (
               <button
@@ -168,23 +290,22 @@ export function VideoclubPage({
               </button>
             ))}
           </div>
-          <div className="vhs-shelf">
-            {shelf.map((item) => (
-              <button key={item.id} type="button" className="vhs-sleeve" onClick={() => openTape(item)}>
-                <span className="vhs-cover">
-                  <span className="vhs-spine" style={{ background: item.accent }} />
-                  <TapeStill tape={item} lazy decorative />
-                  <span className="vhs-cover-film" aria-hidden="true" />
-                </span>
-                <span className="vhs-sleeve-body">
-                  <h2>{item.title}</h2>
-                  <p className="vhs-meta">{item.place} · {item.genre} · {item.year}</p>
-                  <span className="vhs-badge">Level {item.level}</span>
-                  {stamps[item.id] && <span className="vhs-stamp">{stampLabel(stamps[item.id])}</span>}
-                </span>
-              </button>
-            ))}
-          </div>
+          {bank.map((shelf) => (
+            <section key={shelf.genre} className="vhs-genre" aria-labelledby={`vhs-genre-${shelf.genre.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`}>
+              <h3 id={`vhs-genre-${shelf.genre.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`} className="vhs-genre-title">{shelf.genre}</h3>
+              <div className="vhs-shelf">
+                {shelf.tapes.map((item) => (
+                  <SleeveButton
+                    key={item.id}
+                    card={item}
+                    stamp={stamps[item.id] ? stampLabel(stamps[item.id]) : undefined}
+                    onOpen={() => { void openCard(item); }}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+          {openingId && <p className="vhs-note" role="status">Loading the tape…</p>}
         </>
       )}
 
