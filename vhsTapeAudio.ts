@@ -16,7 +16,7 @@ export type VhsAudioLine = {
   cacheKey: string;
 };
 
-const TAPE_ID = /^[a-z0-9-]{1,40}$/;
+const TAPE_ID = /^[a-z0-9-]{1,48}$/;
 
 export function parseVhsAudioRequest(tapeId: unknown, lineIndex: unknown): VhsAudioRequest | null {
   if (typeof tapeId !== 'string' || !TAPE_ID.test(tapeId)) return null;
@@ -30,18 +30,18 @@ export function vhsVoiceForTurn(turn: Pick<VhsTurn, 'gender'>): string {
   return turn.gender === 'male' ? AZURE_VOICE_MALE : AZURE_VOICE_FEMALE;
 }
 
-export function resolveVhsAudioLine(tapeId: unknown, lineIndex: unknown): VhsAudioLine | null {
+export function resolveVhsAudioLine(tapeId: unknown, lineIndex: unknown, tape?: VhsTape | null): VhsAudioLine | null {
   const request = parseVhsAudioRequest(tapeId, lineIndex);
   if (!request) return null;
-  const tape = tapeById(request.tapeId);
-  const turn = tape?.turns[request.lineIndex];
-  if (!tape || !turn) return null;
+  const resolved = tape && tape.id === request.tapeId ? tape : tapeById(request.tapeId);
+  const turn = resolved?.turns[request.lineIndex];
+  if (!resolved || !turn) return null;
   return {
-    tape,
+    tape: resolved,
     turn,
     lineIndex: request.lineIndex,
     voice: vhsVoiceForTurn(turn),
-    cacheKey: `${tape.id}:${request.lineIndex}:${vhsVoiceForTurn(turn)}`,
+    cacheKey: `${resolved.id}:${request.lineIndex}:${vhsVoiceForTurn(turn)}`,
   };
 }
 

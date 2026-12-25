@@ -1,6 +1,6 @@
 .vhs-page {
   width: 100%;
-  max-width: 46rem;
+  max-width: 56rem;
   margin: 0 auto;
   overflow-x: hidden;
   color: #172033;
@@ -77,17 +77,74 @@ html.editorial-dark .vhs-choice-on {
   color: #fff;
 }
 
+.vhs-daily,
+.vhs-genre {
+  margin-top: 1.15rem;
+}
+
+.vhs-shelf-title,
+.vhs-genre-title {
+  margin: 0.2rem 0 0;
+  font-size: 1.2rem;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.vhs-genre-title {
+  font-size: 1.05rem;
+}
+
 .vhs-shelf {
   display: grid;
   grid-template-columns: 1fr;
   gap: 0.75rem;
-  margin-top: 0.9rem;
+  margin-top: 0.7rem;
 }
 
 @media (min-width: 640px) {
   .vhs-shelf {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+@media (min-width: 900px) {
+  .vhs-shelf {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+
+.vhs-sleeve-featured {
+  margin-top: 0.7rem;
+}
+
+.vhs-cover-title {
+  position: absolute;
+  left: 0.7rem;
+  right: 0.55rem;
+  bottom: 0.5rem;
+  z-index: 2;
+  color: #f8fafc;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, 0.8);
+}
+
+.vhs-cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end start;
+  padding: 0.8rem 0.8rem 1.8rem 1.1rem;
+}
+
+.vhs-cover-fallback-title {
+  color: #f8fafc;
+  font-weight: 800;
+}
+
+.vhs-badge-day {
+  background: #1d4ed8;
 }
 
 .vhs-sleeve {
@@ -589,7 +646,9 @@ html[data-theme="retro95"] .vhs-screen {
 
 html[data-theme="retro95"] .vhs-sleeve-body,
 html[data-theme="retro95"] .vhs-meta,
-html[data-theme="retro95"] .vhs-sleeve h2 {
+html[data-theme="retro95"] .vhs-sleeve h2,
+html[data-theme="retro95"] .vhs-shelf-title,
+html[data-theme="retro95"] .vhs-genre-title {
   color: #000;
 }
 

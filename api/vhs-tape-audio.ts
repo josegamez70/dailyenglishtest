@@ -1,6 +1,10 @@
+import { createClient } from '@supabase/supabase-js';
 import { synthesizeNeuralMp3 } from '../azureSpeech.ts';
+import { dailyVhsDayFromId, isDailyVhsTapeId } from '../dailyVhs.ts';
+import { readDailyVhsTape } from '../dailyVhsStore.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 import { resolveVhsAudioLine, vhsLineSsml, VHS_AUDIO_CACHE_CONTROL } from '../vhsTapeAudio.ts';
+import { tapeById, type VhsTape } from '../data/vhsTapes.ts';
 
 type HandlerEvent = {
   httpMethod?: string;
@@ -50,9 +54,20 @@ function requestIds(event: HandlerEvent): { tapeId: unknown; lineIndex: unknown 
   }
 }
 
+async function generatedTape(tapeId: string): Promise<VhsTape | null> {
+  if (!isDailyVhsTapeId(tapeId)) return null;
+  const env = runtimeEnv();
+  const url = readEnvValue(env, 'SUPABASE_URL') || readEnvValue(env, 'VITE_SUPABASE_URL');
+  const key = readEnvValue(env, 'SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return null;
+  const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const loaded = await readDailyVhsTape(admin, dailyVhsDayFromId(tapeId));
+  return loaded.tape;
+}
+
 /**
- * One curated Video Club line, spoken by the neural voice for that character.
- * Guests may call this. The catalog supplies the text; the request cannot.
+ * One Video Club line, spoken by the neural voice for that character.
+ * Guests may call this. The catalog or the stored daily tape supplies the text; the request cannot.
  */
 export const handler = async (event: HandlerEvent) => {
   if (event.httpMethod === 'OPTIONS') return json(200, { ok: true });
@@ -60,7 +75,9 @@ export const handler = async (event: HandlerEvent) => {
     return json(405, { ok: false, message: 'Method not allowed' });
   }
   const ids = requestIds(event);
-  const line = resolveVhsAudioLine(ids.tapeId, ids.lineIndex);
+  const tapeId = typeof ids.tapeId === 'string' ? ids.tapeId : '';
+  const tape = tapeById(tapeId) ?? await generatedTape(tapeId);
+  const line = resolveVhsAudioLine(ids.tapeId, ids.lineIndex, tape);
   if (!line) return json(404, { ok: false, message: 'That tape line is not available.' });
 
   const cached = memory.get(line.cacheKey);
