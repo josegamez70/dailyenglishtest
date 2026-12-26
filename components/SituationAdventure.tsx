@@ -9,6 +9,7 @@ import {
   type AdventureMode,
   type AdventureOption,
 } from '../situations/adventure';
+import { trainingClipUrl, trainingScore } from '../situations/training';
 
 type TalkTurn = {
   nodeId: string;
@@ -25,22 +26,72 @@ type ChatLine = {
   audioKey: string;
 };
 
+export type TrainingFinish = {
+  endingId: string;
+  percent: number;
+  quizScore: number;
+  quizTotal: number;
+  missionAchieved: boolean;
+};
+
+type VoiceRole = 'helen' | 'customer';
+
 const MODES: { id: AdventureMode; label: string; note: string }[] = [
   { id: 'training', label: 'TRAINING', note: 'Transcript, hints, and dictionary. Replay as often as you like.' },
   { id: 'challenge', label: 'CHALLENGE', note: 'Listen first. The transcript stays hidden until you ask for it.' },
   { id: 'expert', label: 'EXPERT', note: 'No hints. Two replays. Twenty seconds to choose.' },
 ];
 
-function clipUrl(key: string): string {
-  return `/situations/audio/adv/${key}.mp3`;
+function pickBrowserVoice(role: VoiceRole): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const english = voices.filter((item) => item.lang.toLowerCase().startsWith('en'));
+  const female = /female|ava|aria|jenny|zira|susan|samantha|victoria|karen|moira|libby/i;
+  const male = /male|andrew|brian|daniel|david|guy|james|matthew|alex|fred|ryan|eric|tony/i;
+  if (role === 'customer') {
+    return english.find((item) => male.test(item.name) && !female.test(item.name))
+      ?? english.find((item) => !female.test(item.name))
+      ?? english[0];
+  }
+  return english.find((item) => female.test(item.name))
+    ?? english.find((item) => item.lang.toLowerCase().startsWith('en-us'))
+    ?? english[0];
+}
+
+function browserVoice(text: string, role: VoiceRole, onEnd: () => void) {
+  if (typeof window === 'undefined' || !window.speechSynthesis) {
+    onEnd();
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const voice = pickBrowserVoice(role);
+  if (!voice) {
+    onEnd();
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = voice.lang || 'en-US';
+  utterance.rate = 0.96;
+  utterance.pitch = role === 'customer' ? 0.8 : 1.05;
+  utterance.voice = voice;
+  utterance.onend = onEnd;
+  utterance.onerror = onEnd;
+  window.speechSynthesis.speak(utterance);
 }
 
 export function SituationAdventure({
   adventure,
+  clips,
+  clipFolder = 'adv',
   onLeave,
+  onComplete,
+  onDrawAgain,
 }: {
   adventure: Adventure;
+  clips?: Record<string, string>;
+  clipFolder?: 'adv' | 'files';
   onLeave: () => void;
+  onComplete?: (finish: TrainingFinish) => void;
+  onDrawAgain?: () => void;
 }) {
   const [mode, setMode] = useState<AdventureMode | null>(null);
   const [nodeId, setNodeId] = useState(adventure.start);
@@ -67,6 +118,7 @@ export function SituationAdventure({
   const serial = useRef(0);
   const lock = useRef(false);
   const chatRef = useRef<ChatLine[]>([]);
+  const finished = useRef(false);
   chatRef.current = chat;
 
   const node = done ? null : adventureNode(adventure, nodeId);
@@ -79,13 +131,15 @@ export function SituationAdventure({
     serial.current += 1;
     audioRef.current?.pause();
     audioRef.current = null;
+    window.speechSynthesis?.cancel();
     setPaused(false);
   };
 
-  const playKey = (key: string, onEnd?: () => void) => {
+  const playKey = (key: string, text: string, role: VoiceRole, onEnd?: () => void) => {
     const mine = ++serial.current;
     audioRef.current?.pause();
-    const audio = new Audio(clipUrl(key));
+    window.speechSynthesis?.cancel();
+    const audio = new Audio(trainingClipUrl(key, clips, clipFolder));
     audioRef.current = audio;
     setPaused(false);
     let settled = false;
@@ -95,13 +149,26 @@ export function SituationAdventure({
       onEnd?.();
     };
     audio.onended = finish;
-    audio.onerror = finish;
-    void audio.play().catch(finish);
+    audio.onerror = () => {
+      if (serial.current !== mine) return;
+      browserVoice(text, role, finish);
+    };
+    void audio.play().catch(() => {
+      if (serial.current !== mine) return;
+      browserVoice(text, role, finish);
+    });
   };
 
-  useEffect(() => () => {
-    serial.current += 1;
-    audioRef.current?.pause();
+  useEffect(() => {
+    const fill = () => window.speechSynthesis?.getVoices();
+    fill();
+    window.speechSynthesis?.addEventListener('voiceschanged', fill);
+    return () => {
+      window.speechSynthesis?.removeEventListener('voiceschanged', fill);
+      serial.current += 1;
+      audioRef.current?.pause();
+      window.speechSynthesis?.cancel();
+    };
   }, []);
 
   const arrive = (nextId: string, sets: string[]) => {
@@ -126,7 +193,7 @@ export function SituationAdventure({
     setTranscript(false);
     setSeconds(20);
     setChat((current) => [...current, { who: 'them', name: adventure.character.name, text: next.text, audioKey: next.audioKey }]);
-    playKey(next.audioKey, () => {
+    playKey(next.audioKey, next.text, 'helen', () => {
       lock.current = false;
       setBusy(false);
     });
@@ -145,7 +212,7 @@ export function SituationAdventure({
       review: option.review,
     }]);
     setChat((current) => [...current, { who: 'you', name: 'You', text: option.text, audioKey: option.audioKey }]);
-    playKey(option.audioKey, () => arrive(option.next, option.sets ?? []));
+    playKey(option.audioKey, option.text, 'customer', () => arrive(option.next, option.sets ?? []));
   };
 
   const start = (nextMode: AdventureMode) => {
@@ -168,7 +235,7 @@ export function SituationAdventure({
     setChat([{ who: 'them', name: adventure.character.name, text: first.text, audioKey: first.audioKey }]);
     lock.current = true;
     setBusy(true);
-    playKey(first.audioKey, () => {
+    playKey(first.audioKey, first.text, 'helen', () => {
       lock.current = false;
       setBusy(false);
     });
@@ -189,6 +256,19 @@ export function SituationAdventure({
     return () => window.clearInterval(timer);
   }, [mode, node?.id, busy, done]);
 
+  useEffect(() => {
+    if (!outcome || finished.current) return;
+    finished.current = true;
+    const score = trainingScore(turns);
+    onComplete?.({
+      endingId: outcome.id,
+      percent: score.percent,
+      quizScore: score.quizScore,
+      quizTotal: Math.max(1, score.quizTotal),
+      missionAchieved: outcome.kind === 'accomplished',
+    });
+  }, [outcome, onComplete, turns]);
+
   const togglePause = () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -207,7 +287,7 @@ export function SituationAdventure({
     setReplays((count) => count + 1);
     lock.current = true;
     setBusy(true);
-    playKey(node.audioKey, () => {
+    playKey(node.audioKey, node.text, 'helen', () => {
       lock.current = false;
       setBusy(false);
     });
@@ -225,7 +305,7 @@ export function SituationAdventure({
         return;
       }
       index += 1;
-      playKey(line.audioKey, step);
+      playKey(line.audioKey, line.text, line.who === 'you' ? 'customer' : 'helen', step);
     };
     step();
   };
@@ -352,6 +432,10 @@ export function SituationAdventure({
           <a className="block border-2 border-slate-900 bg-white py-2 text-center font-bold" href={`https://wa.me/?text=${encodeURIComponent(`${shareText} https://dailyenglishtest.es/situations`)}`}>WhatsApp</a>
           <a className="block border-2 border-slate-900 bg-white py-2 text-center font-bold" href={`mailto:?subject=${encodeURIComponent(adventure.title)}&body=${encodeURIComponent(`${shareText}\nhttps://dailyenglishtest.es/situations`)}`}>Email</a>
         </div>
+        {onDrawAgain && (
+          <button type="button" onClick={onDrawAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Draw another from this category</button>
+        )}
+        <button type="button" onClick={onLeave} className="mt-2 w-full border-2 border-slate-900 bg-white py-2 font-bold">All situations</button>
       </div>
     );
   }

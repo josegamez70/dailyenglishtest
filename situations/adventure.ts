@@ -50,7 +50,7 @@ export type AdventureObjective = {
 
 export type Adventure = {
   id: string;
-  situationId: 'hospital' | 'airport';
+  situationId: string;
   level: SituationLevel;
   title: string;
   briefing: string;
