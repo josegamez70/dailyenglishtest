@@ -77,6 +77,7 @@ import { SiteFooter, legalPageFromPath } from './components/LegalPages';
 import { AuthLoading, Landing, focusSignIn } from './components/Landing';
 import { DailyChallengeGuestLanding } from './components/GuestLandings';
 import { UsernameGate } from './components/UsernameGate';
+import { LevelGate } from './components/LevelGate';
 import { ExpiredPilotNotice, PilotAdminPage, PilotRedeemPage } from './components/PilotPages';
 import Configurator from './components/Configurator';
 import { DefinedText, DictionaryPopup } from './components/DefinedText';
@@ -2623,6 +2624,18 @@ const App: React.FC = () => {
   if (!account.profileLoaded) return <AuthLoading />;
   if (!account.handle) {
     return <UsernameGate onSaved={(handle) => { account.setHandle(handle); void account.refreshProfile(undefined, true); }} />;
+  }
+  if (!account.levelChosen) {
+    return (
+      <LevelGate
+        onSaved={(level) => {
+          account.setLevelChosen(true);
+          account.setDefaultLevel(level);
+          setConfig((current) => ({ ...current, level: cefrToLessonLevel(level) }));
+          void account.refreshProfile(undefined, true);
+        }}
+      />
+    );
   }
   const publicName = account.handle;
 
