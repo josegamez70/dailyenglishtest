@@ -585,10 +585,14 @@ export type TaskEmailInput = {
 /** Approved Daily Challenge line in the pack reminder. Keep this wording. */
 const DAILY_CHALLENGE_REMINDER = "Today's Daily Challenge is also open. Choose B1, B2, or C1. It has one reading, one listening, and one grammar part. You get one scored attempt. It renews at midnight in Madrid. The clock starts when you choose the level and does not reset if you refresh. Your percent, and a shorter time when percents tie, go on the scoreboard.";
 
-/** HTML and plain text for the pack reminder. The links open the packs, the Daily Challenge, and the way to turn reminders off. */
+/** Settings live on Tasks. Task packs only lists the generated packs. */
+const TASK_PACKS_SETTINGS_NOTE = 'You can change your Task packs settings anytime on the Tasks page, such as your level, number of packs, topics, reading and listening formats, or email frequency.';
+
+/** HTML and plain text for the pack reminder. The links open the packs, the Tasks settings, the Daily Challenge, and the way to turn reminders off. */
 export function taskReminderMessage(input: TaskEmailInput): { subject: string; html: string; text: string } {
   const base = input.baseUrl.replace(/\/+$/, '');
   const openUrl = `${base}/task-packs`;
+  const settingsUrl = `${base}/tasks`;
   const challengeUrl = `${base}/daily-challenge`;
   const offUrl = `${base}/api/tasks-unsubscribe?token=${encodeURIComponent(input.token)}`;
   const when = input.frequency === 'weekly' ? 'this week' : 'today';
@@ -603,9 +607,11 @@ export function taskReminderMessage(input: TaskEmailInput): { subject: string; h
     : `Your ${count} packs for ${when} are waiting. Each pack has one reading exercise, one listening exercise, and one grammar exercise.`) + vocabLine;
   const subject = 'Your English tasks are ready';
   const button = 'display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:8px;';
+  const settingsNoteHtml = TASK_PACKS_SETTINGS_NOTE.replace('the Tasks page', `the <a href="${settingsUrl}">Tasks page</a>`);
   const text = [
     `Your English tasks for ${when} are ready.`,
     summary,
+    `${TASK_PACKS_SETTINGS_NOTE} ${settingsUrl}`,
     `Open Task packs: ${openUrl}`,
     DAILY_CHALLENGE_REMINDER,
     `Open Daily Challenge: ${challengeUrl}`,
@@ -619,7 +625,8 @@ export function taskReminderMessage(input: TaskEmailInput): { subject: string; h
     <p style="margin:0;font-size:20px;font-weight:700;">Daily English Test</p>
     <h1 style="margin:16px 0 8px;font-size:24px;">Your tasks are ready</h1>
     <p style="margin:0 0 12px;font-size:16px;line-height:1.5;">${summary}</p>
-    <p style="margin:20px 0;"><a href="${openUrl}" style="${button}">Open Task packs</a></p>
+    <p style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#475569;">${settingsNoteHtml}</p>
+    <p style="margin:16px 0 20px;"><a href="${openUrl}" style="${button}">Open Task packs</a></p>
     <p style="margin:0 0 12px;font-size:16px;line-height:1.5;">${DAILY_CHALLENGE_REMINDER}</p>
     <p style="margin:20px 0;"><a href="${challengeUrl}" style="${button}">Open Daily Challenge</a></p>
     <p style="margin:0;font-size:14px;line-height:1.5;color:#334155;">If you do not want these emails, <a href="${offUrl}">turn tasks off</a>. You can turn them on again from the Tasks page after you sign in.</p>
