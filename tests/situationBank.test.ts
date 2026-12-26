@@ -18,6 +18,8 @@ test('every catalog scenario converts into a playable Training visit', () => {
   const adventure = scenarioToTraining(BANK_B1);
   assert.equal(adventure.id, 'bank-b1');
   assert.equal(adventure.objectives[0]?.main, true);
+  assert.equal(adventure.objectives.length, 3);
+  assert.equal(adventure.briefing, BANK_B1.mission);
   assert.equal(adventure.nodes.length, BANK_B1.nodes.length);
   assert.equal(adventure.nodes[0]?.options[0]?.audioKey, `${BANK_B1.nodes[0].audioKey}-opt1`);
   assert.equal(adventure.outcomes.some((item) => item.kind === 'accomplished'), true);

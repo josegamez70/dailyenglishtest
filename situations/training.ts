@@ -53,7 +53,11 @@ export function scenarioToTraining(scenario: SituationScenario): Adventure {
       portraitCredit: scenario.character.portraitCredit,
     },
     scene: scenario.scene,
-    objectives: [{ id: 'mission', text: scenario.mission, main: true }],
+    objectives: [
+      { id: 'mission', text: scenario.mission, main: true },
+      { id: 'clear', text: 'Give a clear, polite reply.', main: false },
+      { id: 'close', text: 'Finish the visit.', main: false },
+    ],
     start: scenario.start,
     nodes: scenario.nodes.map((node) => ({
       id: node.id,
@@ -67,7 +71,10 @@ export function scenarioToTraining(scenario: SituationScenario): Adventure {
         quality: QUALITY[option.quality],
         next: option.next,
         review: option.explanation,
-        sets: option.quality === 'correct' ? ['mission'] : [],
+        sets: [
+          ...(option.quality === 'correct' ? ['mission', 'clear'] : option.quality === 'partial' ? ['clear'] : []),
+          ...(scenario.endings.some((ending) => ending.id === option.next && ending.missionAchieved) ? ['close'] : []),
+        ],
       })),
     })),
     outcomes,
