@@ -358,7 +358,7 @@ const EN_FAQ: readonly HelpFaq[] = [
       },
       {
         type: 'p',
-        text: 'Task packs lists each pack. Open a pack to start its exercises. A pack does not use a lesson. Opening a pack does not use another one. Only 5 task packs are kept. A reminder email can arrive when a pack is ready. That email has a link to turn tasks off.',
+        text: 'Task packs lists each pack. Open a pack to start its exercises. A pack does not use a lesson. Opening a pack does not use another one. Only 5 task packs are kept. A new account starts with the daily email on. A reminder email can arrive when a pack is ready. That email also reminds you about the Daily Challenge. The email has a link to turn tasks off. Turning them off stays off until you turn them on again.',
       },
     ],
   },
@@ -374,7 +374,7 @@ const EN_FAQ: readonly HelpFaq[] = [
         type: 'ul',
         items: [
           'Difficulty for reading and listening: B1, B2, or C1.',
-          'A new account starts at B1. A saved A1 or A2 level is treated as B1. C2 is treated as C1.',
+          'A new account chooses B1, B2, or C1 after the username. Daily Task packs then start on, with 1 pack, shuffled topics, reading text, and a listening dialogue. A saved A1 or A2 level is treated as B1. C2 is treated as C1. A blank level is treated as B2.',
           'Story length: 60, 100, or 140 words. Questions: 5, 8, or 10.',
           'Topics include Daily Life, School / College, Travel, and Any topic, which picks one at random.',
           'Listening plays the lesson. On a finished test it is tagged Audio. Tap a word in a text to see a meaning.',
@@ -622,7 +622,7 @@ const ES_FAQ: readonly HelpFaq[] = [
       },
       {
         type: 'p',
-        text: '«Task packs» muestra cada paquete. Abre un paquete para empezar sus ejercicios. Un paquete no gasta una lección. Abrir un paquete no gasta otra. Solo se conservan 5 paquetes de tareas. Puede llegar un correo cuando hay un paquete nuevo. Ese correo tiene un enlace para apagar las tareas.',
+        text: '«Task packs» muestra cada paquete. Abre un paquete para empezar sus ejercicios. Un paquete no gasta una lección. Abrir un paquete no gasta otra. Solo se conservan 5 paquetes de tareas. Una cuenta nueva empieza con el correo diario activado. Puede llegar un correo cuando hay un paquete nuevo. Ese correo también recuerda el Daily Challenge. El correo tiene un enlace para apagar las tareas. Si las apagas, siguen apagadas hasta que las vuelvas a activar.',
       },
     ],
   },
@@ -638,7 +638,7 @@ const ES_FAQ: readonly HelpFaq[] = [
         type: 'ul',
         items: [
           'Dificultad de lectura y de listening: B1, B2 o C1.',
-          'Una cuenta nueva empieza en B1. Un nivel guardado A1 o A2 se trata como B1. C2 se trata como C1.',
+          'Una cuenta nueva elige B1, B2 o C1 después del nombre de usuario. Entonces se activan los paquetes diarios: 1 paquete, temas al azar, lectura en texto y listening en diálogo. Un nivel guardado A1 o A2 se trata como B1. C2 se trata como C1. Un nivel vacío se trata como B2.',
           'Longitud del relato: 60, 100 o 140 palabras. Preguntas: 5, 8 o 10.',
           'Los temas incluyen «Daily Life», «School / College», «Travel» y «Any topic» (Cualquier tema), que elige uno al azar.',
           '«Listening» reproduce la lección. En un test terminado se etiqueta «Audio». Toca una palabra de un texto para ver su significado.',

@@ -56,6 +56,42 @@ export const DEFAULT_TASK_SETTINGS: TaskSettings = {
   vocabularyMode: '',
 };
 
+/** Saved B1, B2, or C1. A blank or unknown value becomes B2. */
+export function registrationCefr(level: string | null | undefined): TaskGrammarLevel {
+  const key = String(level ?? '').trim().toUpperCase();
+  if (key === 'B1' || key === 'A1' || key === 'A2' || key === 'BEGINNER') return 'B1';
+  if (key === 'C1' || key === 'C2' || key === 'ADVANCED') return 'C1';
+  if (key === 'B2' || key === 'INTERMEDIATE') return 'B2';
+  return 'B2';
+}
+
+/**
+ * Default daily Task packs email for a first registration or a backfill.
+ * Daily, 1 pack, shuffled topics and grammar exercise, reading text, listening dialogue.
+ */
+export function defaultDailyTaskSettings(
+  level: string | null | undefined,
+  random: () => number = Math.random,
+): TaskSettings {
+  const cefr = registrationCefr(level);
+  const next: TaskSettings = {
+    ...DEFAULT_TASK_SETTINGS,
+    enabled: true,
+    emailReminders: true,
+    frequency: 'daily',
+    packsPerDay: 1,
+    level: taskLevelFrom(cefr),
+    grammarLevel: cefr,
+    readingFormat: 'text',
+    listeningFormat: 'dialogue',
+    topic: 'daily life',
+    listeningTopic: 'daily life',
+    grammarExercise: 'blanks',
+    vocabularyMode: '',
+  };
+  return { ...next, ...shuffleTaskChoices(next, random) };
+}
+
 export type TaskStep =
   | 'reading-story'
   | 'reading-quiz'

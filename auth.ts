@@ -65,6 +65,7 @@ export function useAccount() {
   const [speed, setSpeed] = useState(1);
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
+  const [levelChosen, setLevelChosen] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [academyRole, setAcademyRole] = useState<'owner' | 'student' | null>(null);
   const [academyName, setAcademyName] = useState<string | null>(null);
@@ -81,6 +82,8 @@ export function useAccount() {
     if (nextSpeed === 0.75 || nextSpeed === 1 || nextSpeed === 1.25) setSpeed(nextSpeed);
     if (data.display_name != null) setDisplayName(String(data.display_name).slice(0, 40));
     if ('handle' in data) setHandle(profileHandle(String(data.handle ?? '')));
+    if ('level_chosen' in data) setLevelChosen(data.level_chosen === true);
+    else setLevelChosen(true);
   };
 
   const applyMembership = (data: unknown) => {
@@ -104,13 +107,32 @@ export function useAccount() {
     const request = ++profileRequest.current;
     const full = await supabase
       .from('profiles')
-      .select('plan, lessons_used, theme, default_level, voice, speed, display_name, handle')
+      .select('plan, lessons_used, theme, default_level, voice, speed, display_name, handle, level_chosen')
       .eq('id', profileId)
       .maybeSingle();
     if (request !== profileRequest.current) return;
-    const missingHandle = Boolean(full.error && `${full.error.code ?? ''} ${full.error.message ?? ''}`.toLowerCase().includes('handle'));
+    const errorText = `${full.error?.code ?? ''} ${full.error?.message ?? ''}`.toLowerCase();
+    const missingLevelChosen = Boolean(full.error && errorText.includes('level_chosen'));
+    const missingHandle = Boolean(full.error && errorText.includes('handle'));
     if (!full.error && full.data) {
       applyProfile(full.data as Record<string, unknown>);
+    } else if (missingLevelChosen) {
+      const withoutLevel = await supabase
+        .from('profiles')
+        .select('plan, lessons_used, theme, default_level, voice, speed, display_name, handle')
+        .eq('id', profileId)
+        .maybeSingle();
+      if (request !== profileRequest.current) return;
+      if (!withoutLevel.error && withoutLevel.data) applyProfile(withoutLevel.data as Record<string, unknown>);
+      else {
+        const named = await supabase
+          .from('profiles')
+          .select('plan, lessons_used, theme, default_level, voice, speed, display_name')
+          .eq('id', profileId)
+          .maybeSingle();
+        if (request !== profileRequest.current) return;
+        if (!named.error && named.data) applyProfile(named.data as Record<string, unknown>);
+      }
     } else if (missingHandle) {
       const named = await supabase
         .from('profiles')
@@ -170,6 +192,7 @@ export function useAccount() {
         setAcademyName(null);
         setAcademyChecked(false);
         setHandle('');
+        setLevelChosen(true);
         setProfileLoaded(true);
       }
     });
@@ -197,6 +220,9 @@ export function useAccount() {
     displayName,
     handle,
     setHandle,
+    levelChosen,
+    setLevelChosen,
+    setDefaultLevel,
     profileLoaded,
     academyRole,
     academyName,
