@@ -215,8 +215,9 @@ test('examples keep every catalog card, with the playable three first', () => {
     assert.equal(scenarioFor(id, 'B1'), null);
   }
   const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
-  assert.match(page, /exampleCards\(\)/);
-  assert.match(page, /Coming soon/);
+  assert.match(page, /SITUATION_CARDS/);
+  assert.match(page, /categoryCards/);
+  assert.equal(page.includes('Coming soon'), false);
   assert.deepEqual(dailyPlaceCards().map((card) => card.id), [
     'travel', 'doctor', 'hospital', 'hotel', 'pharmacy', 'interview', 'car', 'university', 'shopping',
   ]);
@@ -252,7 +253,9 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(api, /ensureDailySituation/);
   assert.match(page, /Today's situation/);
   assert.match(page, /Examples/);
-  assert.match(page, /<BackButton /);
+  assert.match(page, /Training/);
+  const player = readFileSync(new URL('../components/SituationAdventure.tsx', import.meta.url), 'utf8');
+  assert.match(player, /<BackButton /);
   assert.match(sql, /create table if not exists public\.daily_situations/);
   assert.match(sql, /create table if not exists public\.daily_situation_attempts/);
   assert.match(sql, /daily-situations/);
@@ -330,8 +333,10 @@ test('an older stored daily situation without audio keys or gender is still play
   const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
   const client = readFileSync(new URL('../dailySituationClient.ts', import.meta.url), 'utf8');
   assert.match(page, /loadArchivedDailyExamples/);
-  assert.match(page, /Past daily situations/);
-  assert.match(page, /playKind === 'daily'/);
+  assert.match(page, /mergeSituationBank/);
+  assert.match(page, /session.source === 'daily'/);
+  assert.equal(page.includes('situation-option-group'), false);
+  assert.match(page, /Past daily situations join/);
   assert.equal(page.includes("scenario.situationId === 'daily' && turns.length > 0"), false);
   assert.match(api, /action === 'archive'/);
   assert.match(api, /listArchivedDailySituations/);

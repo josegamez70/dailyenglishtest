@@ -408,6 +408,113 @@ html[data-theme="retro95"] .adventure-you {
   background: #ffffcc;
   color: #000;
 }
+.situation-daily {
+  margin-top: 1rem;
+}
+.situation-shelf {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+@media (min-width: 640px) {
+  .situation-shelf {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 900px) {
+  .situation-shelf {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+.situation-sleeve {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 7.5rem;
+  text-align: left;
+  border: 2px solid #172033;
+  border-radius: 0.4rem;
+  background: #f8fafc;
+  color: #172033;
+  overflow: hidden;
+  padding: 0;
+}
+.situation-sleeve:disabled {
+  opacity: 0.62;
+}
+.situation-sleeve-featured {
+  margin-top: 0.7rem;
+}
+.situation-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0f172a;
+}
+.situation-cover-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.situation-cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end start;
+  padding: 0.8rem;
+  background: #1e293b;
+  color: #f8fafc;
+  font-weight: 800;
+}
+.situation-cover-title {
+  position: absolute;
+  left: 0.7rem;
+  right: 0.55rem;
+  bottom: 0.5rem;
+  z-index: 2;
+  color: #f8fafc;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, 0.8);
+}
+.situation-sleeve-body {
+  display: block;
+  padding: 0.7rem 0.75rem 0.75rem;
+  min-width: 0;
+}
+.situation-badge-pill {
+  display: inline-flex;
+  margin-top: 0.4rem;
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: #172033;
+  color: #fff;
+}
+html.editorial-dark .situation-sleeve,
+html.dark .situation-sleeve {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #cbd5e1;
+}
+html.editorial-dark .situation-badge-pill,
+html.dark .situation-badge-pill {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+html[data-theme="retro95"] .situation-sleeve {
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+}
 @media (prefers-reduced-motion: reduce) {
   .situation-wave.is-on span,
   .situation-turn {

@@ -17,19 +17,22 @@ test('hospital and airport adventures are complete conversations', () => {
   assert.equal(characters > 0, true);
 });
 
-test('the adventure player is only wired for hospital and airport', () => {
+test('the adventure player is the Training format for every situation', () => {
   const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   const player = readFileSync(new URL('../components/SituationAdventure.tsx', import.meta.url), 'utf8');
-  assert.match(page, /adventureFor/);
+  assert.match(page, /adventureById/);
   assert.match(page, /SituationAdventure/);
   assert.match(page, /completeDailySituation/);
-  assert.equal(player.includes('speechSynthesis'), false);
-  assert.match(player, /TRAINING/);
-  assert.match(player, /CHALLENGE/);
-  assert.match(player, /EXPERT/);
+  assert.match(page, /scenarioToTraining/);
+  assert.equal(player.includes('speechSynthesis'), true);
+  assert.match(player, /Training/);
+  assert.equal(player.includes('CHALLENGE'), false);
+  assert.equal(player.includes('EXPERT'), false);
+  assert.equal(player.includes('TRAINING'), false);
   assert.match(player, /most natural/);
   assert.match(player, /Replay the conversation/);
   assert.match(player, /adventure-chip/);
+  assert.match(player, /Draw another from this category/);
   const css = readFileSync(new URL('../situationsPrototype.css', import.meta.url), 'utf8');
   assert.match(css, /\.adventure-chip \{[^}]*color:\s*#0f172a/);
   assert.match(css, /html\.editorial-dark \.adventure-chip,[\s\S]*?background:\s*#1a2438/);

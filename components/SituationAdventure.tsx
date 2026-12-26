@@ -6,9 +6,9 @@ import {
   adventureNode,
   adventureOutcome,
   type Adventure,
-  type AdventureMode,
   type AdventureOption,
 } from '../situations/adventure';
+import { trainingClipUrl, trainingScore } from '../situations/training';
 
 type TalkTurn = {
   nodeId: string;
@@ -25,24 +25,67 @@ type ChatLine = {
   audioKey: string;
 };
 
-const MODES: { id: AdventureMode; label: string; note: string }[] = [
-  { id: 'training', label: 'TRAINING', note: 'Transcript, hints, and dictionary. Replay as often as you like.' },
-  { id: 'challenge', label: 'CHALLENGE', note: 'Listen first. The transcript stays hidden until you ask for it.' },
-  { id: 'expert', label: 'EXPERT', note: 'No hints. Two replays. Twenty seconds to choose.' },
-];
+export type TrainingFinish = {
+  endingId: string;
+  percent: number;
+  quizScore: number;
+  quizTotal: number;
+  missionAchieved: boolean;
+};
 
-function clipUrl(key: string): string {
-  return `/situations/audio/adv/${key}.mp3`;
+type VoiceRole = 'helen' | 'customer';
+
+function pickBrowserVoice(role: VoiceRole): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const english = voices.filter((item) => item.lang.toLowerCase().startsWith('en'));
+  const female = /female|ava|aria|jenny|zira|susan|samantha|victoria|karen|moira|libby/i;
+  const male = /male|andrew|brian|daniel|david|guy|james|matthew|alex|fred|ryan|eric|tony/i;
+  if (role === 'customer') {
+    return english.find((item) => male.test(item.name) && !female.test(item.name))
+      ?? english.find((item) => !female.test(item.name))
+      ?? english[0];
+  }
+  return english.find((item) => female.test(item.name))
+    ?? english.find((item) => item.lang.toLowerCase().startsWith('en-us'))
+    ?? english[0];
+}
+
+function browserVoice(text: string, role: VoiceRole, onEnd: () => void) {
+  if (typeof window === 'undefined' || !window.speechSynthesis) {
+    onEnd();
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const voice = pickBrowserVoice(role);
+  if (!voice) {
+    onEnd();
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = voice.lang || 'en-US';
+  utterance.rate = 0.96;
+  utterance.pitch = role === 'customer' ? 0.8 : 1.05;
+  utterance.voice = voice;
+  utterance.onend = onEnd;
+  utterance.onerror = onEnd;
+  window.speechSynthesis.speak(utterance);
 }
 
 export function SituationAdventure({
   adventure,
+  clips,
+  clipFolder = 'adv',
   onLeave,
+  onComplete,
+  onDrawAgain,
 }: {
   adventure: Adventure;
+  clips?: Record<string, string>;
+  clipFolder?: 'adv' | 'files';
   onLeave: () => void;
+  onComplete?: (finish: TrainingFinish) => void;
+  onDrawAgain?: () => void;
 }) {
-  const [mode, setMode] = useState<AdventureMode | null>(null);
   const [nodeId, setNodeId] = useState(adventure.start);
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [turns, setTurns] = useState<TalkTurn[]>([]);
@@ -52,13 +95,9 @@ export function SituationAdventure({
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [transcript, setTranscript] = useState(false);
-  const [transcriptUsed, setTranscriptUsed] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [replays, setReplays] = useState(0);
-  const [timeouts, setTimeouts] = useState(0);
-  const [seconds, setSeconds] = useState(20);
   const [savedWords, setSavedWords] = useState<string[]>([]);
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [listenPick, setListenPick] = useState<string | null>(null);
@@ -67,25 +106,27 @@ export function SituationAdventure({
   const serial = useRef(0);
   const lock = useRef(false);
   const chatRef = useRef<ChatLine[]>([]);
+  const started = useRef(false);
+  const finished = useRef(false);
   chatRef.current = chat;
 
   const node = done ? null : adventureNode(adventure, nodeId);
   const outcome = done ? adventureOutcome(adventure, done) : null;
-  const showText = mode === 'training' || transcript;
-  const replayLimit = mode === 'expert' ? 2 : null;
   const openObjective = adventure.objectives.find((item) => !objectives.includes(item.id));
 
   const stop = () => {
     serial.current += 1;
     audioRef.current?.pause();
     audioRef.current = null;
+    window.speechSynthesis?.cancel();
     setPaused(false);
   };
 
-  const playKey = (key: string, onEnd?: () => void) => {
+  const playKey = (key: string, text: string, role: VoiceRole, onEnd?: () => void) => {
     const mine = ++serial.current;
     audioRef.current?.pause();
-    const audio = new Audio(clipUrl(key));
+    window.speechSynthesis?.cancel();
+    const audio = new Audio(trainingClipUrl(key, clips, clipFolder));
     audioRef.current = audio;
     setPaused(false);
     let settled = false;
@@ -95,13 +136,26 @@ export function SituationAdventure({
       onEnd?.();
     };
     audio.onended = finish;
-    audio.onerror = finish;
-    void audio.play().catch(finish);
+    audio.onerror = () => {
+      if (serial.current !== mine) return;
+      browserVoice(text, role, finish);
+    };
+    void audio.play().catch(() => {
+      if (serial.current !== mine) return;
+      browserVoice(text, role, finish);
+    });
   };
 
-  useEffect(() => () => {
-    serial.current += 1;
-    audioRef.current?.pause();
+  useEffect(() => {
+    const fill = () => window.speechSynthesis?.getVoices();
+    fill();
+    window.speechSynthesis?.addEventListener('voiceschanged', fill);
+    return () => {
+      window.speechSynthesis?.removeEventListener('voiceschanged', fill);
+      serial.current += 1;
+      audioRef.current?.pause();
+      window.speechSynthesis?.cancel();
+    };
   }, []);
 
   const arrive = (nextId: string, sets: string[]) => {
@@ -111,7 +165,6 @@ export function SituationAdventure({
       setDone(nextOutcome.id);
       lock.current = false;
       setBusy(false);
-      setSeconds(20);
       return;
     }
     const next = adventureNode(adventure, nextId);
@@ -123,19 +176,16 @@ export function SituationAdventure({
     setNodeId(next.id);
     setHeard((current) => (current.includes(next.id) ? current : [...current, next.id]));
     setHint(null);
-    setTranscript(false);
-    setSeconds(20);
     setChat((current) => [...current, { who: 'them', name: adventure.character.name, text: next.text, audioKey: next.audioKey }]);
-    playKey(next.audioKey, () => {
+    playKey(next.audioKey, next.text, 'helen', () => {
       lock.current = false;
       setBusy(false);
     });
   };
 
-  const choose = (option: AdventureOption, fromTimer = false) => {
+  const choose = (option: AdventureOption) => {
     if (lock.current || done || !node) return;
     lock.current = true;
-    if (fromTimer) setTimeouts((count) => count + 1);
     setBusy(true);
     setTurns((current) => [...current, {
       nodeId: node.id,
@@ -145,49 +195,38 @@ export function SituationAdventure({
       review: option.review,
     }]);
     setChat((current) => [...current, { who: 'you', name: 'You', text: option.text, audioKey: option.audioKey }]);
-    playKey(option.audioKey, () => arrive(option.next, option.sets ?? []));
-  };
-
-  const start = (nextMode: AdventureMode) => {
-    const first = adventureNode(adventure, adventure.start);
-    if (!first) return;
-    setMode(nextMode);
-    setNodeId(first.id);
-    setDone(null);
-    setTurns([]);
-    setObjectives([]);
-    setHeard([first.id]);
-    setHintsUsed(0);
-    setReplays(0);
-    setTimeouts(0);
-    setTranscript(false);
-    setTranscriptUsed(false);
-    setHint(null);
-    setListenPick(null);
-    setSeconds(20);
-    setChat([{ who: 'them', name: adventure.character.name, text: first.text, audioKey: first.audioKey }]);
-    lock.current = true;
-    setBusy(true);
-    playKey(first.audioKey, () => {
-      lock.current = false;
-      setBusy(false);
-    });
+    playKey(option.audioKey, option.text, 'customer', () => arrive(option.next, option.sets ?? []));
   };
 
   useEffect(() => {
-    if (mode !== 'expert' || !node || busy || done) return undefined;
-    let left = 20;
-    setSeconds(20);
-    const timer = window.setInterval(() => {
-      left -= 1;
-      setSeconds(left);
-      if (left > 0) return;
-      window.clearInterval(timer);
-      const option = node.options.find((item) => item.id === node.timeoutOption);
-      if (option) choose(option, true);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [mode, node?.id, busy, done]);
+    if (started.current) return;
+    const first = adventureNode(adventure, adventure.start);
+    if (!first) return;
+    started.current = true;
+    setHeard([first.id]);
+    setChat([{ who: 'them', name: adventure.character.name, text: first.text, audioKey: first.audioKey }]);
+    lock.current = true;
+    setBusy(true);
+    playKey(first.audioKey, first.text, 'helen', () => {
+      lock.current = false;
+      setBusy(false);
+    });
+    // Start Training as soon as the visit opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adventure.id]);
+
+  useEffect(() => {
+    if (!outcome || finished.current) return;
+    finished.current = true;
+    const score = trainingScore(turns);
+    onComplete?.({
+      endingId: outcome.id,
+      percent: score.percent,
+      quizScore: score.quizScore,
+      quizTotal: Math.max(1, score.quizTotal),
+      missionAchieved: outcome.kind === 'accomplished',
+    });
+  }, [outcome, onComplete, turns]);
 
   const togglePause = () => {
     const audio = audioRef.current;
@@ -203,11 +242,10 @@ export function SituationAdventure({
 
   const replayCurrent = () => {
     if (!node || lock.current) return;
-    if (replayLimit !== null && replays >= replayLimit) return;
     setReplays((count) => count + 1);
     lock.current = true;
     setBusy(true);
-    playKey(node.audioKey, () => {
+    playKey(node.audioKey, node.text, 'helen', () => {
       lock.current = false;
       setBusy(false);
     });
@@ -225,7 +263,7 @@ export function SituationAdventure({
         return;
       }
       index += 1;
-      playKey(line.audioKey, step);
+      playKey(line.audioKey, line.text, line.who === 'you' ? 'customer' : 'helen', step);
     };
     step();
   };
@@ -246,38 +284,17 @@ export function SituationAdventure({
   };
 
   const shareText = outcome
-    ? `${adventure.title} (${adventure.level}, ${mode}): ${outcome.title}. ${turns.filter((turn) => turn.quality === 'optimal').length} of ${turns.length} replies were the most natural.`
+    ? `${adventure.title} (${adventure.level}, Training): ${outcome.title}. ${turns.filter((turn) => turn.quality === 'optimal').length} of ${turns.length} replies were the most natural.`
     : '';
 
-  if (!mode || (!node && !outcome)) {
-    return (
-      <div className="adventure">
-        <BackButton onClick={onLeave} />
-        <p className="mt-2 text-sm font-bold">{adventure.level} · {adventure.character.name}, {adventure.character.role}</p>
-        <h1 className="text-xl font-bold">{adventure.title}</h1>
-        <p className="mt-2">{adventure.briefing}</p>
-        <ul className="mt-3 list-disc pl-5 text-sm">
-          {adventure.objectives.map((item) => <li key={item.id}>{item.main ? 'Main goal: ' : ''}{item.text}</li>)}
-        </ul>
-        <div className="mt-3 flex flex-col gap-2">
-          {MODES.map((item) => (
-            <button key={item.id} type="button" onClick={() => start(item.id)} className="border-2 border-slate-900 bg-white px-3 py-2 text-left">
-              <span className="block font-bold">{item.label}</span>
-              <span className="block text-sm">{item.note}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (outcome && mode) {
+  if (outcome) {
     const natural = turns.filter((turn) => turn.quality === 'optimal').length;
     const listening = heard.map((id) => adventureNode(adventure, id)?.listening).find(Boolean) ?? null;
     const listenCorrect = Boolean(listening && listenPick === listening.answer);
     return (
       <div className="adventure">
         <BackButton onClick={onLeave} />
+        <p className="mt-2 text-sm font-bold">{adventure.level} · Training</p>
         <h1 className="mt-2 text-xl font-bold">{outcome.title}</h1>
         <p className="mt-2">{outcome.summary}</p>
         <p className="mt-3 text-lg font-bold">{natural} of {turns.length} replies were the most natural</p>
@@ -303,7 +320,7 @@ export function SituationAdventure({
             })}
           </ol>
         )}
-        <p className="mt-3 text-sm">Aids: {hintsUsed} hint{hintsUsed === 1 ? '' : 's'}, {mode === 'training' ? 'transcript on' : transcriptUsed ? 'transcript opened' : 'transcript left hidden'}, {replays} replay{replays === 1 ? '' : 's'}, {timeouts} timed answer{timeouts === 1 ? '' : 's'}.</p>
+        <p className="mt-3 text-sm">Aids: {hintsUsed} hint{hintsUsed === 1 ? '' : 's'}, transcript on, {replays} replay{replays === 1 ? '' : 's'}.</p>
         {listening && (
           <div className="mt-3">
             <h2 className="font-bold">Listening</h2>
@@ -352,17 +369,21 @@ export function SituationAdventure({
           <a className="block border-2 border-slate-900 bg-white py-2 text-center font-bold" href={`https://wa.me/?text=${encodeURIComponent(`${shareText} https://dailyenglishtest.es/situations`)}`}>WhatsApp</a>
           <a className="block border-2 border-slate-900 bg-white py-2 text-center font-bold" href={`mailto:?subject=${encodeURIComponent(adventure.title)}&body=${encodeURIComponent(`${shareText}\nhttps://dailyenglishtest.es/situations`)}`}>Email</a>
         </div>
+        {onDrawAgain && (
+          <button type="button" onClick={onDrawAgain} className="mt-3 w-full bg-blue-800 py-2 font-bold text-white">Draw another from this category</button>
+        )}
+        <button type="button" onClick={onLeave} className="mt-2 w-full border-2 border-slate-900 bg-white py-2 font-bold">All situations</button>
       </div>
     );
   }
 
-  if (!node || !mode) return null;
+  if (!node) return null;
   const themCount = chat.filter((line) => line.who === 'them').length;
 
   return (
     <div className="adventure">
       <BackButton onClick={() => { stop(); onLeave(); }} />
-      <p className="mt-2 text-sm font-bold">{adventure.level} · {MODES.find((item) => item.id === mode)?.label} · Turn {themCount}</p>
+      <p className="mt-2 text-sm font-bold">{adventure.level} · Training · Turn {themCount}</p>
       <p className="text-sm">Mission: {adventure.objectives.find((item) => item.main)?.text}</p>
       <div className="mt-1 flex flex-wrap gap-1">
         {adventure.objectives.map((item) => (
@@ -377,28 +398,22 @@ export function SituationAdventure({
       </div>
       <p className="mt-1 text-sm font-bold">{adventure.character.name}</p>
       {node.complication && <p className="text-sm">Something has changed: {node.complication}</p>}
-      {showText ? <p className="mt-1"><DefinedText text={node.text} /></p> : <p className="mt-1 text-sm">Transcript hidden. She is speaking.</p>}
+      <p className="mt-1"><DefinedText text={node.text} /></p>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" onClick={togglePause} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">{paused ? 'Resume' : 'Pause'}</button>
-        <button type="button" onClick={replayCurrent} disabled={busy || (replayLimit !== null && replays >= replayLimit)} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold disabled:opacity-50">Replay</button>
-        {mode === 'challenge' && !transcript && (
-          <button type="button" onClick={() => { setTranscript(true); setTranscriptUsed(true); }} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold">Show line</button>
-        )}
-        {mode === 'training' && (
-          <button
-            type="button"
-            onClick={() => {
-              setHintsUsed((count) => count + 1);
-              setHint(openObjective ? `Still open: ${openObjective.text}` : 'The main steps are already covered. Close the visit clearly.');
-            }}
-            className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold"
-          >
-            Hint
-          </button>
-        )}
-        {mode === 'expert' && <span className="adventure-chip">{seconds}s</span>}
+        <button type="button" onClick={replayCurrent} disabled={busy} className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold disabled:opacity-50">Replay</button>
+        <button
+          type="button"
+          onClick={() => {
+            setHintsUsed((count) => count + 1);
+            setHint(openObjective ? `Still open: ${openObjective.text}` : 'The main steps are already covered. Close the visit clearly.');
+          }}
+          className="border-2 border-slate-900 bg-white px-3 py-1 text-sm font-bold"
+        >
+          Hint
+        </button>
       </div>
-      {hint && mode === 'training' && <p className="mt-2 text-sm">{hint}</p>}
+      {hint && <p className="mt-2 text-sm">{hint}</p>}
       <div className="mt-2 flex flex-col gap-2">
         {node.options.map((option) => (
           <button key={option.id} type="button" disabled={busy} onClick={() => choose(option)} className="border-2 border-slate-900 bg-white px-3 py-2 text-left disabled:opacity-60">
