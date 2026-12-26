@@ -611,8 +611,8 @@ export function taskReminderMessage(input: TaskEmailInput): { subject: string; h
   const text = [
     `Your English tasks for ${when} are ready.`,
     summary,
-    `Open Task packs: ${openUrl}`,
     `${TASK_PACKS_SETTINGS_NOTE} ${settingsUrl}`,
+    `Open Task packs: ${openUrl}`,
     DAILY_CHALLENGE_REMINDER,
     `Open Daily Challenge: ${challengeUrl}`,
     `Turn tasks off and stop these emails: ${offUrl}`,
@@ -625,8 +625,8 @@ export function taskReminderMessage(input: TaskEmailInput): { subject: string; h
     <p style="margin:0;font-size:20px;font-weight:700;">Daily English Test</p>
     <h1 style="margin:16px 0 8px;font-size:24px;">Your tasks are ready</h1>
     <p style="margin:0 0 12px;font-size:16px;line-height:1.5;">${summary}</p>
-    <p style="margin:20px 0;"><a href="${openUrl}" style="${button}">Open Task packs</a></p>
-    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;">${settingsNoteHtml}</p>
+    <p style="margin:0 0 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#475569;">${settingsNoteHtml}</p>
+    <p style="margin:16px 0 20px;"><a href="${openUrl}" style="${button}">Open Task packs</a></p>
     <p style="margin:0 0 12px;font-size:16px;line-height:1.5;">${DAILY_CHALLENGE_REMINDER}</p>
     <p style="margin:20px 0;"><a href="${challengeUrl}" style="${button}">Open Daily Challenge</a></p>
     <p style="margin:0;font-size:14px;line-height:1.5;color:#334155;">If you do not want these emails, <a href="${offUrl}">turn tasks off</a>. You can turn them on again from the Tasks page after you sign in.</p>

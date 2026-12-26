@@ -251,8 +251,10 @@ test('the reminder email links to the pack and to turn tasks off', () => {
   assert.match(mail.html, /href="https:\/\/dailyenglishtest\.es\/task-packs"/);
   assert.match(mail.html, /href="https:\/\/dailyenglishtest\.es\/daily-challenge"/);
   assert.match(mail.html, />Open Daily Challenge</);
-  assert.ok(mail.html.indexOf('>Open Task packs<') < mail.html.indexOf('You can change your Task packs settings anytime'));
-  assert.ok(mail.html.indexOf('You can change your Task packs settings anytime') < mail.html.indexOf("Today's Daily Challenge is also open"));
+  assert.ok(mail.html.indexOf('Your pack for today is waiting') < mail.html.indexOf('You can change your Task packs settings anytime'));
+  assert.ok(mail.html.indexOf('You can change your Task packs settings anytime') < mail.html.indexOf('>Open Task packs<'));
+  assert.ok(mail.html.indexOf('>Open Task packs<') < mail.html.indexOf("Today's Daily Challenge is also open"));
+  assert.match(mail.html, /font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#475569;">You can change your Task packs settings anytime/);
   assert.ok(mail.html.indexOf("Today's Daily Challenge is also open") < mail.html.indexOf('>Open Daily Challenge<'));
   assert.ok(mail.html.indexOf('>Open Daily Challenge<') < mail.html.indexOf('turn tasks off'));
   assert.match(mail.html, /You can change your Task packs settings anytime on the <a href="https:\/\/dailyenglishtest\.es\/tasks">Tasks page<\/a>, such as your level, number of packs, topics, reading and listening formats, or email frequency\./);
@@ -264,8 +266,9 @@ test('the reminder email links to the pack and to turn tasks off', () => {
   assert.match(mail.html, /Today's Daily Challenge is also open\. Choose B1, B2, or C1\. It has one reading, one listening, and one grammar part\. You get one scored attempt\. It renews at midnight in Madrid\. The clock starts when you choose the level and does not reset if you refresh\. Your percent, and a shorter time when percents tie, go on the scoreboard\./);
   assert.match(mail.text, /Today's Daily Challenge is also open\. Choose B1, B2, or C1\. It has one reading, one listening, and one grammar part\. You get one scored attempt\. It renews at midnight in Madrid\. The clock starts when you choose the level and does not reset if you refresh\. Your percent, and a shorter time when percents tie, go on the scoreboard\./);
   assert.match(mail.text, /Open Daily Challenge: https:\/\/dailyenglishtest\.es\/daily-challenge/);
-  assert.ok(mail.text.indexOf('Open Task packs:') < mail.text.indexOf('You can change your Task packs settings anytime'));
-  assert.ok(mail.text.indexOf('You can change your Task packs settings anytime') < mail.text.indexOf("Today's Daily Challenge is also open"));
+  assert.ok(mail.text.indexOf('Your pack for today is waiting') < mail.text.indexOf('You can change your Task packs settings anytime'));
+  assert.ok(mail.text.indexOf('You can change your Task packs settings anytime') < mail.text.indexOf('Open Task packs:'));
+  assert.ok(mail.text.indexOf('Open Task packs:') < mail.text.indexOf("Today's Daily Challenge is also open"));
   assert.ok(mail.text.indexOf("Today's Daily Challenge is also open") < mail.text.indexOf('Open Daily Challenge:'));
   assert.ok(mail.text.indexOf('Open Daily Challenge:') < mail.text.toLowerCase().indexOf('turn tasks off'));
   assert.match(mail.html, />Open Task packs</);

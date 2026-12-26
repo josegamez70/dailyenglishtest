@@ -111,7 +111,9 @@ test('the daily Task packs email still reminds the learner about the Daily Chall
   assert.match(mail.html, />Open Daily Challenge</);
   assert.match(mail.text, /Today's Daily Challenge is also open/);
   assert.match(mail.text, /Open Daily Challenge: https:\/\/dailyenglishtest\.es\/daily-challenge/);
+  assert.ok(mail.html.indexOf('You can change your Task packs settings anytime') < mail.html.indexOf('>Open Task packs<'));
   assert.ok(mail.html.indexOf('>Open Task packs<') < mail.html.indexOf("Today's Daily Challenge is also open"));
+  assert.ok(mail.text.indexOf('You can change your Task packs settings anytime') < mail.text.indexOf('Open Task packs:'));
   assert.ok(mail.text.indexOf('Open Task packs:') < mail.text.indexOf("Today's Daily Challenge is also open"));
   assert.match(mail.html, /You can change your Task packs settings anytime on the <a href="https:\/\/dailyenglishtest\.es\/tasks">Tasks page<\/a>/);
   assert.match(mail.text, /You can change your Task packs settings anytime on the Tasks page/);
