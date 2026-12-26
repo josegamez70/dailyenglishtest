@@ -4,19 +4,26 @@
 --
 -- Inspect these counts on production before applying. This file does not print them.
 --   select count(*) from auth.users where email is not null and btrim(email) <> '';
+--   select count(*) from auth.users
+--     where email_confirmed_at is not null
+--       and email is not null and btrim(email) <> ''
+--       and lower(btrim(email)) not like '%@example.com';
 --   select count(*) from public.profiles;
 --   select count(*) from public.profiles where level_chosen is not true;
 --   select default_level, count(*) from public.profiles group by 1 order by 1;
 --   select enabled, email_reminders, count(*) from public.task_settings group by 1, 2;
 --   select count(*) from auth.users u
 --     where u.email is not null and btrim(u.email) <> ''
+--       and u.email_confirmed_at is not null
+--       and lower(btrim(u.email)) not like '%@example.com'
 --       and not exists (select 1 from public.task_settings t where t.user_id = u.id);
 --
 -- Existing profiles are marked as having chosen a level, so signed-in learners are not asked again.
 -- A blank or unknown profile level becomes B2. B1, B2, and C1 stay as they are.
 -- A1 and A2 become B1. C2 becomes C1.
 --
--- Daily email backfill, for every auth user with an email:
+-- Daily email backfill, for every confirmed auth user whose email is not an @example.com test address:
+--   unconfirmed emails and @example.com addresses are skipped
 --   no task_settings row: insert the defaults below, enabled, with email reminders on
 --   enabled row: leave that custom schedule as it is
 --   disabled or unsubscribed row: leave it off
@@ -201,6 +208,8 @@ from auth.users u
 left join public.profiles p on p.id = u.id
 where u.email is not null
   and btrim(u.email) <> ''
+  and u.email_confirmed_at is not null
+  and lower(btrim(u.email)) not like '%@example.com'
   and not exists (
     select 1 from public.task_settings t where t.user_id = u.id
   );

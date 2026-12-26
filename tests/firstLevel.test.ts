@@ -87,6 +87,8 @@ test('the backfill migration enrolls missing schedules and leaves existing ones 
   assert.match(sql, /email_reminders/);
   assert.match(sql, /on conflict \(user_id\) do nothing/);
   assert.match(sql, /not exists \(\s*select 1 from public\.task_settings t where t\.user_id = u\.id\s*\)/);
+  assert.match(sql, /u\.email_confirmed_at is not null/);
+  assert.match(sql, /lower\(btrim\(u\.email\)\) not like '%@example\.com'/);
   assert.match(sql, /enabled row: leave that custom schedule as it is/);
   assert.match(sql, /disabled or unsubscribed row: leave it off/);
   assert.match(sql, /Academy owners and academy students are included/);
