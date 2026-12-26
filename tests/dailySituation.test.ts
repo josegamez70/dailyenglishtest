@@ -253,7 +253,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(api, /ensureDailySituation/);
   assert.match(page, /Today's situation/);
   assert.match(page, /Examples/);
-  assert.match(page, /Training/);
+  assert.match(page, /TRAINING/);
   const player = readFileSync(new URL('../components/SituationAdventure.tsx', import.meta.url), 'utf8');
   assert.match(player, /<BackButton /);
   assert.match(sql, /create table if not exists public\.daily_situations/);

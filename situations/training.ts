@@ -8,12 +8,17 @@ export type SituationBankKind = 'scenario' | 'adventure' | 'archive';
 
 export type SituationBankItem = {
   id: string;
+  sourceId: string;
   placeId: string;
   level: SituationLevel;
   kind: SituationBankKind;
   title: string;
   day?: string;
 };
+
+export function bankItemId(kind: SituationBankKind, sourceId: string): string {
+  return `${kind}:${sourceId}`;
+}
 
 export type SituationCategoryCard = SituationCard & {
   count: number;
@@ -26,7 +31,7 @@ const QUALITY: Record<ReplyQuality, AdventureQuality> = {
   wrong: 'ineffective',
 };
 
-/** Turn a guided catalog or daily visit into the Training adventure player. */
+/** Turn a guided catalog or daily visit into the Adventure briefing player. */
 export function scenarioToTraining(scenario: SituationScenario): Adventure {
   const outcomes: AdventureOutcome[] = scenario.endings.map((ending) => ({
     id: ending.id,
@@ -73,27 +78,32 @@ export function scenarioToTraining(scenario: SituationScenario): Adventure {
 
 export function curatedBankItems(): SituationBankItem[] {
   const items: SituationBankItem[] = [];
-  for (const scenario of SITUATION_SCENARIOS) {
-    items.push({
-      id: scenario.id,
-      placeId: scenario.situationId,
-      level: scenario.level,
-      kind: 'scenario',
-      title: scenario.title,
-    });
-  }
+  const adventureSlots = new Set<string>();
   for (const card of SITUATION_CARDS) {
     for (const level of SITUATION_LEVELS) {
       const adventure = adventureFor(card.id, level);
       if (!adventure) continue;
+      adventureSlots.add(`${adventure.situationId}:${adventure.level}`);
       items.push({
-        id: adventure.id,
+        id: bankItemId('adventure', adventure.id),
+        sourceId: adventure.id,
         placeId: adventure.situationId,
         level: adventure.level,
         kind: 'adventure',
         title: adventure.title,
       });
     }
+  }
+  for (const scenario of SITUATION_SCENARIOS) {
+    if (adventureSlots.has(`${scenario.situationId}:${scenario.level}`)) continue;
+    items.push({
+      id: bankItemId('scenario', scenario.id),
+      sourceId: scenario.id,
+      placeId: scenario.situationId,
+      level: scenario.level,
+      kind: 'scenario',
+      title: scenario.title,
+    });
   }
   return items;
 }
@@ -102,7 +112,8 @@ export function archiveBankItems(archives: readonly { id: string; placeId: strin
   return archives.flatMap((item) => {
     if (!SITUATION_CARDS.some((card) => card.id === item.placeId)) return [];
     return [{
-      id: item.id,
+      id: bankItemId('archive', item.id),
+      sourceId: item.id,
       placeId: item.placeId,
       level: item.level,
       kind: 'archive' as const,

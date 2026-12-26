@@ -25,10 +25,10 @@ test('the adventure player is the Training format for every situation', () => {
   assert.match(page, /completeDailySituation/);
   assert.match(page, /scenarioToTraining/);
   assert.equal(player.includes('speechSynthesis'), true);
-  assert.match(player, /Training/);
-  assert.equal(player.includes('CHALLENGE'), false);
-  assert.equal(player.includes('EXPERT'), false);
-  assert.equal(player.includes('TRAINING'), false);
+  assert.match(player, /TRAINING/);
+  assert.match(player, /CHALLENGE/);
+  assert.match(player, /EXPERT/);
+  assert.match(player, /Transcript, hints, and dictionary/);
   assert.match(player, /most natural/);
   assert.match(player, /Replay the conversation/);
   assert.match(player, /adventure-chip/);

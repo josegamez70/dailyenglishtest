@@ -30,10 +30,16 @@ test('the category bank merges curated visits with archived daily situations', (
   assert.equal(curated.some((item) => item.placeId === 'bank' && item.kind === 'scenario'), true);
   assert.equal(curated.some((item) => item.placeId === 'hospital' && item.kind === 'adventure'), true);
   assert.equal(curated.some((item) => item.placeId === 'airport' && item.kind === 'adventure'), true);
+  assert.equal(curated.some((item) => item.placeId === 'airport' && item.kind === 'scenario'), false);
+  assert.equal(new Set(curated.map((item) => item.id)).size, curated.length);
   const bank = mergeSituationBank([
-    { id: 'archive-2026-12-11-b1', placeId: 'shopping', level: 'B1', title: 'Going Shopping', day: '2026-12-11' },
-    { id: 'archive-2026-12-12-c1', placeId: 'hotel', level: 'C1', title: 'At the Hotel', day: '2026-12-12' },
+    { id: 'archive:2026-12-11:B1', placeId: 'shopping', level: 'B1', title: 'Going Shopping', day: '2026-12-11' },
+    { id: 'archive:2026-12-12:C1', placeId: 'hotel', level: 'C1', title: 'At the Hotel', day: '2026-12-12' },
+    { id: 'airport-b1', placeId: 'airport', level: 'B1', title: 'At the Airport', day: '2026-12-10' },
   ]);
+  assert.equal(bank.some((item) => item.kind === 'adventure' && item.sourceId === 'airport-b1'), true);
+  assert.equal(bank.some((item) => item.kind === 'archive' && item.sourceId === 'airport-b1'), true);
+  assert.equal(new Set(bank.map((item) => item.id)).size, bank.length);
   const cards = categoryCards(bank);
   assert.equal(cards.length, SITUATION_CARDS.length);
   assert.deepEqual(cards.map((card) => card.id), SITUATION_CARDS.map((card) => card.id));
@@ -42,11 +48,27 @@ test('the category bank merges curated visits with archived daily situations', (
   assert.ok((cards.find((card) => card.id === 'bank')?.count ?? 0) >= 3);
   const shopping = itemsForCategory(bank, 'shopping', 'B1');
   assert.equal(shopping.length, 1);
-  const drawn = drawSituation(itemsForCategory(bank, 'bank', 'all'), 'bank-b1', () => 0);
+  const drawn = drawSituation(itemsForCategory(bank, 'bank', 'all'), 'scenario:bank-b1', () => 0);
   assert.ok(drawn);
-  assert.notEqual(drawn?.id, 'bank-b1');
+  assert.notEqual(drawn?.id, 'scenario:bank-b1');
   const only = drawSituation(shopping, shopping[0]?.id ?? null, () => 0.9);
   assert.equal(only?.id, shopping[0]?.id);
+});
+
+test('every category keeps unique bank ids, including adventures and archives', () => {
+  const archives = SITUATION_CARDS.flatMap((card, index) => ([
+    { id: `archive:2026-12-${String(index + 1).padStart(2, '0')}:B1`, placeId: card.id, level: 'B1' as const, title: card.title, day: `2026-12-${String(index + 1).padStart(2, '0')}` },
+  ]));
+  const bank = mergeSituationBank(archives);
+  assert.equal(new Set(bank.map((item) => item.id)).size, bank.length);
+  for (const card of SITUATION_CARDS) {
+    const items = bank.filter((item) => item.placeId === card.id);
+    assert.ok(items.length >= 1, card.id);
+    if (card.id === 'airport' || card.id === 'hospital') {
+      assert.equal(items.some((item) => item.kind === 'adventure'), true, card.id);
+    }
+  }
+  assert.equal(bank.filter((item) => item.placeId === 'airport' && item.kind === 'adventure').length, 3);
 });
 
 test('Training clips prefer stored daily audio and score optimal replies', () => {

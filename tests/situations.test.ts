@@ -76,7 +76,7 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.match(page, /Today's situation/);
   assert.match(page, /Examples/);
   assert.match(page, /situation-level is-selected/);
-  assert.match(page, /Start Training/);
+  assert.match(page, /Open briefing/);
   assert.match(page, /drawSituation/);
   assert.match(page, /categoryCards/);
   assert.equal(page.includes('Choose an example'), false);
@@ -84,11 +84,11 @@ test('the situations catalog has twelve missions and five playable levels', () =
   const player = readFileSync(new URL('../components/SituationAdventure.tsx', import.meta.url), 'utf8');
   assert.match(player, /browserVoice\(text, role, finish\)/);
   assert.match(player, /trainingClipUrl/);
-  assert.match(player, /Training/);
-  assert.equal(player.includes('CHALLENGE'), false);
-  assert.equal(player.includes('EXPERT'), false);
+  assert.match(player, /TRAINING/);
+  assert.match(player, /CHALLENGE/);
+  assert.match(player, /EXPERT/);
   assert.match(player, /import \{ BackButton \} from '\.\/BackButton'/);
-  assert.equal((player.match(/<BackButton /g) ?? []).length, 2);
+  assert.equal((player.match(/<BackButton /g) ?? []).length, 3);
 });
 
 const PLAYABLE = ['bank-b1', 'bank-b2', 'bank-c1', 'restaurant-b1', 'restaurant-b2', 'restaurant-c1', 'airport-b1', 'airport-b2', 'airport-c1'];

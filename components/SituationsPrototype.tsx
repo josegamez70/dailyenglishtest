@@ -117,7 +117,7 @@ export function SituationsPage() {
     setNote(null);
     try {
       if (item.kind === 'adventure') {
-        const adventure = adventureById(item.id);
+        const adventure = adventureById(item.sourceId);
         if (!adventure) {
           setNote('That visit is not available.');
           return;
@@ -134,7 +134,7 @@ export function SituationsPage() {
         return;
       }
       if (item.kind === 'scenario') {
-        const scenario = SITUATION_SCENARIOS.find((entry) => entry.id === item.id);
+        const scenario = SITUATION_SCENARIOS.find((entry) => entry.id === item.sourceId);
         if (!scenario) {
           setNote('That visit is not available.');
           return;
@@ -232,7 +232,7 @@ export function SituationsPage() {
             {phase === 'pick' && (
               <div>
                 <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
-                <p className="mt-1 text-base">Play today's visit, then open a category. Every visit uses Training: transcript, hints, and dictionary.</p>
+                <p className="mt-1 text-base">Play today's visit, then open a category. Every visit opens a mission briefing. Choose TRAINING, CHALLENGE, or EXPERT.</p>
                 <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Situation level">
                   {SITUATION_LEVELS.map((item) => (
                     <button
@@ -267,13 +267,13 @@ export function SituationsPage() {
                         <span className="block text-lg font-bold">{today.situation.title}</span>
                         <span className="mt-1 block text-sm">{today.situation.mission}</span>
                         <span className="situation-badge-pill">Level {today.situation.level}</span>
-                        <span className="situation-badge-pill">Training</span>
+                        <span className="situation-badge-pill">Mission briefing</span>
                         {today.finished && (
                           <span className="mt-2 block text-sm">
                             You finished today's situation. {today.finished.quizScore} of {today.finished.quizTotal} replies were the clearest. {today.finished.missionAchieved ? 'Mission achieved.' : 'Mission not achieved.'}
                           </span>
                         )}
-                        <span className="mt-2 block text-sm font-bold">{today.finished ? 'See the visit' : 'Start Training'}</span>
+                        <span className="mt-2 block text-sm font-bold">{today.finished ? 'See the visit' : 'Open briefing'}</span>
                       </span>
                     </button>
                   )}
