@@ -522,10 +522,14 @@ html.editorial .challenge-choice.is-selected span {
   font-weight: 700;
 }
 
+html.editorial-dark .challenge-choice:not(.is-selected),
+html.dark .challenge-choice:not(.is-selected) {
+  border-color: #4b5d82 !important;
+}
 html.editorial-dark .challenge-choice.is-selected,
 html.dark .challenge-choice.is-selected {
   border-color: #ffffff !important;
-  background-color: #243056 !important;
+  background-color: #2c3d66 !important;
   color: #ffffff !important;
   box-shadow: 0 0 0 1px #ffffff, 0 10px 22px -14px rgba(255, 255, 255, 0.7);
 }

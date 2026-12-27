@@ -14,6 +14,7 @@ test('daily challenge marks the chosen answer option as selected', () => {
   const editorial = read('../editorial.css');
   assert.match(editorial, /html\.editorial \.challenge-choice\.is-selected/);
   assert.match(editorial, /html\.editorial-dark \.challenge-choice\.is-selected/);
+  assert.match(editorial, /html\.editorial-dark \.challenge-choice:not\(\.is-selected\)/);
   assert.match(editorial, /border-color:\s*#ffffff !important/);
   const retro = read('../retro95.css');
   assert.match(retro, /html\[data-theme="retro95"\] \.challenge-choice\.is-selected/);
