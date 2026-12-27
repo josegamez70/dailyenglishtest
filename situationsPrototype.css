@@ -408,8 +408,387 @@ html[data-theme="retro95"] .adventure-you {
   background: #ffffcc;
   color: #000;
 }
-.situation-daily {
+.situation-daily,
+.situation-examples {
   margin-top: 1rem;
+  padding: 0.85rem 0.8rem 0.95rem;
+  border: 3px solid #b45309;
+  border-radius: 0.7rem;
+  background: #fff7e8;
+  color: #172033;
+}
+.situation-examples {
+  border-color: #0f766e;
+  background: #eef8f6;
+}
+.situation-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.situation-daily-badge,
+.situation-examples-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.situation-daily-badge {
+  background: #b45309;
+  color: #fff7e8;
+}
+.situation-examples-badge {
+  background: #0f766e;
+  color: #ecfdf8;
+}
+.situation-section-split {
+  height: 0;
+  margin: 1.15rem 0 0.15rem;
+  border: 0;
+  border-top: 3px dashed #64748b;
+}
+.situation-briefing-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  background: rgba(16, 24, 40, 0.62);
+}
+.situation-briefing-card {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 1.25rem));
+  max-height: min(92dvh, 844px);
+  overflow: hidden;
+  border: 3px solid #1e40af;
+  border-radius: 0.85rem;
+  background: #ffffff;
+  color: #13203f;
+  box-shadow: 0 18px 40px rgba(16, 24, 40, 0.32);
+}
+.situation-briefing-card:focus {
+  outline: none;
+}
+.situation-briefing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0.55rem 0.45rem 0.85rem;
+  border-bottom: 2px solid #d3d9e3;
+  background: #e8eefc;
+}
+.situation-briefing-kicker {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.situation-briefing-close {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid #13203f;
+  border-radius: 0.55rem;
+  background: #ffffff;
+  color: #13203f;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.situation-briefing-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.75rem 0.85rem 0.95rem;
+}
+.situation-briefing-meta {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+.situation-briefing-title {
+  margin: 0.2rem 0 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.situation-briefing-intro {
+  margin: 0.45rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.situation-briefing-goals {
+  margin: 0.5rem 0 0;
+  padding-left: 1.15rem;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.situation-briefing-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border: 2px solid #1e40af;
+  border-radius: 0.55rem;
+  background: #eff4ff;
+  color: #13203f;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.situation-briefing-check input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.situation-briefing-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 2px solid #1e40af;
+  border-radius: 0.3rem;
+  background: #ffffff;
+  color: #14532d;
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.situation-briefing-check.is-ticked {
+  border-color: #166534;
+  background: #dcfce7;
+}
+.situation-briefing-check.is-ticked .situation-briefing-tick {
+  border-color: #14532d;
+  background: #166534;
+  color: #ffffff;
+}
+.situation-briefing-check:focus-within {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+.situation-briefing-lock {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.situation-briefing-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+.situation-briefing-mode {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid #13203f;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: #13203f;
+  text-align: left;
+}
+.situation-briefing-mode:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.situation-briefing-mode-label {
+  display: block;
+  font-weight: 800;
+}
+.situation-briefing-mode-note {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+html.editorial .situation-page {
+  background: var(--paper);
+  color: var(--ink);
+}
+html.editorial .situation-window {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+html.editorial .situation-daily {
+  border-color: #b45309;
+  background: #fff6e4;
+  color: var(--ink);
+}
+html.editorial .situation-examples {
+  border-color: #0f766e;
+  background: #e7f6f3;
+  color: var(--ink);
+}
+html.editorial .situation-section-split {
+  border-top-color: #8a6a32;
+}
+html.editorial-dark .situation-daily,
+html.dark .situation-daily {
+  border-color: #fbbf24;
+  background: #2a2414;
+  color: #fff7e8;
+}
+html.editorial-dark .situation-examples,
+html.dark .situation-examples {
+  border-color: #5eead4;
+  background: #102824;
+  color: #eef1f5;
+}
+html.editorial-dark .situation-daily-badge,
+html.dark .situation-daily-badge {
+  background: #fbbf24;
+  color: #1c1404;
+}
+html.editorial-dark .situation-examples-badge,
+html.dark .situation-examples-badge {
+  background: #5eead4;
+  color: #042f2e;
+}
+html.editorial-dark .situation-section-split,
+html.dark .situation-section-split {
+  border-top-color: #fbbf24;
+}
+html.editorial-dark .situation-briefing-card,
+html.dark .situation-briefing-card {
+  background: #18243d;
+  color: #eef1f5;
+  border-color: #93c5fd;
+}
+html.editorial-dark .situation-briefing-head,
+html.dark .situation-briefing-head {
+  background: #243056;
+  border-bottom-color: #31405e;
+}
+html.editorial-dark .situation-briefing-close,
+html.dark .situation-briefing-close {
+  background: #18243d;
+  color: #eef1f5;
+  border-color: #d3d9e3;
+}
+html.editorial-dark .situation-briefing-check,
+html.dark .situation-briefing-check {
+  background: #1a2438;
+  color: #eef1f5;
+  border-color: #93c5fd;
+}
+html.editorial-dark .situation-briefing-tick,
+html.dark .situation-briefing-tick {
+  background: #101828;
+  border-color: #93c5fd;
+  color: #eef1f5;
+}
+html.editorial-dark .situation-briefing-check.is-ticked,
+html.dark .situation-briefing-check.is-ticked {
+  background: #163528;
+  border-color: #86efac;
+}
+html.editorial-dark .situation-briefing-check.is-ticked .situation-briefing-tick,
+html.dark .situation-briefing-check.is-ticked .situation-briefing-tick {
+  background: #166534;
+  border-color: #86efac;
+  color: #f0fdf4;
+}
+html.editorial-dark .situation-briefing-mode,
+html.dark .situation-briefing-mode {
+  background: #1a2438;
+  color: #eef1f5;
+  border-color: #d3d9e3;
+}
+html.editorial-dark .situation-sleeve-featured,
+html.dark .situation-sleeve-featured {
+  border-color: #fbbf24;
+}
+html[data-theme="retro95"] .situation-daily,
+html[data-theme="retro95"] .situation-examples {
+  border: 3px solid #000080;
+  border-radius: 0;
+  background: #ffffcc;
+  color: #000;
+}
+html[data-theme="retro95"] .situation-examples {
+  border-color: #008080;
+  background: #e0ffff;
+}
+html[data-theme="retro95"] .situation-daily-badge {
+  border-radius: 0;
+  background: #000080;
+  color: #ffff00;
+}
+html[data-theme="retro95"] .situation-examples-badge {
+  border-radius: 0;
+  background: #008080;
+  color: #ffffff;
+}
+html[data-theme="retro95"] .situation-section-split {
+  border-top: 3px solid #000080;
+}
+html[data-theme="retro95"] .situation-briefing-card {
+  border-radius: 0;
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+  background: #c0c0c0;
+  color: #000;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+}
+html[data-theme="retro95"] .situation-briefing-head {
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #fff;
+  border-bottom: 0;
+}
+html[data-theme="retro95"] .situation-briefing-close,
+html[data-theme="retro95"] .situation-briefing-mode,
+html[data-theme="retro95"] .situation-briefing-check {
+  border-radius: 0;
+}
+html[data-theme="retro95"] .situation-briefing-check {
+  background: #ffffff;
+  color: #000;
+  border-color: #000080;
+}
+html[data-theme="retro95"] .situation-briefing-check.is-ticked {
+  background: #ccffcc;
+  border-color: #008000;
+}
+html[data-theme="retro95"] .situation-briefing-tick {
+  border-radius: 0;
+  background: #ffffff;
+  color: #008000;
+  border-color: #000;
+}
+html[data-theme="retro95"] .situation-briefing-check.is-ticked .situation-briefing-tick {
+  background: #008000;
+  color: #ffffff;
+  border-color: #004000;
+}
+html[data-theme="retro95"] .situation-briefing-mode {
+  background: #ffffff !important;
+  color: #000 !important;
+}
+html[data-theme="retro95"] .situation-briefing-mode:disabled {
+  color: #404040 !important;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .situation-briefing-card {
+    animation: none;
+  }
 }
 .situation-shelf {
   display: grid;

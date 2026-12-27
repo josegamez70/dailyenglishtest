@@ -11,9 +11,10 @@ import {
   type SituationBankItem,
 } from '../situations/training';
 import { SituationAdventure, type TrainingFinish } from './SituationAdventure';
+import { SituationBriefing } from './SituationBriefing';
 import { saveSituationCompletion } from '../situationsStore';
 import { completeDailySituation, loadArchivedDailyExample, loadArchivedDailyExamples, loadDailySituation, type ArchivedDailyExampleView, type DailySituationView } from '../dailySituationClient';
-import type { Adventure } from '../situations/adventure';
+import type { Adventure, AdventureMode } from '../situations/adventure';
 import type { SituationLevel } from '../situations/types';
 import '../situationsPrototype.css';
 
@@ -27,6 +28,7 @@ type Session = {
   placeId: string;
   itemId: string;
   scenarioId: string;
+  mode?: AdventureMode;
 };
 
 function CoverStill({ src, alt, title }: { src: string; alt: string; title: string }) {
@@ -58,6 +60,7 @@ export function SituationsPage() {
   const [today, setToday] = useState<DailySituationView | null>(null);
   const [archives, setArchives] = useState<ArchivedDailyExampleView[]>([]);
   const [session, setSession] = useState<Session | null>(null);
+  const [briefing, setBriefing] = useState<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const lastDrawn = useRef<Record<string, string>>({});
@@ -89,17 +92,25 @@ export function SituationsPage() {
     return () => { ignore = true; };
   }, [phase]);
 
-  const openSession = (next: Session) => {
+  const openSession = (next: Session, mode: AdventureMode) => {
     dailySaved.current = false;
-    setSession(next);
+    setBriefing(null);
+    setSession({ ...next, mode });
     setPhase('play');
     setNote(null);
     window.scrollTo({ top: 0 });
   };
 
+  const presentBriefing = (next: Session) => {
+    setSession(null);
+    setPhase('pick');
+    setBriefing(next);
+    setNote(null);
+  };
+
   const openToday = () => {
     if (!today?.situation) return;
-    openSession({
+    presentBriefing({
       adventure: scenarioToTraining(today.situation),
       clips: today.situation.clips,
       clipFolder: 'files',
@@ -123,7 +134,7 @@ export function SituationsPage() {
           return;
         }
         lastDrawn.current[item.placeId] = item.id;
-        openSession({
+        presentBriefing({
           adventure,
           clipFolder: 'adv',
           source: 'bank',
@@ -140,7 +151,7 @@ export function SituationsPage() {
           return;
         }
         lastDrawn.current[item.placeId] = item.id;
-        openSession({
+        presentBriefing({
           adventure: scenarioToTraining(scenario),
           clips: scenario.clips,
           clipFolder: 'files',
@@ -161,7 +172,7 @@ export function SituationsPage() {
         return;
       }
       lastDrawn.current[item.placeId] = item.id;
-      openSession({
+      presentBriefing({
         adventure: scenarioToTraining(loaded.example.situation),
         clips: loaded.example.situation.clips,
         clipFolder: 'files',
@@ -210,6 +221,7 @@ export function SituationsPage() {
 
   const leave = () => {
     setSession(null);
+    setBriefing(null);
     setPhase('pick');
     window.scrollTo({ top: 0 });
   };
@@ -247,7 +259,10 @@ export function SituationsPage() {
                   ))}
                 </div>
                 <section className="situation-daily mt-4" aria-labelledby="situation-daily-title">
-                  <h2 id="situation-daily-title" className="text-xl font-bold">Today's situation</h2>
+                  <div className="situation-section-head">
+                    <h2 id="situation-daily-title" className="text-xl font-bold">Today's situation</h2>
+                    <span className="situation-daily-badge">Today</span>
+                  </div>
                   {!today && <p className="mt-2">Loading today's situation...</p>}
                   {today && !today.signedIn && <p className="mt-2">Sign in to play today's situation.</p>}
                   {today?.signedIn && (today.missing || !today.situation) && !today.finished && (
@@ -278,8 +293,12 @@ export function SituationsPage() {
                     </button>
                   )}
                 </section>
-                <section className="mt-6" aria-labelledby="situation-bank-title">
-                  <h2 id="situation-bank-title" className="text-xl font-bold">Examples</h2>
+                <div className="situation-section-split" aria-hidden="true" />
+                <section className="situation-examples" aria-labelledby="situation-bank-title">
+                  <div className="situation-section-head">
+                    <h2 id="situation-bank-title" className="text-xl font-bold">Examples</h2>
+                    <span className="situation-examples-badge">12 categories</span>
+                  </div>
                   <p className="mt-1 text-sm">One card for each category. Past daily situations join the matching card the next day. Tap a card to draw one visit at random.</p>
                   <div className="situation-shelf mt-3">
                     {categories.map((card) => (
@@ -313,12 +332,13 @@ export function SituationsPage() {
                 </section>
               </div>
             )}
-            {phase === 'play' && session && (
+            {phase === 'play' && session?.mode && (
               <SituationAdventure
-                key={session.itemId}
+                key={`${session.itemId}-${session.mode}`}
                 adventure={session.adventure}
                 clips={session.clips}
                 clipFolder={session.clipFolder}
+                initialMode={session.mode}
                 onLeave={leave}
                 onComplete={finish}
                 onDrawAgain={session.source === 'bank' ? () => drawCategory(session.placeId) : undefined}
@@ -327,6 +347,14 @@ export function SituationsPage() {
           </div>
         </div>
       </div>
+      {briefing && phase === 'pick' && (
+        <SituationBriefing
+          key={briefing.itemId}
+          adventure={briefing.adventure}
+          onClose={() => setBriefing(null)}
+          onChooseMode={(mode) => openSession(briefing, mode)}
+        />
+      )}
     </main>
   );
 }
