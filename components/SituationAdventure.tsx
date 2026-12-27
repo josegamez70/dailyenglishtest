@@ -9,6 +9,7 @@ import {
   type AdventureMode,
   type AdventureOption,
 } from '../situations/adventure';
+import { ADVENTURE_MODES } from '../situations/briefing';
 import { trainingClipUrl, trainingScore } from '../situations/training';
 
 type TalkTurn = {
@@ -36,11 +37,7 @@ export type TrainingFinish = {
 
 type VoiceRole = 'helen' | 'customer';
 
-const MODES: { id: AdventureMode; label: string; note: string }[] = [
-  { id: 'training', label: 'TRAINING', note: 'Transcript, hints, and dictionary. Replay as often as you like.' },
-  { id: 'challenge', label: 'CHALLENGE', note: 'Listen first. The transcript stays hidden until you ask for it.' },
-  { id: 'expert', label: 'EXPERT', note: 'No hints. Two replays. Twenty seconds to choose.' },
-];
+const MODES = ADVENTURE_MODES;
 
 function pickBrowserVoice(role: VoiceRole): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis?.getVoices() ?? [];
@@ -82,6 +79,7 @@ export function SituationAdventure({
   adventure,
   clips,
   clipFolder = 'adv',
+  initialMode,
   onLeave,
   onComplete,
   onDrawAgain,
@@ -89,11 +87,13 @@ export function SituationAdventure({
   adventure: Adventure;
   clips?: Record<string, string>;
   clipFolder?: 'adv' | 'files';
+  initialMode?: AdventureMode;
   onLeave: () => void;
   onComplete?: (finish: TrainingFinish) => void;
   onDrawAgain?: () => void;
 }) {
-  const [mode, setMode] = useState<AdventureMode | null>(null);
+  const [mode, setMode] = useState<AdventureMode | null>(initialMode ?? null);
+  const booted = useRef(false);
   const [nodeId, setNodeId] = useState(adventure.start);
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [turns, setTurns] = useState<TalkTurn[]>([]);
@@ -240,6 +240,12 @@ export function SituationAdventure({
       setBusy(false);
     });
   };
+
+  useEffect(() => {
+    if (!initialMode || booted.current) return;
+    booted.current = true;
+    start(initialMode);
+  }, [initialMode]);
 
   useEffect(() => {
     if (mode !== 'expert' || !node || busy || done) return undefined;
