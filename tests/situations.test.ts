@@ -79,7 +79,7 @@ test('the situations catalog has twelve missions and five playable levels', () =
   assert.match(page, /Open briefing/);
   assert.match(page, /SituationBriefing/);
   assert.match(page, /situation-examples/);
-  assert.match(page, /drawSituation/);
+  assert.match(page, /drawCategoryVisit/);
   assert.match(page, /categoryCards/);
   assert.equal(page.includes('Choose an example'), false);
   assert.equal(page.includes('Coming soon'), false);
