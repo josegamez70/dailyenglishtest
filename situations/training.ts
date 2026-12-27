@@ -162,6 +162,27 @@ export function itemsForCategory(
   return matched.length ? matched : inPlace;
 }
 
+/**
+ * Eligible visits after a level is chosen.
+ * Stay on that level when it has more than one visit, so the draw can vary.
+ * The curated bank currently has one visit per category and level, so a strict
+ * level filter would always return the same visit. In that case, later taps
+ * draw from the whole category. Past daily visits of the chosen level join
+ * the level pool.
+ */
+export function poolForCategoryDraw(
+  bank: readonly SituationBankItem[],
+  placeId: string,
+  level: SituationLevel,
+  avoidId: string | null = null,
+): SituationBankItem[] {
+  const inPlace = bank.filter((item) => item.placeId === placeId);
+  const matched = inPlace.filter((item) => item.level === level);
+  if (matched.length >= 2) return matched;
+  if (!avoidId && matched.length === 1) return matched;
+  return inPlace;
+}
+
 /** Draw one visit. Skip the last id in this session when the category has more than one. */
 export function drawSituation(
   items: readonly SituationBankItem[],
@@ -174,6 +195,17 @@ export function drawSituation(
   const roll = random();
   const index = Math.min(choices.length - 1, Math.max(0, Math.floor((Number.isFinite(roll) ? roll : 0) * choices.length)));
   return choices[index] ?? null;
+}
+
+/** Draw a category visit for the chosen level, avoiding an immediate repeat. */
+export function drawCategoryVisit(
+  bank: readonly SituationBankItem[],
+  placeId: string,
+  level: SituationLevel,
+  avoidId: string | null,
+  random: () => number = Math.random,
+): SituationBankItem | null {
+  return drawSituation(poolForCategoryDraw(bank, placeId, level, avoidId), avoidId, random);
 }
 
 export function trainingClipUrl(

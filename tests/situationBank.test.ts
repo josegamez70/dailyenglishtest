@@ -6,9 +6,11 @@ import { SITUATION_CARDS } from '../situations/catalog.ts';
 import {
   categoryCards,
   curatedBankItems,
+  drawCategoryVisit,
   drawSituation,
   itemsForCategory,
   mergeSituationBank,
+  poolForCategoryDraw,
   scenarioToTraining,
   trainingClipUrl,
   trainingScore,
@@ -55,6 +57,56 @@ test('the category bank merges curated visits with archived daily situations', (
   assert.notEqual(drawn?.id, 'scenario:bank-b1');
   const only = drawSituation(shopping, shopping[0]?.id ?? null, () => 0.9);
   assert.equal(only?.id, shopping[0]?.id);
+});
+
+test('choosing a level still draws a random category visit and skips an immediate repeat', () => {
+  const curated = mergeSituationBank();
+  assert.equal(itemsForCategory(curated, 'bank', 'B1').length, 1);
+  assert.deepEqual(poolForCategoryDraw(curated, 'bank', 'B1').map((item) => item.id), ['scenario:bank-b1']);
+  const laterPool = poolForCategoryDraw(curated, 'bank', 'B1', 'scenario:bank-b1');
+  assert.equal(laterPool.length, 3);
+  assert.deepEqual(laterPool.map((item) => item.level).sort(), ['B1', 'B2', 'C1']);
+
+  const first = drawCategoryVisit(curated, 'bank', 'B1', null, () => 0.99);
+  assert.equal(first?.id, 'scenario:bank-b1');
+  assert.equal(first?.level, 'B1');
+  const second = drawCategoryVisit(curated, 'bank', 'B1', first?.id ?? null, () => 0);
+  assert.ok(second);
+  assert.notEqual(second?.id, first?.id);
+  const third = drawCategoryVisit(curated, 'bank', 'B1', second?.id ?? null, () => 0.99);
+  assert.ok(third);
+  assert.notEqual(third?.id, second?.id);
+
+  const seen = new Set<string>();
+  let previous: string | null = null;
+  for (let step = 0; step < 12; step += 1) {
+    const drawn = drawCategoryVisit(curated, 'hospital', 'C1', previous, () => (step % 3) / 3);
+    assert.ok(drawn);
+    if (previous) assert.notEqual(drawn?.id, previous);
+    seen.add(drawn!.id);
+    previous = drawn!.id;
+  }
+  assert.equal(seen.size > 1, true);
+
+  const withArchives = mergeSituationBank([
+    { id: 'archive:2026-12-11:B1', placeId: 'bank', level: 'B1', title: 'At the Bank', day: '2026-12-11' },
+    { id: 'archive:2026-12-12:B2', placeId: 'bank', level: 'B2', title: 'At the Bank', day: '2026-12-12' },
+  ]);
+  const levelPool = poolForCategoryDraw(withArchives, 'bank', 'B1');
+  assert.equal(levelPool.length, 2);
+  assert.equal(levelPool.every((item) => item.level === 'B1'), true);
+  const levelFirst = drawCategoryVisit(withArchives, 'bank', 'B1', null, () => 0);
+  const levelSecond = drawCategoryVisit(withArchives, 'bank', 'B1', levelFirst?.id ?? null, () => 0);
+  assert.equal(levelFirst?.level, 'B1');
+  assert.equal(levelSecond?.level, 'B1');
+  assert.notEqual(levelSecond?.id, levelFirst?.id);
+
+  const shoppingOnly = mergeSituationBank([
+    { id: 'archive:2026-12-11:B1', placeId: 'shopping', level: 'B1', title: 'Going Shopping', day: '2026-12-11' },
+  ]);
+  const lone = drawCategoryVisit(shoppingOnly, 'shopping', 'B1', 'archive:archive:2026-12-11:B1', () => 0.4);
+  assert.equal(lone?.id, 'archive:archive:2026-12-11:B1');
+  assert.equal(drawCategoryVisit(curated, 'travel', 'B1', null, () => 0), null);
 });
 
 test('every category keeps unique bank ids, including adventures and archives', () => {

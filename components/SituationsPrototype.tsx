@@ -4,8 +4,7 @@ import { adventureById } from '../situations/adventures';
 import { SITUATION_CARDS, SITUATION_LEVELS, SITUATION_SCENARIOS } from '../situations/catalog';
 import {
   categoryCards,
-  drawSituation,
-  itemsForCategory,
+  drawCategoryVisit,
   mergeSituationBank,
   scenarioToTraining,
   type SituationBankItem,
@@ -64,6 +63,7 @@ export function SituationsPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const lastDrawn = useRef<Record<string, string>>({});
+  const drawKey = (placeId: string, level: SituationLevel) => `${placeId}:${level}`;
   const dailySaved = useRef(false);
 
   const bank = useMemo(() => mergeSituationBank(archives), [archives]);
@@ -133,7 +133,7 @@ export function SituationsPage() {
           setNote('That visit is not available.');
           return;
         }
-        lastDrawn.current[item.placeId] = item.id;
+        lastDrawn.current[drawKey(item.placeId, todayLevel)] = item.id;
         presentBriefing({
           adventure,
           clipFolder: 'adv',
@@ -150,7 +150,7 @@ export function SituationsPage() {
           setNote('That visit is not available.');
           return;
         }
-        lastDrawn.current[item.placeId] = item.id;
+        lastDrawn.current[drawKey(item.placeId, todayLevel)] = item.id;
         presentBriefing({
           adventure: scenarioToTraining(scenario),
           clips: scenario.clips,
@@ -171,7 +171,7 @@ export function SituationsPage() {
         setNote(loaded.message || 'That visit is not available.');
         return;
       }
-      lastDrawn.current[item.placeId] = item.id;
+      lastDrawn.current[drawKey(item.placeId, todayLevel)] = item.id;
       presentBriefing({
         adventure: scenarioToTraining(loaded.example.situation),
         clips: loaded.example.situation.clips,
@@ -189,8 +189,7 @@ export function SituationsPage() {
   };
 
   const drawCategory = (placeId: string) => {
-    const pool = itemsForCategory(bank, placeId, todayLevel);
-    const item = drawSituation(pool, lastDrawn.current[placeId] ?? null);
+    const item = drawCategoryVisit(bank, placeId, todayLevel, lastDrawn.current[drawKey(placeId, todayLevel)] ?? null);
     if (!item) {
       setNote('This category has no visits yet. Past daily situations join it the next day.');
       return;
@@ -299,7 +298,7 @@ export function SituationsPage() {
                     <h2 id="situation-bank-title" className="text-xl font-bold">Examples</h2>
                     <span className="situation-examples-badge">12 categories</span>
                   </div>
-                  <p className="mt-1 text-sm">One card for each category. Past daily situations join the matching card the next day. Tap a card to draw one visit at random.</p>
+                  <p className="mt-1 text-sm">One card for each category. Past daily situations join the matching card the next day. Tap a card to open the chosen level. Tap again for a different visit when more than one is available.</p>
                   <div className="situation-shelf mt-3">
                     {categories.map((card) => (
                       <button
