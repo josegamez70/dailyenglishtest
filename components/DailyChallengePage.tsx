@@ -25,6 +25,8 @@ type PreviewPack = {
   reading: { title: string; topic: string; story: string; quiz: ChallengeQuiz[] };
   listening: { title: string; topic: string; audioUrl: string | null; quiz: ChallengeQuiz[] };
   grammar: { title: string; exercise: string; items: GrammarItem[] };
+  words?: { term: string; meaning: string; sourceType: 'reading' | 'listening'; example: string }[];
+  savedWords?: string[];
   result?: {
     correct: number;
     total: number;
@@ -83,11 +85,16 @@ function ChallengeWords({
         {words.map((word) => {
           const already = saved.has(termKey(word.term));
           return (
-            <li key={`${word.sourceType}-${word.term}`} className="border-2 border-slate-900 p-2">
+            <li key={`${word.sourceType}-${word.term}`} className={`challenge-word border-2 border-slate-900 p-2${already ? ' is-saved' : ''}`}>
               <p className="font-bold">{word.term}</p>
               <p className="mt-1">{word.meaning}</p>
-              <button type="button" className="mt-2 min-h-11 border-2 border-slate-900 px-3 py-2 text-base font-bold" disabled={already || busy != null} onClick={() => { void save([word]); }}>
-                {already ? 'Saved' : 'Save'}
+              <button
+                type="button"
+                className={`challenge-word-save mt-2 min-h-11 border-2 border-slate-900 px-3 py-2 text-base font-bold${already ? ' is-saved' : ''}`}
+                disabled={already || busy != null}
+                onClick={() => { void save([word]); }}
+              >
+                {already ? '✓ Saved' : 'Save'}
               </button>
             </li>
           );
@@ -117,12 +124,81 @@ function ChoiceList({
 }) {
   return (
     <div className="mt-2 flex flex-col gap-2">
-      {options.map((option) => (
-        <label key={option} className="flex min-h-11 items-start gap-2 border-2 border-slate-900 bg-white px-3 py-2 text-base text-slate-900">
-          <input type="radio" name={name} checked={value === option} onMouseDown={(event) => event.preventDefault()} onChange={() => holdScroll(() => onChange(option))} />
-          <span>{option}</span>
-        </label>
-      ))}
+      {options.map((option) => {
+        const selected = value === option;
+        return (
+          <label
+            key={option}
+            className={`challenge-choice flex min-h-11 items-center gap-2 border-2 border-slate-900 bg-white px-3 py-2 text-base text-slate-900${selected ? ' is-selected' : ''}`}
+          >
+            <input type="radio" name={name} checked={selected} onMouseDown={(event) => event.preventDefault()} onChange={() => holdScroll(() => onChange(option))} />
+            <span>{option}</span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+function partTitle(part: ChallengeReportItem['part']): string {
+  return `${part[0].toUpperCase()}${part.slice(1)}`;
+}
+
+function ChallengeReview({ report }: { report: ChallengeReportItem[] }) {
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+  const missed = report.flatMap((item, index) => (item.correct ? [] : [index]));
+  const anyOpen = report.some((_, index) => open[index]);
+  const expandMissed = () => {
+    setOpen((current) => {
+      const next = { ...current };
+      missed.forEach((index) => {
+        next[index] = true;
+      });
+      return next;
+    });
+  };
+  return (
+    <div className="challenge-review mt-4">
+      <div className="challenge-review-tools">
+        <button type="button" className="challenge-review-tool" onClick={expandMissed} disabled={missed.length === 0}>
+          Expand missed
+        </button>
+        <button type="button" className="challenge-review-tool" onClick={() => setOpen({})} disabled={!anyOpen}>
+          Collapse all
+        </button>
+      </div>
+      <ol className="mt-3 flex list-none flex-col gap-3 p-0">
+        {report.map((item, index) => {
+          const expanded = Boolean(open[index]);
+          const panelId = `challenge-review-${index}`;
+          return (
+            <li key={`${item.part}-${index}`} className={`challenge-review-item ${item.correct ? 'is-correct' : 'is-incorrect'}`}>
+              <button
+                type="button"
+                className="challenge-review-toggle"
+                aria-expanded={expanded}
+                aria-controls={panelId}
+                onClick={() => setOpen((current) => ({ ...current, [index]: !current[index] }))}
+              >
+                <span className="challenge-review-title">{index + 1}. {partTitle(item.part)}</span>
+                <span className={`challenge-review-status ${item.correct ? 'is-correct' : 'is-incorrect'}`}>
+                  {item.correct ? 'Correct ✓' : 'Incorrect ✗'}
+                </span>
+                <span className="challenge-review-chevron" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+              </button>
+              {expanded && (
+                <div id={panelId} className="challenge-review-body">
+                  <p>{item.question}</p>
+                  <p className="mt-2">Your answer: {item.userAnswer}</p>
+                  <p>Correct answer: {item.correctAnswer}</p>
+                  <p className="font-bold">{item.correct ? 'Correct' : 'Incorrect'}</p>
+                  {item.why && <p className="mt-2">Why: {item.why}</p>}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -164,6 +240,7 @@ export function DailyChallengePage({
     reading: preview.reading,
     listening: preview.listening,
     grammar: preview.grammar,
+    words: preview.words,
   } : null);
   const [message, setMessage] = useState<string | null>(null);
   const [open, setOpen] = useState<PartId | null>(startPart);
@@ -425,7 +502,7 @@ export function DailyChallengePage({
           {wordsOpen && (
             <ChallengeWords
               words={pack.words ?? []}
-              saved={savedTermSet(vocabState.rows)}
+              saved={preview?.savedWords ? new Set(preview.savedWords.map((term) => termKey(term))) : savedTermSet(vocabState.rows)}
               level={pack.level}
               readingTitle={pack.reading?.title ?? ''}
               listeningTitle={pack.listening?.title ?? ''}
@@ -472,18 +549,7 @@ export function DailyChallengePage({
           ) : null}
           <p className="mt-3">This is practice. It is not a certificate.</p>
           {result.report?.length ? (
-            <ol className="mt-4 flex list-none flex-col gap-4 p-0">
-              {result.report.map((item, index) => (
-                <li key={`${item.part}-${index}`} className={`border-2 p-3 ${item.correct ? 'border-green-700' : 'border-red-700'}`}>
-                  <p className="font-bold">{index + 1}. {item.part[0].toUpperCase()}{item.part.slice(1)}</p>
-                  <p className="mt-1">{item.question}</p>
-                  <p className="mt-2">Your answer: {item.userAnswer}</p>
-                  <p>Correct answer: {item.correctAnswer}</p>
-                  <p className="font-bold">{item.correct ? 'Correct' : 'Incorrect'}</p>
-                  {item.why && <p className="mt-2">Why: {item.why}</p>}
-                </li>
-              ))}
-            </ol>
+            <ChallengeReview report={result.report} />
           ) : result.missing ? (
             <p className="mt-3">The question-by-question report will be kept after the database update.</p>
           ) : null}

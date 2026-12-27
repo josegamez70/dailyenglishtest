@@ -44,6 +44,12 @@ const PREVIEW = {
     exercise: 'blanks',
     items: [{ kind: 'choice' as const, prompt: 'She ___ to the market every Saturday.', options: ['go', 'goes', 'going', 'gone'], correctAnswer: 'goes', explanation: 'She takes -s.' }],
   },
+  words: [
+    { term: 'stall', meaning: 'A small shop in a market.', sourceType: 'reading' as const, example: 'She counted the coins in her pocket and chose a small loaf.' },
+    { term: 'canal', meaning: 'A water path built for boats.', sourceType: 'reading' as const, example: 'She walked home along the canal.' },
+    { term: 'receipt', meaning: 'A paper that shows what you paid.', sourceType: 'listening' as const, example: 'Please bring a receipt.' },
+  ],
+  savedWords: ['stall'],
   result: {
     correct: 15,
     total: 19,
@@ -66,12 +72,15 @@ export function ChallengeShot() {
   const menu = params.get('menu') === '1';
   const role = params.get('role') || 'individual';
   useEffect(() => {
+    const retro = theme === 'retro' || theme === 'retro95';
     const dark = theme === 'dark';
-    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.classList.toggle('editorial', !retro && !dark);
+    document.documentElement.classList.toggle('editorial-dark', dark);
+    document.documentElement.classList.remove('dark');
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-    if (theme === 'retro') document.documentElement.setAttribute('data-theme', 'retro95');
+    if (retro) document.documentElement.setAttribute('data-theme', 'retro95');
     else document.documentElement.removeAttribute('data-theme');
-    setRetroActive(theme === 'retro');
+    setRetroActive(retro);
   }, [theme]);
   const active = view === 'ranking' || view === 'challenge' ? 'scoreboard' : 'challenge';
   return (
@@ -108,7 +117,7 @@ export function ChallengeShot() {
               result: view === 'result' || view === 'report' ? PREVIEW.result : undefined,
               ranking: CHALLENGE_ROWS,
             }}
-            startPart={view === 'reading' || view === 'question' ? 'reading' : null}
+            startPart={view === 'reading' || view === 'question' ? 'reading' : view === 'listening' ? 'listening' : view === 'grammar' ? 'grammar' : null}
           />
         </div>
       )}
