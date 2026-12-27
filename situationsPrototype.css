@@ -782,8 +782,13 @@ html[data-theme="retro95"] .situation-briefing-mode {
   color: #000 !important;
 }
 html[data-theme="retro95"] .situation-briefing-mode:disabled {
+  background: #c0c0c0 !important;
   color: #404040 !important;
   opacity: 1;
+}
+html.editorial-dark .situation-briefing-mode:disabled,
+html.dark .situation-briefing-mode:disabled {
+  opacity: 0.55;
 }
 @media (prefers-reduced-motion: reduce) {
   .situation-briefing-card {
