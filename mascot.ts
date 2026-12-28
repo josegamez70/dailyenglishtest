@@ -7,12 +7,6 @@ export const MASCOT_IDS = [
   'cassie-dialogo',
   'cassie-vocabulario',
   'cassie-celebracion-5-de-5',
-  'ping-y-pong-saludo',
-  'ping-y-pong-reading',
-  'ping-y-pong-listening',
-  'ping-y-pong-dialogo',
-  'ping-y-pong-vocabulario',
-  'ping-y-pong-celebracion-5-de-5',
 ] as const;
 
 export type MascotId = (typeof MASCOT_IDS)[number];
@@ -45,7 +39,7 @@ export const MASCOTS: Record<MascotId, MascotMeta> = {
   },
   'cassie-dialogo': {
     src: '/mascots/cassie-dialogo.png',
-    alt: 'Cassie con dos bocadillos de diálogo',
+    alt: 'Cassie presentando el diálogo',
     width: 344,
     height: 380,
   },
@@ -60,42 +54,6 @@ export const MASCOTS: Record<MascotId, MascotMeta> = {
     alt: 'Cassie celebrando un resultado perfecto',
     width: 360,
     height: 483,
-  },
-  'ping-y-pong-saludo': {
-    src: '/mascots/ping-y-pong-saludo.png',
-    alt: 'Ping y Pong saludando',
-    width: 360,
-    height: 368,
-  },
-  'ping-y-pong-reading': {
-    src: '/mascots/ping-y-pong-reading.png',
-    alt: 'Ping y Pong leyendo',
-    width: 339,
-    height: 350,
-  },
-  'ping-y-pong-listening': {
-    src: '/mascots/ping-y-pong-listening.png',
-    alt: 'Ping y Pong escuchando',
-    width: 360,
-    height: 400,
-  },
-  'ping-y-pong-dialogo': {
-    src: '/mascots/ping-y-pong-dialogo.png',
-    alt: 'Ping y Pong, los dos personajes del diálogo',
-    width: 360,
-    height: 379,
-  },
-  'ping-y-pong-vocabulario': {
-    src: '/mascots/ping-y-pong-vocabulario.png',
-    alt: 'Ping y Pong con tarjetas de vocabulario',
-    width: 358,
-    height: 398,
-  },
-  'ping-y-pong-celebracion-5-de-5': {
-    src: '/mascots/ping-y-pong-celebracion-5-de-5.png',
-    alt: 'Ping y Pong celebrando un resultado perfecto',
-    width: 360,
-    height: 417,
   },
 };
 
@@ -127,7 +85,7 @@ export function configMascotId(
   practiceType: 'reading' | 'listening',
   format: 'text' | 'dialogue',
 ): MascotId {
-  if (format === 'dialogue') return 'ping-y-pong-dialogo';
+  if (format === 'dialogue') return 'cassie-dialogo';
   return practiceType === 'listening' ? 'cassie-listening' : 'cassie-reading';
 }
 
@@ -156,7 +114,7 @@ export function uniqueSpeakers(turns: { speaker: string }[]): string[] {
   return names;
 }
 
-/** First speaker is Ping (A, blue). Second speaker is Pong (B, yellow). */
+/** First speaker is A (blue). Second speaker is B (gold). */
 export function speakerSlot(speaker: string, speakers: string[]): 'a' | 'b' {
   const index = speakers.findIndex((name) => name.toLowerCase() === String(speaker ?? '').trim().toLowerCase());
   return index === 1 ? 'b' : 'a';

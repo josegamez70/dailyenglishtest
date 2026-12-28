@@ -17,14 +17,28 @@ import {
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('all twelve official mascot PNGs are in public/mascots', () => {
-  assert.equal(MASCOT_IDS.length, 12);
+test('all six official Cassie mascot PNGs are in public/mascots', () => {
+  assert.equal(MASCOT_IDS.length, 6);
   for (const id of MASCOT_IDS) {
     const file = new URL(`../public/mascots/${id}.png`, import.meta.url);
     assert.equal(existsSync(file), true, id);
     assert.equal(MASCOTS[id].src, `/mascots/${id}.png`);
     assert.match(mascotAlt(id), /[A-Za-záéíóúñÁÉÍÓÚÑ]/);
     assert.equal(/@|username|http/i.test(mascotAlt(id)), false);
+  }
+  for (const leftover of [
+    'ping-y-pong-saludo',
+    'ping-y-pong-reading',
+    'ping-y-pong-listening',
+    'ping-y-pong-dialogo',
+    'ping-y-pong-vocabulario',
+    'ping-y-pong-celebracion-5-de-5',
+    'ping-speaker-a',
+    'pong-speaker-b',
+    'ping-listening',
+    'pong-listening',
+  ]) {
+    assert.equal(existsSync(new URL(`../public/mascots/${leftover}.png`, import.meta.url)), false, leftover);
   }
 });
 
@@ -49,8 +63,8 @@ test('Mascot hides on error, uses Spanish alt, and respects lazy vs eager', () =
 test('create screen shows one mascot for Reading, Listening, or Dialogue', () => {
   assert.equal(configMascotId('reading', 'text'), 'cassie-reading');
   assert.equal(configMascotId('listening', 'text'), 'cassie-listening');
-  assert.equal(configMascotId('reading', 'dialogue'), 'ping-y-pong-dialogo');
-  assert.equal(configMascotId('listening', 'dialogue'), 'ping-y-pong-dialogo');
+  assert.equal(configMascotId('reading', 'dialogue'), 'cassie-dialogo');
+  assert.equal(configMascotId('listening', 'dialogue'), 'cassie-dialogo');
   const app = read('../App.tsx');
   assert.match(app, /configMascotId\(practiceType, contentFormat\)/);
   assert.match(app, /<PixelArt src="\/icons\/practice_reading\.png"/);
@@ -90,7 +104,7 @@ test('Daily Challenge greets with Cassie and celebrates only a perfect result', 
   assert.match(page, /ChallengeHeading/);
 });
 
-test('dialogue speakers use Ping blue for A and Pong yellow for B', () => {
+test('dialogue speakers use distinct colours for A and B without mascot avatars', () => {
   const speakers = uniqueSpeakers([
     { speaker: 'Anna' },
     { speaker: 'James' },
@@ -101,6 +115,8 @@ test('dialogue speakers use Ping blue for A and Pong yellow for B', () => {
   assert.equal(speakerSlot('James', speakers), 'b');
   const lines = read('../components/DialogueLines.tsx');
   assert.match(lines, /dialogue-turn-\$\{slot\}/);
+  assert.equal(lines.includes('Mascot'), false);
+  assert.equal(/ping|pong/i.test(lines), false);
   const css = read('../mascot.css');
   assert.match(css, /\.dialogue-turn-a/);
   assert.match(css, /\.dialogue-turn-b/);
@@ -117,7 +133,10 @@ test('home, vocabulary, and shared exercise pages place the specified mascots', 
   assert.match(read('../components/SharePage.tsx'), /cassie-saludo/);
   assert.match(read('../components/SharePage.tsx'), /loading="eager"/);
   assert.match(read('../components/GuestLandings.tsx'), /cassie-saludo/);
-  assert.match(read('../App.tsx'), /ping-y-pong-dialogo/);
+  assert.match(read('../App.tsx'), /cassie-dialogo/);
+  assert.equal(read('../App.tsx').includes('ping-y-pong'), false);
+  assert.match(read('../components/DailyChallengePage.tsx'), /cassie-dialogo/);
+  assert.equal(read('../components/DailyChallengePage.tsx').includes('ping-y-pong'), false);
 });
 
 test('Grammar, Task packs, Situations, and VHS headers use the specified Cassie poses', () => {

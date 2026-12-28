@@ -6,7 +6,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const CODE = /^[abcdefghjkmnpqrstuvwxyz23456789]{7}$/;
 
 function html(pageUrl: string, copy: { title: string; description: string }): Response {
-  const imageUrl = new URL('/og-image.png', pageUrl).href;
+  const imageUrl = new URL('/og-image.png?v=2', pageUrl).href;
   return new Response(sharePreviewHtml({ pageUrl, imageUrl, title: copy.title, description: copy.description }), {
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' },
   });
