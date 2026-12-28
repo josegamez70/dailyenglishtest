@@ -32,6 +32,8 @@ import {
   formatVhsClock,
   rewindMs,
 } from '../vhsPlayback';
+import { resultEncouragement, resultMascotId, sectionHeaderMascotId } from '../mascot';
+import { Mascot } from './Mascot';
 
 type Act = 'shelf' | 'insert' | 'listen' | 'quiz' | 'grammar' | 'vocab';
 type Filter = 'all' | VhsLevel;
@@ -254,7 +256,10 @@ export function VideoclubPage({
       {act === 'shelf' && (
         <>
           <p className="vhs-kicker">Video Club</p>
-          <h1 className="vhs-title">VHS Video Club</h1>
+          <div className="mascot-header justify-start">
+            <Mascot id={sectionHeaderMascotId('videoclub')} size="sm" loading="eager" />
+            <h1 className="mascot-header-copy vhs-title">VHS Video Club</h1>
+          </div>
           <p className="vhs-lead">Play today&apos;s tape, then browse the club shelves. Watch the scene on the TV, then take the quiz, the grammar, and the words.</p>
           {onHome && (
             <p className="vhs-note">
@@ -745,6 +750,7 @@ function VocabAct({
   const [flipped, setFlipped] = useState(false);
   const [saveNote, setSaveNote] = useState('');
   const [finished, setFinished] = useState(false);
+  const [finalScore, setFinalScore] = useState(0);
   const anchor = useQuizQuestionAnchor<HTMLDivElement>();
   const item = tape.builder[step];
   const total = tape.quiz.length + tape.grammar.length + tape.builder.length;
@@ -752,6 +758,7 @@ function VocabAct({
   const finish = (points: number) => {
     const next = priorScore + points;
     onSeen(next, total);
+    setFinalScore(next);
     setFinished(true);
   };
 
@@ -781,6 +788,10 @@ function VocabAct({
     return (
       <section className="vhs-card">
         <h2 className="vhs-title">Tape watched</h2>
+        <div className="mt-3 flex justify-center">
+          <Mascot id={resultMascotId(finalScore, total)} size="md" />
+        </div>
+        <p className="mascot-encourage">{resultEncouragement(finalScore, total)}</p>
         <p className="vhs-lead">{tape.title} is marked on the shelf.</p>
         {signedIn ? (
           <button type="button" className="vhs-btn" onClick={() => { void saveAll(); }}>Save words to my vocabulary</button>

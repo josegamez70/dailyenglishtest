@@ -10,6 +10,7 @@ import {
   loadingMascotId,
   mascotAlt,
   resultMascotId,
+  sectionHeaderMascotId,
   speakerSlot,
   uniqueSpeakers,
 } from '../mascot.ts';
@@ -117,4 +118,49 @@ test('home, vocabulary, and shared exercise pages place the specified mascots', 
   assert.match(read('../components/SharePage.tsx'), /loading="eager"/);
   assert.match(read('../components/GuestLandings.tsx'), /cassie-saludo/);
   assert.match(read('../App.tsx'), /ping-y-pong-dialogo/);
+});
+
+test('Grammar, Task packs, Situations, and VHS headers use the specified Cassie poses', () => {
+  assert.equal(sectionHeaderMascotId('grammar'), 'cassie-vocabulario');
+  assert.equal(sectionHeaderMascotId('task-packs'), 'cassie-saludo');
+  assert.equal(sectionHeaderMascotId('situations'), 'cassie-dialogo');
+  assert.equal(sectionHeaderMascotId('videoclub'), 'cassie-listening');
+  const grammar = read('../components/GrammarPage.tsx');
+  const packs = read('../components/TasksPage.tsx');
+  const situations = read('../components/SituationsPrototype.tsx');
+  const vhs = read('../components/VideoclubPage.tsx');
+  assert.match(grammar, /sectionHeaderMascotId\('grammar'\)/);
+  assert.match(grammar, /loading="eager"/);
+  assert.match(grammar, /!busy && <Mascot id=\{sectionHeaderMascotId\('grammar'\)\}/);
+  assert.match(packs, /sectionHeaderMascotId\('task-packs'\)/);
+  assert.match(packs, /loading="eager"/);
+  assert.match(situations, /sectionHeaderMascotId\('situations'\)/);
+  assert.match(situations, /loading="eager"/);
+  assert.match(vhs, /sectionHeaderMascotId\('videoclub'\)/);
+  assert.match(vhs, /loading="eager"/);
+  assert.equal(read('../components/SituationBriefing.tsx').includes('Mascot'), false);
+});
+
+test('Grammar loading floats Cassie vocabulario, and result screens celebrate only 100%', () => {
+  assert.equal(loadingMascotId('grammar'), 'cassie-vocabulario');
+  assert.equal(resultMascotId(6, 6), 'cassie-celebracion-5-de-5');
+  assert.equal(resultMascotId(5, 6), 'cassie-vocabulario');
+  assert.notEqual(resultMascotId(5, 6, 83), 'cassie-celebracion-5-de-5');
+  const grammar = read('../components/GrammarPage.tsx');
+  assert.match(grammar, /practiceType="grammar"/);
+  assert.match(grammar, /resultMascotId\(score, grades\.length, percentage\)/);
+  assert.match(grammar, /!celebrate &&/);
+  const loader = read('../components/Loader.tsx');
+  assert.match(loader, /float/);
+  const complete = read('../components/ExerciseComplete.tsx');
+  assert.match(complete, /resultMascotId\(score, total\)/);
+  const adventure = read('../components/SituationAdventure.tsx');
+  assert.match(adventure, /resultMascotId\(score\.quizScore, score\.quizTotal, score\.percent\)/);
+  assert.match(adventure, /resultEncouragement\(score\.quizScore, score\.quizTotal, score\.percent\)/);
+  const vhs = read('../components/VideoclubPage.tsx');
+  assert.match(vhs, /resultMascotId\(finalScore, total\)/);
+  assert.match(vhs, /resultEncouragement\(finalScore, total\)/);
+  const packs = read('../components/TasksPage.tsx');
+  assert.equal(packs.includes('cassie-celebracion-5-de-5'), false);
+  assert.equal(packs.includes('resultMascotId'), false);
 });

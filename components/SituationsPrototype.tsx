@@ -15,6 +15,8 @@ import { saveSituationCompletion } from '../situationsStore';
 import { completeDailySituation, loadArchivedDailyExample, loadArchivedDailyExamples, loadDailySituation, type ArchivedDailyExampleView, type DailySituationView } from '../dailySituationClient';
 import type { Adventure, AdventureMode } from '../situations/adventure';
 import type { SituationLevel } from '../situations/types';
+import { sectionHeaderMascotId } from '../mascot';
+import { Mascot } from './Mascot';
 import '../situationsPrototype.css';
 
 type PlaySource = 'daily' | 'bank';
@@ -242,7 +244,10 @@ export function SituationsPage() {
           <div className="situation-body">
             {phase === 'pick' && (
               <div>
-                <h1 className="mt-2 text-2xl font-bold">Real Life Situations</h1>
+                <div className="mascot-header mt-2 justify-start">
+                  <Mascot id={sectionHeaderMascotId('situations')} size="sm" loading="eager" />
+                  <h1 className="mascot-header-copy text-2xl font-bold">Real Life Situations</h1>
+                </div>
                 <p className="mt-1 text-base">Play today's visit, then open a category. Every visit opens a mission briefing. Choose TRAINING, CHALLENGE, or EXPERT.</p>
                 <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Situation level">
                   {SITUATION_LEVELS.map((item) => (
