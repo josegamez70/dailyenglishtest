@@ -222,7 +222,7 @@ export function Landing() {
           />
           <div className="landing-hero-copy">
             <h1 id="landing-hero-title" className="landing-hero-title">
-              Your <span className="landing-hero-accent">English</span> at your own pace.
+              Practice <span className="landing-hero-accent">English</span> every day
             </h1>
             <p className="landing-hero-levels">B1 · B2 · C1</p>
             <p className="landing-hero-lead">

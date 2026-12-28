@@ -15,7 +15,8 @@ test('signed-out landing hero matches the Open Graph brand composition', () => {
   assert.match(landing, /cassie-saludo/);
   assert.match(landing, /loading="eager"/);
   assert.match(landing, /landing-hero-cassie/);
-  assert.match(landing, /Your <span className="landing-hero-accent">English<\/span> at your own pace\./);
+  assert.match(landing, /Practice <span className="landing-hero-accent">English<\/span> every day/);
+  assert.equal(landing.includes('Your English at your own pace'), false);
   assert.match(landing, /B1 · B2 · C1/);
   assert.match(landing, /It is not an official exam board, and it does not guarantee a higher score/);
   assert.match(landing, /<SignInBox submitLabel="Send link" \/>/);
