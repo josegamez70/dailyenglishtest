@@ -36,5 +36,7 @@ test('signed-out landing hero matches the Open Graph brand composition', () => {
   assert.match(css, /html\[data-theme="retro95"\] \.landing-hero/);
   assert.match(css, /html\[data-theme="retro95"\] \.landing-hero-cta form[\s\S]*background:\s*#c0c0c0/);
   assert.match(css, /landing-hero-bar/);
+  assert.match(css, /@media \(min-width:\s*640px\)[\s\S]*\.landing-hero-cta form[\s\S]*max-width:\s*480px/);
+  assert.match(css, /\.landing-hero-cta form \{[\s\S]*max-width:\s*none/);
   assert.match(app, /guestChallenge \? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'/);
 });
