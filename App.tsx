@@ -1848,7 +1848,7 @@ const App: React.FC = () => {
       <div className="phase2-lift bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-lg w-full max-w-3xl mx-auto">
         {contentFormat === 'dialogue' && (
           <div className="mb-3 flex justify-center">
-            <Mascot id="ping-y-pong-dialogo" size="sm" />
+            <Mascot id="cassie-dialogo" size="sm" />
           </div>
         )}
         <h2 className="text-lg sm:text-3xl font-bold text-center text-slate-900 dark:text-slate-50 whitespace-nowrap">
@@ -2294,7 +2294,7 @@ const App: React.FC = () => {
               </p>
               {contentFormat === 'dialogue' && parseDialogue(story).length > 0 && (
                 <div className="mb-3 flex justify-center">
-                  <Mascot id="ping-y-pong-dialogo" size="sm" />
+                  <Mascot id="cassie-dialogo" size="sm" />
                 </div>
               )}
               {practiceType === 'listening' ? (

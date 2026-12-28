@@ -586,7 +586,7 @@ export function DailyChallengePage({
       {open == null && <ChallengeHeading result={null} />}
       {open === 'listening' && Array.isArray(listening.dialogue) && listening.dialogue.length > 0 && (
         <div className="mascot-header mb-2 justify-start">
-          <Mascot id="ping-y-pong-dialogo" size="sm" />
+          <Mascot id="cassie-dialogo" size="sm" />
           <h1 className="mascot-header-copy text-2xl font-bold">Daily challenge</h1>
         </div>
       )}

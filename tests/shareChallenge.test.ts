@@ -127,15 +127,15 @@ test('a share link carries the exercise, the score, and the @, and nothing priva
   assert.match(longTitle, /… B2$/);
   const previewCard = sharePreviewHtml({
     pageUrl: 'https://dailyenglishtest.es/s/78az234',
-    imageUrl: 'https://dailyenglishtest.es/og-image.png',
+    imageUrl: 'https://dailyenglishtest.es/og-image.png?v=2',
     title: 'Can you beat 0/5 in 0:00? – Culture & Food B2',
     description: '@DetestShare got 0/5 in 0:00 — can you beat it?',
   });
-  assert.match(previewCard, /property="og:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png"/);
+  assert.match(previewCard, /property="og:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png\?v=2"/);
   assert.match(previewCard, /property="og:image:width" content="1200"/);
   assert.match(previewCard, /property="og:image:height" content="630"/);
   assert.match(previewCard, /name="twitter:card" content="summary_large_image"/);
-  assert.match(previewCard, /name="twitter:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png"/);
+  assert.match(previewCard, /name="twitter:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png\?v=2"/);
   assert.equal(senderResultLine({ handle: '@DetestShare', correct: 4, total: 5, seconds: 92 }), '@DetestShare got 4/5 in 1:32 — can you beat it?');
   assert.equal(senderResultLine({ handle: '@DetestShare', correct: null, total: null, seconds: null }), 'Can you try this exercise? — @DetestShare');
   assert.equal(formatShareTime(92), '1:32');
@@ -230,5 +230,10 @@ test('a share link carries the exercise, the score, and the @, and nothing priva
   assert.match(preview, /sharePreviewHtml/);
   assert.match(preview, /read_shared_exercise/);
   assert.match(preview, /\/share/);
-  assert.match(preview, /\/og-image\.png/);
+  assert.match(preview, /\/og-image\.png\?v=2/);
+  const shell = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(shell, /property="og:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png\?v=2"/);
+  assert.match(shell, /property="og:image:width" content="1200"/);
+  assert.match(shell, /property="og:image:height" content="630"/);
+  assert.match(shell, /name="twitter:image" content="https:\/\/dailyenglishtest\.es\/og-image\.png\?v=2"/);
 });
