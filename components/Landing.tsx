@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { HELP_LANG_KEY, readHelpLang, type HelpLang } from '../helpContent';
 import { SignInBox } from './SignInBox';
+import { Mascot } from './Mascot';
 
 const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/dailyenglishtest.es';
 
@@ -218,9 +219,12 @@ export function Landing() {
           decoding="async"
           className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
         />
-        <h1 className="text-4xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
-          Your English at your own pace.
-        </h1>
+        <div className="mascot-header mx-auto max-w-lg">
+          <Mascot id="cassie-saludo" size="sm" loading="eager" />
+          <h1 className="mascot-header-copy text-left text-3xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
+            Your English at your own pace.
+          </h1>
+        </div>
         <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
           Daily English Test is for B1, B2, and C1 learners. Practise reading, listening, and grammar for exams at those levels. It is not an official exam board, and it does not guarantee a higher score.
         </p>

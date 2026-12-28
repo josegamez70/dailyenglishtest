@@ -15,6 +15,9 @@ import { getVocabularyState, loadVocabulary, savedTermSet, saveVocabularyWord, s
 import { holdScroll } from '../holdScroll';
 import { ClipPlayer } from './SoundBox';
 import { useRetroTheme } from '../retroTheme';
+import { challengeMascotId, resultEncouragement } from '../mascot';
+import { Mascot } from './Mascot';
+import { DialogueLines } from './DialogueLines';
 
 type PartId = 'reading' | 'listening' | 'grammar';
 
@@ -101,6 +104,22 @@ function ChallengeWords({
         })}
       </ul>
     </section>
+  );
+}
+
+function ChallengeHeading({
+  result,
+  titleClass = 'text-2xl font-bold',
+}: {
+  result: { correct: number; total: number } | null;
+  titleClass?: string;
+}) {
+  const percent = result && result.total > 0 ? Math.round((result.correct / result.total) * 100) : null;
+  return (
+    <div className="mascot-header mb-2 justify-start">
+      <Mascot id={challengeMascotId(result ? { correct: result.correct, total: result.total, percent } : null)} size="sm" loading="eager" />
+      <h1 className={`mascot-header-copy ${titleClass}`}>Daily challenge</h1>
+    </div>
   );
 }
 
@@ -348,7 +367,7 @@ export function DailyChallengePage({
     return (
       <div className="challenge-flow">
         {onBack && <BackButton onClick={onBack} />}
-        <h1>Daily challenge</h1>
+        <ChallengeHeading result={null} titleClass="" />
         <p className="mt-3">{message ?? 'Loading today’s challenge...'}</p>
       </div>
     );
@@ -384,7 +403,7 @@ export function DailyChallengePage({
     return (
       <div className="challenge-flow">
         {onBack && <BackButton onClick={onBack} />}
-        <h1 className="text-2xl font-bold">Daily challenge</h1>
+        <ChallengeHeading result={null} />
         {levelChoices}
         <p className="mt-3 text-base">The clock starts when you choose today’s level.</p>
         {message && <p className="mt-3 text-base text-red-800 dark:text-red-300" role="alert">{message}</p>}
@@ -412,7 +431,7 @@ export function DailyChallengePage({
     return (
       <div className="challenge-flow">
         {onBack && <BackButton onClick={onBack} />}
-        <h1>Daily challenge</h1>
+        <ChallengeHeading result={null} titleClass="" />
         <p className="mt-3">{message ?? "Today's challenge is not ready yet."}</p>
       </div>
     );
@@ -491,11 +510,12 @@ export function DailyChallengePage({
     return (
       <div className="challenge-flow">
         {onBack && <BackButton onClick={onBack} />}
-        <h1>Daily challenge</h1>
+        <ChallengeHeading result={{ correct: result.correct, total: result.total }} titleClass="" />
         {levelChoices}
         <p className="mt-2">{pack.level} · {pack.day}</p>
         <section className="mt-4 border-2 border-slate-900 bg-white p-4 text-slate-900" aria-label="Challenge result">
           <p className="text-3xl font-bold">You scored {result.correct} out of {result.total}{percent == null ? '' : ` (${percent}%)`}.</p>
+          <p className="mascot-encourage text-left">{resultEncouragement(result.correct, result.total, percent)}</p>
           <button type="button" className="mt-3 min-h-11 border-2 border-slate-900 bg-white px-3 py-2 text-base font-bold" onClick={() => setWordsOpen((open) => !open)}>
             {wordsOpen ? 'Hide vocabulary' : 'View vocabulary'}
           </button>
@@ -563,7 +583,16 @@ export function DailyChallengePage({
     <div className="challenge-flow">
       {onBack && open == null && <BackButton onClick={onBack} />}
       {open != null && <BackButton onClick={() => setOpen(null)} />}
-      <h1 className="text-2xl font-bold">Daily challenge</h1>
+      {open == null && <ChallengeHeading result={null} />}
+      {open === 'listening' && Array.isArray(listening.dialogue) && listening.dialogue.length > 0 && (
+        <div className="mascot-header mb-2 justify-start">
+          <Mascot id="ping-y-pong-dialogo" size="sm" />
+          <h1 className="mascot-header-copy text-2xl font-bold">Daily challenge</h1>
+        </div>
+      )}
+      {open != null && !(open === 'listening' && Array.isArray(listening.dialogue) && listening.dialogue.length > 0) && (
+        <h1 className="text-2xl font-bold">Daily challenge</h1>
+      )}
       {levelChoices}
       <p className="mt-2 text-base">{pack.level} · {pack.day} · {formatDuration(liveSeconds)}</p>
       <p className="mt-2 text-sm">One scored attempt today. The clock starts when you choose the level and does not reset if you refresh.</p>
@@ -646,7 +675,11 @@ export function DailyChallengePage({
             </button>
           )}
           {transcriptOpen && listeningText && (
-            <p className="mt-3 whitespace-pre-wrap text-base">{listeningText}</p>
+            Array.isArray(listening.dialogue) && listening.dialogue.length > 0 ? (
+              <DialogueLines turns={listening.dialogue} className="mt-3 text-base" />
+            ) : (
+              <p className="mt-3 whitespace-pre-wrap text-base">{listeningText}</p>
+            )
           )}
           {listening.quiz.map((item, index) => (
             <fieldset key={item.question} className="mt-4">

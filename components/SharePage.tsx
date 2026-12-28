@@ -25,6 +25,8 @@ import { useRetroTheme } from '../retroTheme';
 import { shareLevelBadge, shareMissDrafts, stashShareWords } from '../shareGuest';
 import { ShareCreateCta, ShareGuestOffer, ShareLevelBadge } from './ShareConvert';
 import type { GrammarItem } from '../grammarSet';
+import { Mascot } from './Mascot';
+import { DialogueLines } from './DialogueLines';
 
 type Step = {
   prompt: string;
@@ -137,6 +139,14 @@ function passage(card: ShareCard): string {
     return (lesson.dialogue as { speaker: string; line: string }[]).map((turn) => `${turn.speaker}: ${turn.line}`).join('\n');
   }
   return String(lesson.story ?? '');
+}
+
+function shareDialogueTurns(card: ShareCard): { speaker: string; line: string }[] {
+  const lesson = card.lesson;
+  if (lesson.format !== 'dialogue' || !Array.isArray(lesson.dialogue)) return [];
+  return (lesson.dialogue as { speaker?: string; line?: string }[])
+    .map((turn) => ({ speaker: String(turn.speaker ?? '').trim(), line: String(turn.line ?? '').trim() }))
+    .filter((turn) => turn.speaker && turn.line);
 }
 
 export function SharePage({ id = '' }: { id?: string }) {
@@ -283,6 +293,7 @@ export function SharePage({ id = '' }: { id?: string }) {
   }
 
   const text = passage(card);
+  const dialogueTurns = shareDialogueTurns(card);
   const step = steps[index];
   const locked = answers.length === index + 1;
   const showPassage = card.mode === 'reading' || card.mode === 'listening';
@@ -328,7 +339,10 @@ export function SharePage({ id = '' }: { id?: string }) {
   return (
     <main className="mx-auto min-h-screen max-w-xl px-4 py-6">
       <ShareFunnel authReady={authKnown} started={showPassage ? started : answers.length > 0} finished={finished} score={yours} signedIn={signedIn} />
-      <a href="https://dailyenglishtest.es" className="text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
+      <div className="mascot-header items-center">
+        <Mascot id="cassie-saludo" size="sm" loading="eager" />
+        <a href="https://dailyenglishtest.es" className="mascot-header-copy text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
+      </div>
       <div className="mt-2 flex items-start gap-3">
         <h1 className="min-w-0 flex-1 text-2xl font-bold leading-tight">{card.title}</h1>
         <ShareLevelBadge label={shareLevelBadge(card.lesson.level)} />
@@ -360,7 +374,11 @@ export function SharePage({ id = '' }: { id?: string }) {
         </button>
       )}
       {!finished && text && transcriptOpen && (
-        <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{text}</p>
+        dialogueTurns.length > 0 ? (
+          <DialogueLines turns={dialogueTurns} className="mt-3 text-lg leading-relaxed" />
+        ) : (
+          <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{text}</p>
+        )
       )}
       {showPassage && !started && (
         <button type="button" onClick={() => { beginAttempt(); setStarted(true); }} className="mt-4 w-full rounded-lg bg-blue-700 py-3 text-lg font-bold text-white">
@@ -482,7 +500,11 @@ export function SharePage({ id = '' }: { id?: string }) {
               {text && (
                 <>
                   <h3 className="mt-4 text-lg font-bold">{card.mode === 'listening' ? 'Transcript' : 'Text'}</h3>
-                  <p className="mt-2 whitespace-pre-wrap text-lg leading-relaxed">{text}</p>
+                  {dialogueTurns.length > 0 ? (
+                    <DialogueLines turns={dialogueTurns} className="mt-2 text-lg leading-relaxed" />
+                  ) : (
+                    <p className="mt-2 whitespace-pre-wrap text-lg leading-relaxed">{text}</p>
+                  )}
                 </>
               )}
             </div>

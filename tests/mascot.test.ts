@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import {
+  MASCOT_IDS,
+  MASCOTS,
+  challengeMascotId,
+  configMascotId,
+  isPerfectScore,
+  loadingMascotId,
+  mascotAlt,
+  resultMascotId,
+  speakerSlot,
+  uniqueSpeakers,
+} from '../mascot.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('all twelve official mascot PNGs are in public/mascots', () => {
+  assert.equal(MASCOT_IDS.length, 12);
+  for (const id of MASCOT_IDS) {
+    const file = new URL(`../public/mascots/${id}.png`, import.meta.url);
+    assert.equal(existsSync(file), true, id);
+    assert.equal(MASCOTS[id].src, `/mascots/${id}.png`);
+    assert.match(mascotAlt(id), /[A-Za-záéíóúñÁÉÍÓÚÑ]/);
+    assert.equal(/@|username|http/i.test(mascotAlt(id)), false);
+  }
+});
+
+test('Mascot hides on error, uses Spanish alt, and respects lazy vs eager', () => {
+  const component = read('../components/Mascot.tsx');
+  assert.match(component, /onError=\{\(\) => setFailed\(true\)\}/);
+  assert.match(component, /if \(failed\) return null/);
+  assert.match(component, /alt=\{mascot\.alt\}/);
+  assert.match(component, /loading=\{loading\}/);
+  assert.match(component, /loading = 'lazy'/);
+  assert.match(component, /float \? 'mascot-float'/);
+  assert.match(component, /object-fit|mascot-/);
+  const css = read('../mascot.css');
+  assert.match(css, /object-fit:\s*contain/);
+  assert.match(css, /@keyframes mascot-float/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(css, /\.mascot-float[\s\S]*animation:\s*none/);
+  assert.match(css, /max-width:\s*160px/);
+  assert.match(css, /width:\s*72px/);
+});
+
+test('create screen shows one mascot for Reading, Listening, or Dialogue', () => {
+  assert.equal(configMascotId('reading', 'text'), 'cassie-reading');
+  assert.equal(configMascotId('listening', 'text'), 'cassie-listening');
+  assert.equal(configMascotId('reading', 'dialogue'), 'ping-y-pong-dialogo');
+  assert.equal(configMascotId('listening', 'dialogue'), 'ping-y-pong-dialogo');
+  const app = read('../App.tsx');
+  assert.match(app, /configMascotId\(practiceType, contentFormat\)/);
+  assert.match(app, /<PixelArt src="\/icons\/practice_reading\.png"/);
+  assert.match(app, /<PixelArt src="\/icons\/practice_listening\.png"/);
+  assert.equal((app.match(/configMascotId\(practiceType, contentFormat\)/g) ?? []).length, 1);
+});
+
+test('loading uses Cassie listening only while a listening exercise is generated', () => {
+  assert.equal(loadingMascotId('listening'), 'cassie-listening');
+  assert.equal(loadingMascotId('reading'), 'cassie-vocabulario');
+  assert.equal(loadingMascotId(null), 'cassie-vocabulario');
+  const loader = read('../components/Loader.tsx');
+  assert.match(loader, /loadingMascotId\(practiceType\)/);
+  assert.match(loader, /float/);
+});
+
+test('perfect 5\/5 or 100% uses the celebration pose and lower scores never do', () => {
+  assert.equal(isPerfectScore(5, 5), true);
+  assert.equal(isPerfectScore(4, 5), false);
+  assert.equal(isPerfectScore(10, 10, 100), true);
+  assert.equal(isPerfectScore(9, 10, 90), false);
+  assert.equal(resultMascotId(5, 5), 'cassie-celebracion-5-de-5');
+  assert.equal(resultMascotId(4, 5), 'cassie-vocabulario');
+  assert.equal(resultMascotId(0, 5, 0), 'cassie-vocabulario');
+  assert.notEqual(resultMascotId(3, 5, 60), 'cassie-celebracion-5-de-5');
+  const complete = read('../components/ExerciseComplete.tsx');
+  assert.match(complete, /resultMascotId\(score, total\)/);
+});
+
+test('Daily Challenge greets with Cassie and celebrates only a perfect result', () => {
+  assert.equal(challengeMascotId(null), 'cassie-saludo');
+  assert.equal(challengeMascotId({ correct: 19, total: 19, percent: 100 }), 'cassie-celebracion-5-de-5');
+  assert.equal(challengeMascotId({ correct: 15, total: 19, percent: 79 }), 'cassie-vocabulario');
+  assert.notEqual(challengeMascotId({ correct: 18, total: 19, percent: 95 }), 'cassie-celebracion-5-de-5');
+  const page = read('../components/DailyChallengePage.tsx');
+  assert.match(page, /challengeMascotId/);
+  assert.match(page, /ChallengeHeading/);
+});
+
+test('dialogue speakers use Ping blue for A and Pong yellow for B', () => {
+  const speakers = uniqueSpeakers([
+    { speaker: 'Anna' },
+    { speaker: 'James' },
+    { speaker: 'Anna' },
+  ]);
+  assert.deepEqual(speakers, ['Anna', 'James']);
+  assert.equal(speakerSlot('Anna', speakers), 'a');
+  assert.equal(speakerSlot('James', speakers), 'b');
+  const lines = read('../components/DialogueLines.tsx');
+  assert.match(lines, /dialogue-turn-\$\{slot\}/);
+  const css = read('../mascot.css');
+  assert.match(css, /\.dialogue-turn-a/);
+  assert.match(css, /\.dialogue-turn-b/);
+  assert.match(css, /html\.editorial-dark \.dialogue-turn-a/);
+  assert.match(css, /html\.editorial-dark \.dialogue-turn-b/);
+  assert.match(css, /html\[data-theme="retro95"\] \.dialogue-turn-a/);
+  assert.match(css, /html\[data-theme="retro95"\] \.dialogue-turn-b/);
+});
+
+test('home, vocabulary, and shared exercise pages place the specified mascots', () => {
+  assert.match(read('../components/Landing.tsx'), /cassie-saludo/);
+  assert.match(read('../components/Landing.tsx'), /loading="eager"/);
+  assert.match(read('../components/VocabularyPage.tsx'), /cassie-vocabulario/);
+  assert.match(read('../components/SharePage.tsx'), /cassie-saludo/);
+  assert.match(read('../components/SharePage.tsx'), /loading="eager"/);
+  assert.match(read('../components/GuestLandings.tsx'), /cassie-saludo/);
+  assert.match(read('../App.tsx'), /ping-y-pong-dialogo/);
+});
