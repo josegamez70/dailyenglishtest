@@ -50,6 +50,8 @@ import Loader from './Loader';
 import XCircleIcon from './icons/XCircleIcon';
 import { BackButton } from './BackButton';
 import { buildShareLink } from '../shareChallenge';
+import { resultEncouragement, resultMascotId, sectionHeaderMascotId } from '../mascot';
+import { Mascot } from './Mascot';
 
 type PlayOrder = GrammarOrder & { shuffled: GrammarChunk[] };
 type PlayMatch = GrammarMatch & { shuffled: string[] };
@@ -475,6 +477,14 @@ export function GrammarPage({
         <div className="phase2-lift mt-4 rounded-xl bg-white p-6 shadow-lg dark:bg-slate-800">
           <h1 className="text-center text-3xl font-bold">{title}</h1>
           <SavedSetNote fromSaved={fromSaved} saveNote={saveNote} />
+          {!celebrate && (
+            <>
+              <div className="mt-3 flex justify-center">
+                <Mascot id={resultMascotId(score, grades.length, percentage)} size="md" />
+              </div>
+              <p className="mascot-encourage">{resultEncouragement(score, grades.length, percentage)}</p>
+            </>
+          )}
           <p className="mt-2 text-center text-xl">You scored {score} out of {grades.length} ({percentage}%)</p>
           <div className="mt-6 space-y-4">
             {grades.map((grade, gradeIndex) => (
@@ -734,7 +744,10 @@ export function GrammarPage({
   return (
     <div className="phase2-enter mx-auto w-full max-w-2xl">
       {onBack && <BackButton onClick={leaveGrammar} label={grammarBackLabel} />}
-      <h1 className="text-3xl font-bold">Grammar</h1>
+      <div className="mascot-header justify-start">
+        {!busy && <Mascot id={sectionHeaderMascotId('grammar')} size="sm" loading="eager" />}
+        <h1 className="mascot-header-copy text-3xl font-bold">Grammar</h1>
+      </div>
       <p className="mt-2 text-base text-slate-800 dark:text-slate-100">Practice grammar with {GRAMMAR_ITEM_COUNT} short exercises. One set uses one free lesson.</p>
       <fieldset className="mt-6">
         <legend className="text-base font-semibold">Level</legend>
@@ -791,6 +804,7 @@ export function GrammarPage({
           estimateSeconds={LOAD_ESTIMATE_SECONDS}
           note="Writing your exercises..."
           onCancel={() => abortRef.current?.abort()}
+          practiceType="grammar"
         />
       )}
     </div>

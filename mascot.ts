@@ -136,6 +136,16 @@ export function challengeMascotId(result: { correct: number; total: number; perc
   return resultMascotId(result.correct, result.total, result.percent);
 }
 
+export type PracticeSection = 'grammar' | 'task-packs' | 'situations' | 'videoclub';
+
+/** Header mascot for the four remaining practice sections. */
+export function sectionHeaderMascotId(section: PracticeSection): MascotId {
+  if (section === 'grammar') return 'cassie-vocabulario';
+  if (section === 'task-packs') return 'cassie-saludo';
+  if (section === 'situations') return 'cassie-dialogo';
+  return 'cassie-listening';
+}
+
 export function uniqueSpeakers(turns: { speaker: string }[]): string[] {
   const names: string[] = [];
   for (const turn of turns) {

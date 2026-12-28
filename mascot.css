@@ -56,6 +56,10 @@
   text-wrap: pretty;
 }
 
+.mascot-header .vhs-title {
+  margin-top: 0;
+}
+
 .mascot-float {
   animation: mascot-float 2.4s ease-in-out infinite;
 }

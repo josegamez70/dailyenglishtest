@@ -11,6 +11,8 @@ import {
 } from '../situations/adventure';
 import { ADVENTURE_MODES } from '../situations/briefing';
 import { trainingClipUrl, trainingScore } from '../situations/training';
+import { resultEncouragement, resultMascotId } from '../mascot';
+import { Mascot } from './Mascot';
 
 type TalkTurn = {
   nodeId: string;
@@ -359,12 +361,17 @@ export function SituationAdventure({
 
   if (outcome && mode) {
     const natural = turns.filter((turn) => turn.quality === 'optimal').length;
+    const score = trainingScore(turns);
     const listening = heard.map((id) => adventureNode(adventure, id)?.listening).find(Boolean) ?? null;
     const listenCorrect = Boolean(listening && listenPick === listening.answer);
     return (
       <div className="adventure">
         <BackButton onClick={onLeave} />
         <h1 className="mt-2 text-xl font-bold">{outcome.title}</h1>
+        <div className="mt-3 flex justify-center">
+          <Mascot id={resultMascotId(score.quizScore, score.quizTotal, score.percent)} size="md" />
+        </div>
+        <p className="mascot-encourage">{resultEncouragement(score.quizScore, score.quizTotal, score.percent)}</p>
         <p className="mt-2">{outcome.summary}</p>
         <p className="mt-3 text-lg font-bold">{natural} of {turns.length} replies were the most natural</p>
         <h2 className="mt-3 font-bold">Objectives</h2>

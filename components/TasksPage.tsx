@@ -41,6 +41,8 @@ import {
   type TaskVocabularyMode,
 } from '../tasks';
 import { getVocabularyState, loadVocabulary, subscribeVocabulary } from '../vocabularyStore';
+import { sectionHeaderMascotId } from '../mascot';
+import { Mascot } from './Mascot';
 
 const choiceClass = (active: boolean) => (
   active
@@ -326,7 +328,14 @@ export function TasksPage({
   return (
     <div className="mx-auto w-full max-w-3xl">
       {onBack && <BackButton onClick={onBack} />}
-      <h1 className="text-2xl font-bold">{showSettings ? 'Tasks' : 'Task packs'}</h1>
+      {showSettings ? (
+        <h1 className="text-2xl font-bold">Tasks</h1>
+      ) : (
+        <div className="mascot-header justify-start">
+          <Mascot id={sectionHeaderMascotId('task-packs')} size="sm" loading="eager" />
+          <h1 className="mascot-header-copy text-2xl font-bold">Task packs</h1>
+        </div>
+      )}
       <p className="mt-2 text-base">
         {showSettings
           ? 'Choose how often a pack arrives, and the same options you use for a lesson. The lessons themselves are in Task packs.'
