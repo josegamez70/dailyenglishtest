@@ -2321,7 +2321,7 @@ const App: React.FC = () => {
         </div>
       )}
       {!account.signedIn && view !== 'story' && (
-        <header className={`mb-2 w-full mx-auto ${showLanding ? 'max-w-2xl md:max-w-3xl' : 'max-w-4xl'}`}>
+        <header className={`mb-2 w-full mx-auto ${showLanding ? (guestChallenge ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl') : 'max-w-4xl'}`}>
           <div className="flex items-center gap-2 sm:gap-4">
             <a
               href="/"
@@ -2401,7 +2401,7 @@ const App: React.FC = () => {
         {inviteCode && (
           <p
             role="status"
-            className="mb-4 w-full max-w-2xl rounded-lg border-2 border-blue-700 bg-blue-50 px-4 py-3 text-base font-semibold text-slate-900 dark:border-blue-300 dark:bg-blue-950 dark:text-blue-50 md:max-w-3xl"
+            className={`mb-4 w-full rounded-lg border-2 border-blue-700 bg-blue-50 px-4 py-3 text-base font-semibold text-slate-900 dark:border-blue-300 dark:bg-blue-950 dark:text-blue-50 ${guestChallenge ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'}`}
           >
             {inviteBannerText(inviteName)}
           </p>

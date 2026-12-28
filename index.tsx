@@ -13,6 +13,7 @@ import './videoclub.css';
 import './seoPractice.css';
 import './dictionaryPopup.css';
 import './mascot.css';
+import './landing.css';
 
 const analyticsToken = import.meta.env.VITE_CF_ANALYTICS_TOKEN;
 if (analyticsToken) {
