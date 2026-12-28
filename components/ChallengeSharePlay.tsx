@@ -20,6 +20,8 @@ import { useQuizQuestionAnchor } from '../scrollQuiz';
 import { useRetroTheme } from '../retroTheme';
 import { shareLevelBadge, shareMissDrafts, stashShareWords } from '../shareGuest';
 import { ShareCreateCta, ShareGuestOffer, ShareLevelBadge } from './ShareConvert';
+import { Mascot } from './Mascot';
+import { DialogueLines } from './DialogueLines';
 
 type Step = {
   part: 'reading' | 'listening' | 'grammar';
@@ -303,7 +305,10 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
   return (
     <main className="mx-auto min-h-screen max-w-xl px-4 py-6">
       <ShareFunnel authReady={authKnown} started={started} finished={finished} score={yours} signedIn={signedIn} />
-      <a href="https://dailyenglishtest.es" className="text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
+      <div className="mascot-header items-center">
+        <Mascot id="cassie-saludo" size="sm" loading="eager" />
+        <a href="https://dailyenglishtest.es" className="mascot-header-copy text-sm font-bold text-blue-800 underline dark:text-blue-200">Daily English Test</a>
+      </div>
       <div className="mt-2 flex items-start gap-3">
         <h1 className="min-w-0 flex-1 text-2xl font-bold leading-tight">Daily challenge</h1>
         <ShareLevelBadge label={shareLevelBadge(card.lesson.level)} />
@@ -347,7 +352,16 @@ export function ChallengeSharePlay({ card }: { card: ShareCard }) {
                   )}
                 </>
               )}
-              {transcriptOpen && heard && <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{heard}</p>}
+              {transcriptOpen && heard && (
+                listening && Array.isArray(listening.dialogue) && listening.dialogue.length > 0 ? (
+                  <DialogueLines
+                    turns={(listening.dialogue as { speaker: string; line: string }[])}
+                    className="mt-3 text-lg leading-relaxed"
+                  />
+                ) : (
+                  <p className="mt-3 whitespace-pre-wrap text-lg leading-relaxed">{heard}</p>
+                )
+              )}
             </>
           )}
           <div ref={quizQuestion.ref} className="quiz-question">

@@ -15,6 +15,7 @@ import { translateToSpanish } from '../contextDefine';
 import { defineSearchText, meaningToSave, searchLookupTerm, type DictEntry } from '../dictionary';
 import { PronounceButton, stopPronunciation } from './PronounceButton';
 import { SavedMeaning, SenseText } from './SenseText';
+import { Mascot } from './Mascot';
 import type { PronunciationAccent } from '../pronounce';
 import {
   buildVocabQuiz,
@@ -756,7 +757,10 @@ export function VocabularyPage({
       {!practice && mode !== 'list' && (
         <BackButton onClick={() => setMode('list')} label="Back to Vocabulary builder" />
       )}
-      <h1 className="text-2xl font-bold">Vocabulary builder</h1>
+      <div className="mascot-header">
+        <Mascot id="cassie-vocabulario" size="sm" />
+        <h1 className="mascot-header-copy text-2xl font-bold">Vocabulary builder</h1>
+      </div>
       {(userId || fixture) && (
         <p className="mt-1 text-base font-semibold" role="status">{rows.length} saved</p>
       )}

@@ -48,6 +48,9 @@ import { loadBadgeStats } from './badgeStats';
 import { publishBadgeProgress } from './badgeToast';
 import { LevelUnlockDialog } from './components/LevelUnlockNotice';
 import { ExerciseComplete } from './components/ExerciseComplete';
+import { Mascot } from './components/Mascot';
+import { DialogueLines } from './components/DialogueLines';
+import { configMascotId, resultEncouragement, resultMascotId } from './mascot';
 import { NotFound, PageFallback } from './components/NotFound';
 import { buildShareLink, shareIdFromPath } from './shareChallenge';
 import { SpanishWhy, answerStatus } from './components/SpanishWhy';
@@ -1490,8 +1493,9 @@ const App: React.FC = () => {
   const configScreen = (
     <div className="w-full max-w-2xl mx-auto">
       {account.signedIn && <h1 className="sr-only">Practice English</h1>}
-      <div className="mb-4 text-center">
-        <p className="text-lg font-semibold text-slate-900 dark:text-slate-50" role="status">
+      <div className="mascot-header mb-4">
+        <Mascot id={configMascotId(practiceType, contentFormat)} size="sm" loading="eager" />
+        <p className="mascot-header-copy text-lg font-semibold text-slate-900 dark:text-slate-50" role="status">
           Selected mode: {practiceType === 'reading' ? 'Reading' : 'Listening'}
         </p>
       </div>
@@ -1794,23 +1798,13 @@ const App: React.FC = () => {
   const renderDialogueLines = (highlight: boolean) => {
     const turns: DialogueTurn[] = parseDialogue(story);
     return (
-      <div
-        className={`mt-4 space-y-3 leading-relaxed ${fontClass}`}
-        data-transcript={highlight ? (androidDevice ? 'static' : 'synced') : undefined}
-      >
-        {turns.map((turn, index) => {
-          const active = highlight && !androidDevice && index === activeTurn;
-          return (
-            <p
-              key={`${turn.speaker}-${index}`}
-              className={active ? 'rounded bg-amber-200 px-1 text-slate-900' : 'text-slate-900 dark:text-slate-50'}
-            >
-              <span className="font-bold">{turn.speaker}:</span>{' '}
-              <DefinedText text={turn.line} />
-            </p>
-          );
-        })}
-      </div>
+      <DialogueLines
+        turns={turns}
+        highlightIndex={highlight && !androidDevice ? activeTurn : null}
+        className={`mt-4 leading-relaxed ${fontClass}`}
+        transcript={highlight ? (androidDevice ? 'static' : 'synced') : undefined}
+        renderLine={(line) => <DefinedText text={line} />}
+      />
     );
   };
 
@@ -1852,6 +1846,11 @@ const App: React.FC = () => {
     <>
       <BackButton onClick={leaveExercise} label={exerciseBackLabel} />
       <div className="phase2-lift bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-lg w-full max-w-3xl mx-auto">
+        {contentFormat === 'dialogue' && (
+          <div className="mb-3 flex justify-center">
+            <Mascot id="ping-y-pong-dialogo" size="sm" />
+          </div>
+        )}
         <h2 className="text-lg sm:text-3xl font-bold text-center text-slate-900 dark:text-slate-50 whitespace-nowrap">
           {practiceType === 'reading'
             ? 'Read the story'
@@ -2032,11 +2031,19 @@ const App: React.FC = () => {
       <>
         <BackButton onClick={leaveExercise} label={exerciseBackLabel} />
         <div className="phase2-lift bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-lg w-full max-w-3xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-2 text-slate-900 dark:text-slate-50">Quiz Complete!</h2>
-          <p className="text-center text-xl text-slate-800 dark:text-slate-100 mb-2">
-            You scored {score} out of {quiz.length} ({percentage}%)
-          </p>
-          <p className="text-center text-lg font-semibold text-blue-800 dark:text-blue-200">{feedback}</p>
+        <h2 className="text-3xl font-bold text-center mb-2 text-slate-900 dark:text-slate-50">Quiz Complete!</h2>
+        {!resultCelebrate && (
+          <div className="mb-3 flex justify-center">
+            <Mascot id={resultMascotId(score, quiz.length, percentage)} size="md" />
+          </div>
+        )}
+        <p className="text-center text-xl text-slate-800 dark:text-slate-100 mb-2">
+          You scored {score} out of {quiz.length} ({percentage}%)
+        </p>
+        {!resultCelebrate && (
+          <p className="mascot-encourage mb-2 text-slate-800 dark:text-slate-100">{resultEncouragement(score, quiz.length, percentage)}</p>
+        )}
+        <p className="text-center text-lg font-semibold text-blue-800 dark:text-blue-200">{feedback}</p>
           <div className="mb-6 flex justify-center"><SpanishWhy text={feedback} /></div>
           <div className="space-y-4">
             {quiz.map((question, index) => {
@@ -2269,6 +2276,7 @@ const App: React.FC = () => {
           estimateSeconds={loadingEstimate}
           note={loadingNote}
           onCancel={handleCancelGenerate}
+          practiceType={practiceType}
         />
       )}
       {storyReviewOpen && view === 'quiz' && (
@@ -2284,6 +2292,11 @@ const App: React.FC = () => {
               <p className="text-base font-semibold text-slate-900 dark:text-slate-50">
                 You are on question {currentQuestionIndex + 1} of {quiz.length}. Your answers are saved.
               </p>
+              {contentFormat === 'dialogue' && parseDialogue(story).length > 0 && (
+                <div className="mb-3 flex justify-center">
+                  <Mascot id="ping-y-pong-dialogo" size="sm" />
+                </div>
+              )}
               {practiceType === 'listening' ? (
                 renderListeningControls()
               ) : (

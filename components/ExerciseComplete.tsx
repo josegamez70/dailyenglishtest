@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { playResultSounds, prefersReducedMotion } from '../effects';
 import { RetroWindow } from './RetroWindow';
 import { ShareMenu, type ShareLink } from './ShareMenu';
+import { resultEncouragement, resultMascotId } from '../mascot';
+import { Mascot } from './Mascot';
 
 function ScoreSegments({ score, total }: { score: number; total: number }) {
   const count = Math.max(0, total);
@@ -78,7 +80,11 @@ export function ExerciseComplete({
       <div className="phase2-dialog-card">
         <RetroWindow title="Exercise complete!">
           <h2 id="exercise-complete-title" className="phase2-heading">Exercise complete!</h2>
+          <div className="mt-2 flex justify-center">
+            <Mascot id={resultMascotId(score, total)} size="md" />
+          </div>
           <p className="phase2-score">{score} / {total}</p>
+          <p className="mascot-encourage">{resultEncouragement(score, total)}</p>
           <ScoreSegments score={score} total={total} />
           <div className="mt-4 flex flex-col gap-2">
             <button type="button" onClick={onReview} className="rounded-lg bg-blue-700 px-4 py-3 text-lg font-bold text-white hover:bg-blue-800">

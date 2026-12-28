@@ -3,6 +3,7 @@ import { loadPublicChallengeBoard } from '../dailyChallengeClient';
 import { formatDuration, presentChallenge, type ChallengeEntry, type ChallengeLevel } from '../dailyChallenge';
 import { formatPercent } from '../scoreboard';
 import { SignInBox } from './SignInBox';
+import { Mascot } from './Mascot';
 
 const LEVELS: { id: ChallengeLevel; title: string; text: string }[] = [
   { id: 'B1', title: 'B1', text: 'Reading, listening y grammar de nivel B1.' },
@@ -138,9 +139,12 @@ export function DailyChallengeGuestLanding() {
           decoding="async"
           className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
         />
-        <h1 className="text-4xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
-          El reto de hoy
-        </h1>
+        <div className="mascot-header mx-auto max-w-lg">
+          <Mascot id="cassie-saludo" size="sm" loading="eager" />
+          <h1 className="mascot-header-copy text-left text-3xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
+            El reto de hoy
+          </h1>
+        </div>
         <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
           Reading, listening y grammar en tu nivel (B1, B2 o C1). Un solo intento puntuado. Se renueva cada medianoche (Madrid)
         </p>
