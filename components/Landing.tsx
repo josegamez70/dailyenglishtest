@@ -208,30 +208,41 @@ export function Landing() {
     if (window.location.hash === '#sign-in') focusSignIn();
   }, []);
   return (
-    <main className="w-full max-w-2xl md:max-w-3xl">
+    <main className="landing-page w-full">
       <style>{motionCss}</style>
-      <section className="px-1 pt-5 text-center sm:pt-8">
-        <img
-          src="/logo-det-512.webp"
-          alt="Daily English Test"
-          width={512}
-          height={512}
-          decoding="async"
-          className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
-        />
-        <div className="mascot-header mx-auto max-w-lg">
-          <Mascot id="cassie-saludo" size="sm" loading="eager" />
-          <h1 className="mascot-header-copy text-left text-3xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
-            Your English at your own pace.
-          </h1>
+      <section className="landing-hero" aria-labelledby="landing-hero-title">
+        <div className="landing-hero-grid">
+          <img
+            src="/logo-det-512.webp"
+            alt="Daily English Test"
+            width={512}
+            height={512}
+            decoding="async"
+            className="landing-hero-logo"
+          />
+          <div className="landing-hero-copy">
+            <h1 id="landing-hero-title" className="landing-hero-title">
+              Your <span className="landing-hero-accent">English</span> at your own pace.
+            </h1>
+            <p className="landing-hero-levels">B1 · B2 · C1</p>
+            <p className="landing-hero-lead">
+              Daily English Test is for B1, B2, and C1 learners. Practise reading, listening, and grammar for exams at those levels. It is not an official exam board, and it does not guarantee a higher score.
+            </p>
+          </div>
+          <div className="landing-hero-mascot">
+            <Mascot id="cassie-saludo" size="lg" loading="eager" className="landing-hero-cassie" />
+          </div>
         </div>
-        <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
-          Daily English Test is for B1, B2, and C1 learners. Practise reading, listening, and grammar for exams at those levels. It is not an official exam board, and it does not guarantee a higher score.
-        </p>
+        <div className="landing-hero-cta">
+          <SignInBox submitLabel="Send link" />
+        </div>
+        <div className="landing-hero-bar" aria-hidden="true">
+          <span />
+          <span />
+        </div>
       </section>
 
-      <div className="mt-6 sm:mt-8">
-        <SignInBox submitLabel="Send link" />
+      <div className="landing-hero-secondary">
         <p className="mt-4 text-center">
           <a href="/videoclub" className="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-slate-900 px-4 py-2 text-base font-bold text-slate-900 dark:border-slate-100 dark:text-slate-50">VHS Video Club</a>
         </p>
