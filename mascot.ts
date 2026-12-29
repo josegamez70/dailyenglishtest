@@ -4,10 +4,20 @@ export const MASCOT_IDS = [
   'cassie-saludo',
   'cassie-reading',
   'cassie-listening',
+  'cassie-reading-dialogo',
+  'cassie-listening-dialogo',
   'cassie-dialogo',
   'cassie-vocabulario',
   'cassie-grammar',
   'cassie-celebracion-5-de-5',
+] as const;
+
+/** Reading and Listening poses swapped on the create-exercise screen. */
+export const CONFIG_MASCOT_IDS = [
+  'cassie-reading',
+  'cassie-listening',
+  'cassie-reading-dialogo',
+  'cassie-listening-dialogo',
 ] as const;
 
 export type MascotId = (typeof MASCOT_IDS)[number];
@@ -37,6 +47,18 @@ export const MASCOTS: Record<MascotId, MascotMeta> = {
     alt: 'Cassie escuchando con auriculares',
     width: 360,
     height: 515,
+  },
+  'cassie-reading-dialogo': {
+    src: '/mascots/cassie-reading-dialogo.png',
+    alt: 'Cassie leyendo un diálogo',
+    width: 734,
+    height: 768,
+  },
+  'cassie-listening-dialogo': {
+    src: '/mascots/cassie-listening-dialogo.png',
+    alt: 'Cassie escuchando un diálogo',
+    width: 631,
+    height: 768,
   },
   'cassie-dialogo': {
     src: '/mascots/cassie-dialogo.png',
@@ -83,18 +105,26 @@ export function resultMascotId(score: number, total: number, percent?: number | 
   return isPerfectScore(score, total, percent) ? 'cassie-celebracion-5-de-5' : 'cassie-vocabulario';
 }
 
-export function loadingMascotId(practiceType: string | null | undefined): MascotId {
-  if (practiceType === 'listening') return 'cassie-listening';
+export function loadingMascotId(
+  practiceType: string | null | undefined,
+  format?: string | null,
+): MascotId {
   if (practiceType === 'grammar') return 'cassie-grammar';
+  if (format === 'dialogue' && (practiceType === 'reading' || practiceType === 'listening')) {
+    return configMascotId(practiceType, 'dialogue');
+  }
+  if (practiceType === 'listening') return 'cassie-listening';
   return 'cassie-vocabulario';
 }
 
-/** One mascot for the create-exercise screen: dialogue, then the selected mode. */
+/** One mascot for the create-exercise screen from the selected mode and format. */
 export function configMascotId(
   practiceType: 'reading' | 'listening',
   format: 'text' | 'dialogue',
 ): MascotId {
-  if (format === 'dialogue') return 'cassie-dialogo';
+  if (format === 'dialogue') {
+    return practiceType === 'listening' ? 'cassie-listening-dialogo' : 'cassie-reading-dialogo';
+  }
   return practiceType === 'listening' ? 'cassie-listening' : 'cassie-reading';
 }
 
