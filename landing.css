@@ -113,6 +113,7 @@
 
 .landing-hero-cta form {
   margin-bottom: 0;
+  width: 100%;
   max-width: none;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 10px 24px -18px rgba(19, 32, 63, 0.45);
@@ -235,6 +236,14 @@ html[data-theme="retro95"] .landing-hero-logo {
 
 html[data-theme="retro95"] .landing-hero-bar {
   height: 6px;
+}
+
+@media (min-width: 640px) {
+  .landing-hero-cta form {
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
 }
 
 @media (min-width: 768px) {
