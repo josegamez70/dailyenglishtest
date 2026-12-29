@@ -6,6 +6,7 @@ export const MASCOT_IDS = [
   'cassie-listening',
   'cassie-dialogo',
   'cassie-vocabulario',
+  'cassie-grammar',
   'cassie-celebracion-5-de-5',
 ] as const;
 
@@ -49,6 +50,12 @@ export const MASCOTS: Record<MascotId, MascotMeta> = {
     width: 328,
     height: 472,
   },
+  'cassie-grammar': {
+    src: '/mascots/cassie-grammar.png',
+    alt: 'Cassie con lápiz y libreta',
+    width: 550,
+    height: 768,
+  },
   'cassie-celebracion-5-de-5': {
     src: '/mascots/cassie-celebracion-5-de-5.png',
     alt: 'Cassie celebrando un resultado perfecto',
@@ -77,7 +84,9 @@ export function resultMascotId(score: number, total: number, percent?: number | 
 }
 
 export function loadingMascotId(practiceType: string | null | undefined): MascotId {
-  return practiceType === 'listening' ? 'cassie-listening' : 'cassie-vocabulario';
+  if (practiceType === 'listening') return 'cassie-listening';
+  if (practiceType === 'grammar') return 'cassie-grammar';
+  return 'cassie-vocabulario';
 }
 
 /** One mascot for the create-exercise screen: dialogue, then the selected mode. */
@@ -98,7 +107,7 @@ export type PracticeSection = 'grammar' | 'task-packs' | 'situations' | 'videocl
 
 /** Header mascot for the four remaining practice sections. */
 export function sectionHeaderMascotId(section: PracticeSection): MascotId {
-  if (section === 'grammar') return 'cassie-vocabulario';
+  if (section === 'grammar') return 'cassie-grammar';
   if (section === 'task-packs') return 'cassie-saludo';
   if (section === 'situations') return 'cassie-dialogo';
   return 'cassie-listening';

@@ -17,8 +17,12 @@ import {
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('all six official Cassie mascot PNGs are in public/mascots', () => {
-  assert.equal(MASCOT_IDS.length, 6);
+test('all seven official Cassie mascot PNGs are in public/mascots', () => {
+  assert.equal(MASCOT_IDS.length, 7);
+  assert.equal(MASCOT_IDS.includes('cassie-grammar'), true);
+  assert.equal(MASCOTS['cassie-grammar'].alt, 'Cassie con lápiz y libreta');
+  assert.equal(MASCOTS['cassie-grammar'].width, 550);
+  assert.equal(MASCOTS['cassie-grammar'].height, 768);
   for (const id of MASCOT_IDS) {
     const file = new URL(`../public/mascots/${id}.png`, import.meta.url);
     assert.equal(existsSync(file), true, id);
@@ -130,6 +134,7 @@ test('home, vocabulary, and shared exercise pages place the specified mascots', 
   assert.match(read('../components/Landing.tsx'), /cassie-saludo/);
   assert.match(read('../components/Landing.tsx'), /loading="eager"/);
   assert.match(read('../components/VocabularyPage.tsx'), /cassie-vocabulario/);
+  assert.equal(read('../components/VocabularyPage.tsx').includes('cassie-grammar'), false);
   assert.match(read('../components/SharePage.tsx'), /cassie-saludo/);
   assert.match(read('../components/SharePage.tsx'), /loading="eager"/);
   assert.match(read('../components/GuestLandings.tsx'), /cassie-saludo/);
@@ -140,7 +145,7 @@ test('home, vocabulary, and shared exercise pages place the specified mascots', 
 });
 
 test('Grammar, Task packs, Situations, and VHS headers use the specified Cassie poses', () => {
-  assert.equal(sectionHeaderMascotId('grammar'), 'cassie-vocabulario');
+  assert.equal(sectionHeaderMascotId('grammar'), 'cassie-grammar');
   assert.equal(sectionHeaderMascotId('task-packs'), 'cassie-saludo');
   assert.equal(sectionHeaderMascotId('situations'), 'cassie-dialogo');
   assert.equal(sectionHeaderMascotId('videoclub'), 'cassie-listening');
@@ -160,8 +165,8 @@ test('Grammar, Task packs, Situations, and VHS headers use the specified Cassie 
   assert.equal(read('../components/SituationBriefing.tsx').includes('Mascot'), false);
 });
 
-test('Grammar loading floats Cassie vocabulario, and result screens celebrate only 100%', () => {
-  assert.equal(loadingMascotId('grammar'), 'cassie-vocabulario');
+test('Grammar loading floats Cassie grammar, and result screens celebrate only 100%', () => {
+  assert.equal(loadingMascotId('grammar'), 'cassie-grammar');
   assert.equal(resultMascotId(6, 6), 'cassie-celebracion-5-de-5');
   assert.equal(resultMascotId(5, 6), 'cassie-vocabulario');
   assert.notEqual(resultMascotId(5, 6, 83), 'cassie-celebracion-5-de-5');
