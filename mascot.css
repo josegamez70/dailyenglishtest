@@ -7,6 +7,16 @@
   overflow: hidden;
 }
 
+.mascot-stack {
+  position: relative;
+}
+
+.mascot-idle {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .mascot {
   display: block;
   object-fit: contain;

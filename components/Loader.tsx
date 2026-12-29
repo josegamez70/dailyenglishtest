@@ -10,6 +10,7 @@ interface LoaderProps {
   note?: string | null;
   onCancel: () => void;
   practiceType?: 'reading' | 'listening' | string | null;
+  format?: 'text' | 'dialogue' | string | null;
 }
 
 function progressPercent(elapsedSeconds: number, estimateSeconds: number): number {
@@ -26,7 +27,7 @@ function phaseMessage(elapsedSeconds: number, estimateSeconds: number, note?: st
   return 'Almost ready...';
 }
 
-const Loader: React.FC<LoaderProps> = ({ startedAt, estimateSeconds, note, onCancel, practiceType = null }) => {
+const Loader: React.FC<LoaderProps> = ({ startedAt, estimateSeconds, note, onCancel, practiceType = null, format = null }) => {
   const startedAtRef = useRef(startedAt);
   startedAtRef.current = startedAt;
   const [elapsedSeconds, setElapsedSeconds] = useState(() => elapsedWholeSeconds(startedAt, Date.now()));
@@ -49,7 +50,7 @@ const Loader: React.FC<LoaderProps> = ({ startedAt, estimateSeconds, note, onCan
       aria-busy="true"
       aria-label="Creating your lesson"
     >
-      <Mascot id={loadingMascotId(practiceType)} size="md" loading="eager" float />
+      <Mascot id={loadingMascotId(practiceType, format)} size="md" loading="eager" float />
       <div className="w-16 h-16 border-4 border-blue-300 border-t-transparent rounded-full animate-spin"></div>
       <p className="text-white text-xl font-semibold mt-5 text-center">{phaseMessage(elapsedSeconds, estimateSeconds, note)}</p>
       <p className="text-slate-100 text-base mt-2 text-center">

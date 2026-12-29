@@ -48,7 +48,7 @@ import { loadBadgeStats } from './badgeStats';
 import { publishBadgeProgress } from './badgeToast';
 import { LevelUnlockDialog } from './components/LevelUnlockNotice';
 import { ExerciseComplete } from './components/ExerciseComplete';
-import { Mascot } from './components/Mascot';
+import { ConfigMascot, Mascot } from './components/Mascot';
 import { DialogueLines } from './components/DialogueLines';
 import { configMascotId, resultEncouragement, resultMascotId } from './mascot';
 import { NotFound, PageFallback } from './components/NotFound';
@@ -1494,7 +1494,7 @@ const App: React.FC = () => {
     <div className="w-full max-w-2xl mx-auto">
       {account.signedIn && <h1 className="sr-only">Practice English</h1>}
       <div className="mascot-header mb-4">
-        <Mascot id={configMascotId(practiceType, contentFormat)} size="sm" loading="eager" />
+        <ConfigMascot id={configMascotId(practiceType, contentFormat)} size="sm" />
         <p className="mascot-header-copy text-lg font-semibold text-slate-900 dark:text-slate-50" role="status">
           Selected mode: {practiceType === 'reading' ? 'Reading' : 'Listening'}
         </p>
@@ -1848,7 +1848,7 @@ const App: React.FC = () => {
       <div className="phase2-lift bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-lg w-full max-w-3xl mx-auto">
         {contentFormat === 'dialogue' && (
           <div className="mb-3 flex justify-center">
-            <Mascot id="cassie-dialogo" size="sm" />
+            <Mascot id={configMascotId(practiceType, 'dialogue')} size="sm" />
           </div>
         )}
         <h2 className="text-lg sm:text-3xl font-bold text-center text-slate-900 dark:text-slate-50 whitespace-nowrap">
@@ -2277,6 +2277,7 @@ const App: React.FC = () => {
           note={loadingNote}
           onCancel={handleCancelGenerate}
           practiceType={practiceType}
+          format={contentFormat}
         />
       )}
       {storyReviewOpen && view === 'quiz' && (
@@ -2294,7 +2295,7 @@ const App: React.FC = () => {
               </p>
               {contentFormat === 'dialogue' && parseDialogue(story).length > 0 && (
                 <div className="mb-3 flex justify-center">
-                  <Mascot id="cassie-dialogo" size="sm" />
+                  <Mascot id={configMascotId(practiceType, 'dialogue')} size="sm" />
                 </div>
               )}
               {practiceType === 'listening' ? (
