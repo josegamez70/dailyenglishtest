@@ -23,6 +23,7 @@ import {
   listeningBankQuery,
   listeningContentHash,
   listeningFocuses,
+  listeningDimensions,
   listeningLessonFromBankPayload,
   listeningSlotKey,
   listeningSlots,
@@ -575,6 +576,13 @@ test('text and dialogue fixtures both satisfy the bank and the speech markup', a
   const textSpeech = buildListeningSsml({ format: 'text', story: text, dialogue: [] });
   assert.match(textSpeech.ssml, new RegExp(AZURE_VOICE_FEMALE));
   assert.equal(textSpeech.ssml.includes(AZURE_VOICE_MALE), false);
+  const voicedText = buildListeningSsml({ format: 'text', story: text, dialogue: [], voicePair: 7 });
+  assert.equal(voicedText.ssml.includes('en-AU-WilliamMultilingualNeural'), true);
+  assert.equal(voicedText.ssml.includes(AZURE_VOICE_FEMALE), false);
+  const textDims = listeningDimensions(textLesson!, 'listening/' + 'a'.repeat(64) + '.mp3', undefined, 7);
+  assert.equal(textDims.voicePair, 7);
+  const legacyTextDims = listeningDimensions(textLesson!, 'listening/' + 'a'.repeat(64) + '.mp3');
+  assert.equal('voicePair' in legacyTextDims, false);
   const lines = [
     'I missed the early train and waited outside today.',
     'We can take the next one if we hurry now please.',

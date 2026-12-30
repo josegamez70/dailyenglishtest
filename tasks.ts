@@ -121,7 +121,7 @@ export type PracticePiece = {
   /** Private-bucket mp3 for a live task listening piece. A bank piece uses bankId instead. */
   audioPath?: string;
   audioSlowPath?: string;
-  /** Dialogue cast index, kept so the slower file uses the same Azure pair. */
+  /** Dialogue cast index, or monologue voice index, kept so the slower file uses the same Azure voice. */
   voicePair?: number;
   /** Set when Azure could not store the normal mp3, so pack creation can continue. */
   audioAttempted?: boolean;

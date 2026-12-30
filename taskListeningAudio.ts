@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildListeningSsml, listeningProfileSpeed, pickDialogueVoicePair, storedDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { buildListeningSsml, listeningProfileSpeed, monologueNarratorGender, pickDialogueVoicePair, pickMonologueVoiceIndex, storedListeningVoice, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { exerciseBankId, isBankId } from './exerciseBank.ts';
 import {
   audioSlowPathFromDimensions,
@@ -135,10 +135,12 @@ export async function storeTaskListeningAudio(
     console.log(JSON.stringify({ stage: 'listening_browser_tts', reason: 'no_story', task: true, packId }));
     return { ok: false, fallback: 'browser', piece: skipped };
   }
-  if (speech.format === 'dialogue' && storedDialogueVoicePair(speech.voicePair) == null) {
+  if (storedListeningVoice(speech.format, speech.voicePair) == null) {
     const alreadySpoken = typeof piece.audioPath === 'string' || typeof piece.audioSlowPath === 'string';
     if (!alreadySpoken) {
-      const voicePair = pickDialogueVoicePair();
+      const voicePair = speech.format === 'dialogue'
+        ? pickDialogueVoicePair()
+        : pickMonologueVoiceIndex(Math.random, monologueNarratorGender(speech.story));
       speech = { ...speech, voicePair };
       await savePiece(admin, userId, packId, { ...piece, voicePair });
     }
@@ -167,7 +169,7 @@ export async function storeTaskListeningAudio(
   }
   const next = {
     ...piece,
-    ...(speech.format === 'dialogue' && speech.voicePair != null ? { voicePair: speech.voicePair } : {}),
+    ...(speech.voicePair != null ? { voicePair: speech.voicePair } : {}),
     ...(slow ? { audioSlowPath: spoken.path } : { audioPath: spoken.path }),
   };
   await savePiece(admin, userId, packId, next);

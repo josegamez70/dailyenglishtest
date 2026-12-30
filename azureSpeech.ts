@@ -3,7 +3,7 @@ import { audioSpokenLine, parseDialogue, speakerFromName, type DialogueTurn, typ
 /** Neural mp3 the bank stores and the player streams. */
 export const AZURE_TTS_OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 
-/** American English neural voices. A woman is Ava. A man is Andrew. Text uses Ava. */
+/** American English neural voices. A woman is Ava. A man is Andrew. A story without a stored voice uses Ava. */
 export const AZURE_VOICE_FEMALE = 'en-US-AvaMultilingualNeural';
 export const AZURE_VOICE_MALE = 'en-US-AndrewMultilingualNeural';
 
@@ -29,6 +29,24 @@ export const DIALOGUE_VOICE_PAIRS: readonly DialogueVoicePair[] = [
 /** Missing or unknown stored indexes stay on Ava and Andrew, matching already-recorded audio. */
 export const DEFAULT_DIALOGUE_VOICE_PAIR = 0;
 
+/** One Azure voice a text listening can use. The twelve names are the six dialogue pairs, woman then man. */
+export type MonologueVoice = {
+  name: string;
+  gender: SpeakerGender;
+};
+
+/**
+ * Approved monologue voices, in pair order. A new story picks one at random and
+ * keeps it for the slower file of that same lesson. Index 0 is Ava.
+ */
+export const MONOLOGUE_VOICES: readonly MonologueVoice[] = DIALOGUE_VOICE_PAIRS.flatMap((pair) => [
+  { name: pair.female, gender: 'female' as const },
+  { name: pair.male, gender: 'male' as const },
+]);
+
+/** Missing or unknown stored indexes stay on Ava, matching already-recorded story audio. */
+export const DEFAULT_MONOLOGUE_VOICE = 0;
+
 /** Slower Azure audio is spoken at 75% of the normal pace. The player does not stretch the file. */
 export const AZURE_SLOW_OF_NORMAL = 0.75;
 export const AZURE_VOICE_FIRST = AZURE_VOICE_FEMALE;
@@ -41,7 +59,10 @@ export type ListeningSpeech = {
   format: 'text' | 'dialogue';
   story: string;
   dialogue: DialogueTurn[];
-  /** Index into DIALOGUE_VOICE_PAIRS. Dialogues without this keep Ava and Andrew. */
+  /**
+   * Dialogues: index into DIALOGUE_VOICE_PAIRS. Stories: index into MONOLOGUE_VOICES.
+   * Missing keeps Ava and Andrew for a conversation, and Ava for a story.
+   */
   voicePair?: number;
 };
 
@@ -109,10 +130,76 @@ export function pickDialogueVoicePair(random: () => number = Math.random): numbe
   return Math.min(DIALOGUE_VOICE_PAIRS.length - 1, Math.floor(roll * DIALOGUE_VOICE_PAIRS.length));
 }
 
-/** Attach a pair to dialogue speech. Text lessons ignore it. */
+/** A stored monologue voice index, or null when the lesson never recorded one. */
+export function storedMonologueVoiceIndex(value: unknown): number | null {
+  const index = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isInteger(index) || index < 0 || index >= MONOLOGUE_VOICES.length) return null;
+  return index;
+}
+
+/** Stored voice index for this format, or null when the lesson never recorded one. */
+export function storedListeningVoice(format: 'text' | 'dialogue', value: unknown): number | null {
+  return format === 'dialogue' ? storedDialogueVoicePair(value) : storedMonologueVoiceIndex(value);
+}
+
+/** Voice name for this monologue index. Unknown values use Ava. */
+export function monologueVoiceName(index: unknown = DEFAULT_MONOLOGUE_VOICE): string {
+  return MONOLOGUE_VOICES[storedMonologueVoiceIndex(index) ?? DEFAULT_MONOLOGUE_VOICE].name;
+}
+
+/**
+ * A clearly gendered first-person narrator, when metadata or the story exposes it.
+ * Third-person stories, mixed cues, and unclear first person return null.
+ */
+export function monologueNarratorGender(
+  story: string,
+  metadata?: { gender?: unknown; narratorGender?: unknown } | null,
+): SpeakerGender | null {
+  const exposed = metadata?.narratorGender ?? metadata?.gender;
+  if (exposed === 'female' || exposed === 'male') return exposed;
+  const text = String(story ?? '');
+  if (!/\b(?:I|I'm|I've|I'd|I'll|my|me|myself)\b/i.test(text)) return null;
+  const femaleSelf = /\b(?:I am|I'm)\s+(?:a |an )?(?:woman|girl|mother|wife|lady|actress|waitress|businesswoman|daughter|sister|aunt|niece|grandmother|grandma)\b/i.test(text)
+    || /\bas a (?:woman|girl|mother|wife|lady)\b/i.test(text);
+  const maleSelf = /\b(?:I am|I'm)\s+(?:a |an )?(?:man|boy|father|husband|gentleman|actor|waiter|businessman|son|brother|uncle|nephew|grandfather|grandpa)\b/i.test(text)
+    || /\bas a (?:man|boy|father|husband|gentleman)\b/i.test(text);
+  const named = text.match(/\b(?:[Mm]y name is|I am|I'm)\s+([A-Z][a-z]+)\b/);
+  const listed = named ? speakerFromName(named[1]) : null;
+  const female = femaleSelf || listed?.gender === 'female';
+  const male = maleSelf || listed?.gender === 'male';
+  if (female && !male) return 'female';
+  if (male && !female) return 'male';
+  return null;
+}
+
+/** One of the twelve approved monologue voices. A known narrator gender limits the pool. */
+export function pickMonologueVoiceIndex(
+  random: () => number = Math.random,
+  gender?: SpeakerGender | null,
+): number {
+  const pool = MONOLOGUE_VOICES.flatMap((voice, index) => (
+    !gender || voice.gender === gender ? [index] : []
+  ));
+  const indexes = pool.length ? pool : MONOLOGUE_VOICES.map((_, index) => index);
+  const roll = random();
+  if (!Number.isFinite(roll) || roll <= 0) return indexes[0];
+  return indexes[Math.min(indexes.length - 1, Math.floor(roll * indexes.length))];
+}
+
+/** Voice index for a newly spoken listening lesson. */
+export function pickListeningVoice(
+  format: 'text' | 'dialogue',
+  story = '',
+  metadata?: { gender?: unknown; narratorGender?: unknown } | null,
+  random: () => number = Math.random,
+): number {
+  if (format === 'dialogue') return pickDialogueVoicePair(random);
+  return pickMonologueVoiceIndex(random, monologueNarratorGender(story, metadata));
+}
+
+/** Attach a stored voice index. Dialogues keep a pair. Stories keep one monologue voice. */
 export function listeningSpeechWithVoicePair(speech: ListeningSpeech, voicePair: unknown): ListeningSpeech {
-  if (speech.format !== 'dialogue') return speech;
-  const stored = storedDialogueVoicePair(voicePair);
+  const stored = storedListeningVoice(speech.format, voicePair);
   if (stored == null) return speech;
   return { ...speech, voicePair: stored };
 }
@@ -168,8 +255,9 @@ export function azureProsodyRate(percent: number): string | null {
 }
 
 /**
- * One SSML document. A story is Ava. A conversation uses the lesson's voice pair
- * from the speaker's gender, so a woman who speaks second still gets the woman voice.
+ * One SSML document. A story uses its stored monologue voice, or Ava when none
+ * was stored. A conversation uses the lesson's voice pair from the speaker's
+ * gender, so a woman who speaks second still gets the woman voice.
  * A slower file wraps the words in prosody so Azure speaks more slowly.
  */
 export function buildListeningSsml(
@@ -200,7 +288,7 @@ export function buildListeningSsml(
   }
   const line = spokenLine(speech.story);
   return {
-    ssml: wrapSsml(`<voice name="${AZURE_VOICE_FIRST}">${voiced(escapeSsml(line))}</voice>`),
+    ssml: wrapSsml(`<voice name="${monologueVoiceName(speech.voicePair)}">${voiced(escapeSsml(line))}</voice>`),
     spokenCharacters: line.length,
     lines: line ? [line] : [],
   };

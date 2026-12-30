@@ -655,7 +655,7 @@ export function listeningDimensions(lesson: ListeningLesson, audioPath: string, 
     audioPath,
     ...(lesson.format === 'dialogue' ? { speechRevision: LISTENING_SPEECH_REVISION } : {}),
     ...(audioSlowPath ? { audioSlowPath } : {}),
-    ...(lesson.format === 'dialogue' && typeof voicePair === 'number' ? { voicePair } : {}),
+    ...(typeof voicePair === 'number' ? { voicePair } : {}),
   };
 }
 
