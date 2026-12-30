@@ -10,6 +10,7 @@ import {
 } from './taskMail.ts';
 import { madridDayKey, shiftMadridDay } from './tasks.ts';
 import { elapsedSeconds, type ChallengeLevel } from './dailyChallenge.ts';
+import { digestReplacesOldEmails } from './dailyDigestReady.ts';
 import { planScoreboardMail, type ChallengeMailPerson, type ScoreboardMailPerson, type ScoreboardMailRecipient } from './scoreboardEmail.ts';
 import { profileHandle } from './profileHandle.ts';
 import { rowFromAttempts, type ScoreAttempt } from './scoreboard.ts';
@@ -200,6 +201,7 @@ export async function planScoreboardEmailJob(env: EnvMap = runtimeEnv()): Promis
 
 export async function deliverScoreboardEmails(env: EnvMap = runtimeEnv()): Promise<ScoreboardEmailPlan & { sent: number }> {
   const plan = await planScoreboardEmailJob(env);
+  if (await digestReplacesOldEmails(env)) return { ...plan, wouldSend: false, sent: 0 };
   if (!scoreboardEmailsEnabled(env)) return { ...plan, enabled: false, wouldSend: false, sent: 0 };
   const settings = readSmtpSettings(env);
   const base = appBaseUrl(env);

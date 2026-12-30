@@ -346,3 +346,7 @@
 # One reading, returned in the response. Stays under the synchronous limit.
 [functions."daily-challenge-dry-run"]
   timeout = 26
+
+# The unified daily digest sends in batches. This file is a background function.
+[functions."daily-digest-background"]
+  timeout = 900

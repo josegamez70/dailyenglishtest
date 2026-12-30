@@ -77,13 +77,21 @@ export function buildMimeMessage(input: {
   subject: string;
   html: string;
   text: string;
+  headers?: Record<string, string>;
 }): string {
   const boundary = 'det-task-boundary';
   const encode = (value: string) => Buffer.from(value, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').trim();
+  const extra = Object.entries(input.headers ?? {}).flatMap(([name, value]) => {
+    const key = name.trim();
+    const text = value.replace(/[\r\n]+/g, ' ').trim();
+    if (!key || !text) return [];
+    return [`${key}: ${text}`];
+  });
   const lines = [
     `From: ${input.from}`,
     `To: ${input.to}`,
     `Subject: ${input.subject}`,
+    ...extra,
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
     '',
@@ -162,6 +170,7 @@ export async function sendSmtpMail(settings: SmtpSettings, input: {
   subject: string;
   html: string;
   text: string;
+  headers?: Record<string, string>;
 }): Promise<void> {
   const socket = tls.connect({ host: settings.host, port: settings.port, servername: settings.host });
   await new Promise<void>((resolve, reject) => {
@@ -194,6 +203,7 @@ export async function sendSmtpMail(settings: SmtpSettings, input: {
       subject: input.subject,
       html: input.html,
       text: input.text,
+      headers: input.headers,
     });
     const sent = await smtp.send(`${body}\r\n.`);
     if (codeOf(sent) !== 250) throw new Error('smtp_send');

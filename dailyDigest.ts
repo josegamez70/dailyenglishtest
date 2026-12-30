@@ -1,0 +1,564 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { TOPICS } from './constants.ts';
+import { formatDuration, presentChallenge, type ChallengeLevel } from './dailyChallenge.ts';
+import { tapeCoverId } from './data/vhsTapes.ts';
+import { profileHandle } from './profileHandle.ts';
+import { weightedPercent } from './scoreboard.ts';
+import { SITUATION_CARDS } from './situations/catalog.ts';
+import { TASK_PERIOD_ZONE, type TaskFrequency } from './tasks.ts';
+import { readEnvValue, type EnvMap } from './taskMail.ts';
+
+export const DAILY_DIGEST_HTML_LIMIT = 102 * 1024;
+export const DAILY_DIGEST_CAMPAIGN = 'daily_digest';
+const LEVELS: ChallengeLevel[] = ['B1', 'B2', 'C1'];
+const DEFAULT_ASSET_BASE = 'https://dailyenglishtest.es';
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+export type DigestPackSummary = {
+  slot: number;
+  reading: string;
+  listening: string;
+  grammar: string;
+};
+
+export type DigestVhs = {
+  title: string;
+  year: number;
+  genre: string;
+  level: string;
+  coverId: string;
+  imageAlt: string;
+  scene: string;
+  quizCount: number;
+};
+
+export type DigestSituation = {
+  level: ChallengeLevel;
+  title: string;
+  placeId: string;
+  imageAlt: string;
+};
+
+export type DigestScoreRow = {
+  alias: string;
+  percent: number;
+  seconds: number;
+};
+
+export type DigestScoreboard = {
+  B1: DigestScoreRow[];
+  B2: DigestScoreRow[];
+  C1: DigestScoreRow[];
+};
+
+export type DigestChallengePerson = {
+  userId: string;
+  alias: string;
+  level: ChallengeLevel;
+  correct: number;
+  total: number;
+  seconds: number;
+};
+
+export type DailyDigestInput = {
+  baseUrl: string;
+  day: string;
+  unsubscribeToken: string;
+  packs: DigestPackSummary[] | null;
+  genericPacks: boolean;
+  vhs: DigestVhs | null;
+  situations: DigestSituation[];
+  scoreboard: DigestScoreboard;
+};
+
+export type DigestRecipient = {
+  userId: string;
+  email: string;
+  confirmed: boolean;
+  emailReminders: boolean | null;
+  digestOptOut: boolean;
+  alreadySent: boolean;
+  tasksEnabled: boolean;
+  frequency: TaskFrequency;
+  packsPerDay: number;
+  packs: { slot: number; status: string; reading?: unknown; listening?: unknown; grammar?: unknown }[];
+};
+
+export type DigestPhase = 'before' | 'ready' | 'retry' | 'force' | 'after';
+
+export function dailyDigestEnabled(env: EnvMap): boolean {
+  return readEnvValue(env, 'DAILY_DIGEST_ENABLED') === 'true';
+}
+
+export function madridHour(now = new Date()): number {
+  const hour = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TASK_PERIOD_ZONE,
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).format(now);
+  return Number(hour);
+}
+
+/** 08:00 Madrid sends ready packs. 09:00 retries. 10:00 sends the rest with a generic Task packs link. */
+export function digestPhase(now = new Date()): DigestPhase {
+  const hour = madridHour(now);
+  if (hour < 8) return 'before';
+  if (hour === 8) return 'ready';
+  if (hour === 9) return 'retry';
+  if (hour === 10) return 'force';
+  return 'after';
+}
+
+export function digestDateLabel(day: string): string {
+  const [year, month, date] = day.split('-').map((part) => Number(part));
+  if (!year || !month || !date) return day;
+  const stamp = new Date(Date.UTC(year, month - 1, date, 12));
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(stamp);
+}
+
+/** Mockup line: genre, level, scene, and quiz count. */
+export function vhsDigestBlurb(vhs: DigestVhs | null): string {
+  if (!vhs) return 'Open the club to watch today\'s tape.';
+  const raw = (vhs.scene || vhs.imageAlt || 'today\'s scene').replace(/\.$/, '').trim();
+  const scene = /^a scene\b/i.test(raw)
+    ? raw.replace(/^a scene/i, 'A scene')
+    : /^(an|a)\s+\S+/i.test(raw) && raw.split(/\s+/).length > 5
+      ? raw.replace(/^a\b/i, 'A').replace(/^an\b/i, 'An')
+      : `A scene in ${raw}`;
+  const quiz = vhs.quizCount > 0 ? vhs.quizCount : 4;
+  const questions = quiz === 1 ? '1 quiz question' : `${quiz} quiz questions`;
+  return `${vhs.genre} · ${vhs.level}. ${scene}, followed by ${questions}. Want another level? Browse the club shelves and filter by B1, B2 or C1.`;
+}
+
+export function digestUrl(baseUrl: string, path: string, content: string): string {
+  const base = baseUrl.replace(/\/+$/, '');
+  const url = new URL(path.startsWith('http') ? path : `${base}${path.startsWith('/') ? path : `/${path}`}`);
+  url.searchParams.set('utm_source', 'email');
+  url.searchParams.set('utm_medium', 'daily');
+  url.searchParams.set('utm_campaign', DAILY_DIGEST_CAMPAIGN);
+  url.searchParams.set('utm_content', content);
+  return url.toString();
+}
+
+export function digestUnsubscribeSecret(env: EnvMap): string {
+  return readEnvValue(env, 'DAILY_DIGEST_SECRET') || readEnvValue(env, 'TASKS_JOB_SECRET');
+}
+
+export function signDigestToken(userId: string, secret: string): string {
+  const id = userId.trim();
+  const sig = createHmac('sha256', secret).update(`daily-digest:${id}`).digest('base64url');
+  return `${id}.${sig}`;
+}
+
+export function verifyDigestToken(token: string, secret: string): string | null {
+  const clean = token.trim();
+  const cut = clean.lastIndexOf('.');
+  if (!secret || cut < 8) return null;
+  const userId = clean.slice(0, cut);
+  const given = clean.slice(cut + 1);
+  if (!userId || !given) return null;
+  const expected = createHmac('sha256', secret).update(`daily-digest:${userId}`).digest('base64url');
+  const left = Buffer.from(given);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length) return null;
+  return timingSafeEqual(left, right) ? userId : null;
+}
+
+export function digestUnsubscribeUrl(baseUrl: string, token: string): string {
+  const base = baseUrl.replace(/\/+$/, '');
+  return `${base}/api/daily-digest-unsubscribe?token=${encodeURIComponent(token)}`;
+}
+
+/** Registered, confirmed, Task packs emails still on, and not opted out of the digest. */
+export function digestRecipientEligible(person: Pick<DigestRecipient, 'email' | 'confirmed' | 'emailReminders' | 'digestOptOut'>): boolean {
+  const email = person.email.trim().toLowerCase();
+  if (!person.confirmed || !email.includes('@') || email.endsWith('@example.com')) return false;
+  if (person.emailReminders === false) return false;
+  if (person.digestOptOut) return false;
+  return true;
+}
+
+export function digestPacksReady(person: Pick<DigestRecipient, 'tasksEnabled' | 'frequency' | 'packsPerDay' | 'packs'>): boolean {
+  if (!person.tasksEnabled) return true;
+  const wanted = person.frequency === 'weekly' ? 1 : Math.max(1, person.packsPerDay || 1);
+  if (person.packs.length < wanted) return false;
+  for (let slot = 1; slot <= wanted; slot += 1) {
+    const pack = person.packs.find((row) => row.slot === slot);
+    const status = pack?.status ?? '';
+    if (status !== 'ready' && status !== 'blocked') return false;
+  }
+  return person.packs.some((pack) => pack.status === 'ready');
+}
+
+export function digestSendDecision(input: {
+  person: DigestRecipient;
+  phase: DigestPhase;
+}): 'send' | 'wait' | 'skip' {
+  if (!digestRecipientEligible(input.person) || input.person.alreadySent) return 'skip';
+  if (input.phase === 'before' || input.phase === 'after') return 'skip';
+  if (digestPacksReady(input.person)) return 'send';
+  if (input.phase === 'force') return 'send';
+  return 'wait';
+}
+
+export function digestUseGenericPacks(person: DigestRecipient, phase: DigestPhase): boolean {
+  return phase === 'force' && !digestPacksReady(person);
+}
+
+export function topicLabel(value: string): string {
+  const raw = value.trim();
+  if (!raw) return 'Daily Life';
+  const found = TOPICS.find((topic) => topic.value === raw || topic.label === raw);
+  return found?.label ?? raw;
+}
+
+export function grammarLabel(piece: unknown): string {
+  const row = piece && typeof piece === 'object' ? piece as { exercise?: unknown; title?: unknown } : null;
+  const exercise = String(row?.exercise ?? '');
+  if (exercise === 'phrasal') return 'Phrasal verbs';
+  if (exercise === 'order') return 'Put in order';
+  if (exercise === 'blanks') return 'Fill in the blanks';
+  const title = String(row?.title ?? '').replace(/^Grammar:\s*/i, '').trim();
+  return title || 'Grammar';
+}
+
+export function packSummaries(packs: DigestRecipient['packs']): DigestPackSummary[] {
+  return packs
+    .filter((pack) => pack.status === 'ready')
+    .sort((left, right) => left.slot - right.slot)
+    .map((pack) => {
+      const reading = pack.reading && typeof pack.reading === 'object' ? pack.reading as { topic?: unknown; title?: unknown } : null;
+      const listening = pack.listening && typeof pack.listening === 'object' ? pack.listening as { topic?: unknown; title?: unknown } : null;
+      return {
+        slot: pack.slot,
+        reading: topicLabel(String(reading?.topic || reading?.title || '')),
+        listening: topicLabel(String(listening?.topic || listening?.title || '')),
+        grammar: grammarLabel(pack.grammar),
+      };
+    });
+}
+
+/** Same public name as the scoreboard email: a chosen @, then a saved alias, then the display name. */
+export function digestScoreboardAlias(input: {
+  handle?: string | null;
+  scoreboardAlias?: string | null;
+  displayName?: string | null;
+  userId: string;
+}): string {
+  const chosen = profileHandle(String(input.handle ?? ''));
+  if (chosen) return chosen;
+  const picked = String(input.scoreboardAlias ?? '').trim();
+  if (picked && !picked.includes('@')) return picked.slice(0, 40);
+  const name = String(input.displayName ?? '').trim();
+  if (name && !name.includes('@')) return name.slice(0, 40);
+  return `Learner ${input.userId.slice(0, 4).toUpperCase()}`;
+}
+
+export function rankDigestScoreboard(people: readonly DigestChallengePerson[]): DigestScoreboard {
+  const board: DigestScoreboard = { B1: [], B2: [], C1: [] };
+  for (const level of LEVELS) {
+    const ranked = presentChallenge(people.filter((person) => person.level === level).map((person) => ({
+      alias: person.userId,
+      isSelf: false,
+      demo: false,
+      correct: person.correct,
+      total: person.total,
+      seconds: person.seconds,
+    }))).top.slice(0, 3);
+    board[level] = ranked.flatMap((row) => {
+      const person = people.find((item) => item.userId === row.alias && item.level === level);
+      if (!person) return [];
+      const percent = weightedPercent(person.correct, person.total);
+      return [{
+        alias: person.alias,
+        percent: percent ?? 0,
+        seconds: person.seconds,
+      }];
+    });
+  }
+  return board;
+}
+
+export function situationEmailImage(placeId: string): string {
+  const id = placeId === 'bank' ? 'bank-teller' : placeId;
+  return `/email/situations/${id}.jpg`;
+}
+
+export function vhsEmailImage(coverId: string, tapeId = ''): string {
+  return `/email/videoclub/${tapeCoverId(tapeId || coverId, coverId)}.jpg`;
+}
+
+export function situationTitles(situations: readonly DigestSituation[]): string[] {
+  const titles: string[] = [];
+  for (const level of LEVELS) {
+    const row = situations.find((item) => item.level === level && item.title.trim());
+    if (!row) continue;
+    if (!titles.includes(row.title)) titles.push(row.title);
+  }
+  return titles;
+}
+
+export function sampleDailyDigest(baseUrl = DEFAULT_ASSET_BASE): DailyDigestInput {
+  return {
+    baseUrl,
+    day: '2026-12-30',
+    unsubscribeToken: 'preview',
+    genericPacks: false,
+    packs: [
+      { slot: 1, reading: 'School / College', listening: 'Science', grammar: 'Phrasal verbs' },
+      { slot: 2, reading: 'School / College', listening: 'Science', grammar: 'Phrasal verbs' },
+    ],
+    vhs: {
+      title: 'The Silent Exchange',
+      year: 1996,
+      genre: 'Thriller',
+      level: 'C1',
+      coverId: 'last-boarding-call',
+      imageAlt: 'VHS Video Club: a retro airport terminal at dusk',
+      scene: 'A scene in a dimly lit underground parking garage',
+      quizCount: 4,
+    },
+    situations: [
+      { level: 'B1', title: 'At the Hotel', placeId: 'hotel', imageAlt: 'Real Life Situations: a hotel reception' },
+      { level: 'B2', title: 'At the Pharmacy', placeId: 'pharmacy', imageAlt: 'A pharmacy counter.' },
+      { level: 'C1', title: 'At the University', placeId: 'university', imageAlt: 'A university office.' },
+    ],
+    scoreboard: {
+      B1: [
+        { alias: '@ejemplo_lucia', percent: 100, seconds: 252 },
+        { alias: '@ejemplo_mario', percent: 93, seconds: 230 },
+        { alias: '@ejemplo_ana', percent: 93, seconds: 305 },
+      ],
+      B2: [
+        { alias: '@ejemplo_carla', percent: 93, seconds: 380 },
+        { alias: '@ejemplo_david', percent: 87, seconds: 341 },
+        { alias: '@ejemplo_sara', percent: 80, seconds: 298 },
+      ],
+      C1: [
+        { alias: '@jmgamez75', percent: 100, seconds: 358 },
+        { alias: '@ejemplo_pablo', percent: 87, seconds: 430 },
+        { alias: '@ejemplo_elena', percent: 80, seconds: 362 },
+      ],
+    },
+  };
+}
+
+export function dailyDigestMessage(input: DailyDigestInput): { subject: string; html: string; text: string } {
+  const base = (input.baseUrl || DEFAULT_ASSET_BASE).replace(/\/+$/, '');
+  const subject = 'Your English for today';
+  const dateLabel = digestDateLabel(input.day);
+  const unsub = digestUnsubscribeUrl(base, input.unsubscribeToken);
+  const packsUrl = digestUrl(base, '/task-packs', 'task_packs');
+  const tasksUrl = digestUrl(base, '/tasks', 'tasks_settings');
+  const vhsUrl = digestUrl(base, '/videoclub', 'videoclub');
+  const situationsUrl = digestUrl(base, '/situations', 'situations');
+  const boardUrl = digestUrl(base, '/scoreboard', 'scoreboard');
+  const challengeUrl = digestUrl(base, '/daily-challenge', 'scoreboard_daily_challenge');
+  const settingsUrl = digestUrl(base, '/tasks', 'footer_settings');
+  const homeUrl = digestUrl(base, '/', 'footer_home');
+  const titles = situationTitles(input.situations);
+  const situation = input.situations.find((row) => row.placeId) ?? input.situations[0];
+  const situationSrc = situation ? `${base}${situationEmailImage(situation.placeId)}` : `${base}/email/situations/hotel.jpg`;
+  const situationAlt = situation?.imageAlt || 'Real Life Situations';
+  const vhs = input.vhs;
+  const vhsSrc = vhs ? `${base}${vhsEmailImage(vhs.coverId)}` : `${base}/email/videoclub/last-boarding-call.jpg`;
+  const packLines = input.genericPacks || !input.packs?.length
+    ? []
+    : input.packs.map((pack) => `Pack ${pack.slot} · Reading: ${pack.reading} · Listening: ${pack.listening} · Grammar: ${pack.grammar}`);
+  const packIntro = input.genericPacks || !packLines.length
+    ? 'Open Task packs to see today\'s reading, listening, and grammar.'
+    : 'Your packs for today are ready. Each pack has one reading, one listening and one grammar exercise.';
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>${escapeHtml(subject)} · Daily English Test</title>
+<style>
+  @media only screen and (max-width: 480px) {
+    .stack { display:block !important; width:100% !important; box-sizing:border-box; }
+    .px { padding-left:16px !important; padding-right:16px !important; }
+    .hero-logo { width:64px !important; height:64px !important; }
+    .hero-mascot { width:80px !important; }
+    .hero-title { font-size:19px !important; }
+    .hero-sub { font-size:13px !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Task packs, VHS Video Club, today's Real Life situation and yesterday's scoreboard for B1, B2 and C1.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5f9">
+<tr><td align="center" style="padding:16px 8px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;">
+  <tr><td bgcolor="#1d4ed8" class="px" style="background:#1d4ed8;padding:18px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td width="96" valign="middle"><img class="hero-logo" src="${escapeHtml(base)}/email/logo.png" width="88" height="88" alt="Daily English Test" style="display:block;border:0;border-radius:50%;"></td>
+      <td valign="middle" style="padding-left:14px;">
+        <p class="hero-title" style="margin:0;font-family:${FONT};font-size:22px;font-weight:800;color:#ffffff;line-height:1.2;">Daily English Test</p>
+        <p class="hero-sub" style="margin:4px 0 0 0;font-family:${FONT};font-size:13px;color:#dbeafe;white-space:nowrap;">Your English for today · ${escapeHtml(dateLabel)}</p>
+      </td>
+      <td width="120" align="right" valign="bottom"><img class="hero-mascot" src="${escapeHtml(base)}/email/cassie-saludo.png" width="110" alt="Cassie, the Daily English Test mascot, waving hi" style="display:block;border:0;"></td>
+    </tr></table>
+  </td></tr>
+  <tr><td class="px" style="padding:22px 24px 6px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td width="36" valign="middle"><img src="${escapeHtml(base)}/email/icons/task_packs.png" width="28" height="28" alt="" style="display:block;border:0;"></td>
+      <td valign="middle" style="font-family:${FONT};font-size:21px;font-weight:800;color:#0f172a;">Your Task packs</td>
+    </tr></table>
+    <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">${escapeHtml(packIntro)}</p>
+  </td></tr>
+  ${packLines.length ? `<tr><td class="px" style="padding:6px 24px 4px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+      <tr><td style="padding:12px 14px;font-family:${FONT};font-size:15px;line-height:1.6;color:#0f172a;">
+        ${packLines.map((line) => escapeHtml(line)).join('<br>')}
+      </td></tr>
+    </table>
+  </td></tr>` : ''}
+  <tr><td class="px" style="padding:12px 24px 4px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(packsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Open Task packs</a></td></tr></table></td></tr>
+  <tr><td class="px" style="padding:8px 24px 4px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#64748b;">You can change your level, number of packs or topics on the <a href="${escapeHtml(tasksUrl)}" style="color:#1d4ed8;">Tasks page</a>.</td></tr>
+  <tr><td class="px" style="padding:22px 24px 0 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
+      <tr><td style="padding:0;">
+        <a href="${escapeHtml(vhsUrl)}" target="_blank"><img src="${escapeHtml(vhsSrc)}" width="550" height="309" alt="${escapeHtml(vhs?.imageAlt || 'VHS Video Club')}" style="display:block;width:100%;max-width:550px;height:auto;border:0;border-radius:10px 10px 0 0;background:#e2e8f0;color:#0f172a;font-family:${FONT};font-size:16px;"></a>
+      </td></tr>
+      <tr><td style="padding:16px 16px 18px 16px;">
+        <h2 style="margin:0 0 6px 0;font-family:${FONT};font-size:21px;line-height:1.3;font-weight:800;color:#0f172a;">VHS Video Club</h2>
+        <p style="margin:0 0 12px 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">VHS Video Club is a retro collection of English scenes. Watch or listen to the scene, then practise with a quiz, grammar and vocabulary.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eff6ff;border-radius:8px;margin:0 0 14px 0;">
+          <tr><td style="padding:10px 12px;">
+            <p style="margin:0 0 2px 0;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#1d4ed8;">Today's exercise</p>
+            <p style="margin:0;font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:#0f172a;">${escapeHtml(vhs ? `${vhs.title} (${vhs.year})` : 'Today\'s tape')}</p>
+            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">${escapeHtml(vhsDigestBlurb(vhs))}</p>
+          </td></tr>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(vhsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Open VHS Video Club</a></td></tr></table>
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td class="px" style="padding:22px 24px 0 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
+      <tr><td style="padding:0;">
+        <a href="${escapeHtml(situationsUrl)}" target="_blank"><img src="${escapeHtml(situationSrc)}" width="550" height="309" alt="${escapeHtml(situationAlt)}" style="display:block;width:100%;max-width:550px;height:auto;border:0;border-radius:10px 10px 0 0;background:#e2e8f0;color:#0f172a;font-family:${FONT};font-size:16px;"></a>
+      </td></tr>
+      <tr><td style="padding:16px 16px 18px 16px;">
+        <h2 style="margin:0 0 6px 0;font-family:${FONT};font-size:21px;line-height:1.3;font-weight:800;color:#0f172a;">Real Life Situations</h2>
+        <p style="margin:0 0 12px 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">Practise everyday English conversations: listen, choose your replies and complete a mission. Choose your level once you are on the page.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eff6ff;border-radius:8px;margin:0 0 14px 0;">
+          <tr><td style="padding:10px 12px;">
+            <p style="margin:0 0 2px 0;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#1d4ed8;">Today's situations</p>
+            <p style="margin:0;font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:#0f172a;">${escapeHtml(titles.join(' · ') || 'Today\'s conversations')}</p>
+            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">Each level has its own conversation today. Sign in to play today's situation.</p>
+          </td></tr>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(situationsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Open Real Life Situations</a></td></tr></table>
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td class="px" style="padding:22px 24px 6px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td width="36" valign="middle"><img src="${escapeHtml(base)}/email/icons/scoreboard.png" width="28" height="28" alt="" style="display:block;border:0;"></td>
+      <td valign="middle" style="font-family:${FONT};font-size:21px;font-weight:800;color:#0f172a;">Yesterday's Daily Challenge scoreboard</td>
+    </tr></table>
+    <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">Top 3 per level · ranked by percent, then by shorter time.</p>
+  </td></tr>
+  <tr><td style="padding:4px 20px 0 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      ${LEVELS.map((level) => levelCard(level, input.scoreboard[level])).join('')}
+    </tr></table>
+  </td></tr>
+  <tr><td class="px" style="padding:12px 24px 0 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;"><a href="${escapeHtml(boardUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">See the live scoreboard</a></td></tr></table></td></tr>
+  <tr><td class="px" style="padding:10px 24px 20px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#475569;">Want to appear here tomorrow? <a href="${escapeHtml(challengeUrl)}" style="color:#1d4ed8;">Play today's Daily Challenge</a>.</td></tr>
+  <tr><td bgcolor="#f8fafc" class="px" style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;font-family:${FONT};font-size:13px;line-height:1.6;color:#475569;">
+    <p style="margin:0 0 6px 0;">This is practice. It is not a certificate and it does not promise a higher exam score.</p>
+    <p style="margin:0;">You receive this daily email because you have a Daily English Test account. <a href="${escapeHtml(unsub)}" style="color:#1d4ed8;">Unsubscribe from the daily email</a> · <a href="${escapeHtml(settingsUrl)}" style="color:#1d4ed8;">Manage Task packs</a> · <a href="${escapeHtml(settingsUrl)}" style="color:#1d4ed8;">Email settings</a><br>Daily English Test · <a href="${escapeHtml(homeUrl)}" style="color:#1d4ed8;">dailyenglishtest.es</a></p>
+  </td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>`;
+  const text = [
+    `Your English for today · ${dateLabel}`,
+    '',
+    'Your Task packs',
+    packIntro,
+    ...packLines,
+    `Open Task packs: ${packsUrl}`,
+    '',
+    'VHS Video Club',
+    vhs ? `${vhs.title} (${vhs.year}). ${vhsDigestBlurb(vhs)}` : 'Open today\'s tape.',
+    `Open VHS Video Club: ${vhsUrl}`,
+    '',
+    'Real Life Situations',
+    titles.join(' · ') || 'Today\'s conversations',
+    `Open Real Life Situations: ${situationsUrl}`,
+    '',
+    "Yesterday's Daily Challenge scoreboard",
+    ...LEVELS.flatMap((level) => scoreboardText(level, input.scoreboard[level])),
+    `See the live scoreboard: ${boardUrl}`,
+    `Play today's Daily Challenge: ${challengeUrl}`,
+    '',
+    'This is practice. It is not a certificate and it does not promise a higher exam score.',
+    `Unsubscribe from the daily email: ${unsub}`,
+    `Manage Task packs: ${settingsUrl}`,
+  ].join('\n');
+  return { subject, html, text };
+}
+
+export function digestHtmlBytes(html: string): number {
+  return Buffer.byteLength(html, 'utf8');
+}
+
+function levelCard(level: ChallengeLevel, rows: readonly DigestScoreRow[]): string {
+  const color = level === 'B1' ? '#0f766e' : level === 'B2' ? '#1d4ed8' : '#7c3aed';
+  const body = rows.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.map((row, index) => scoreRowHtml(row, index)).join('')}</table>`
+    : `<p style="margin:8px 0 6px 0;font-family:${FONT};font-size:13px;line-height:1.4;color:#475569;">No one finished ${level} yesterday</p>`;
+  return `<td class="stack" width="33%" valign="top" style="padding:6px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-top:4px solid ${color};border-radius:10px;background:#ffffff;">
+      <tr><td style="padding:10px 10px 6px 10px;">
+        <p style="margin:0 0 4px 0;"><span style="display:inline-block;background:${color};color:#ffffff;font-family:${FONT};font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.5px;">${level}</span></p>
+        ${body}
+      </td></tr>
+    </table>
+  </td>`;
+}
+
+function scoreRowHtml(row: DigestScoreRow, index: number): string {
+  const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉';
+  const weight = index === 0 ? '700' : '400';
+  return `<tr>
+      <td style="padding:5px 0;font-family:${FONT};font-size:15px;width:24px;">${medal}</td>
+      <td style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;font-weight:${weight};">${escapeHtml(row.alias)}</td>
+      <td align="right" style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;white-space:nowrap;">${row.percent}%</td>
+      <td align="right" style="padding:5px 0 5px 4px;font-family:${FONT};font-size:14px;color:#475569;white-space:nowrap;">${escapeHtml(formatDuration(row.seconds))}</td>
+    </tr>`;
+}
+
+function scoreboardText(level: ChallengeLevel, rows: readonly DigestScoreRow[]): string[] {
+  if (!rows.length) return [level, `No one finished ${level} yesterday`];
+  return [level, ...rows.map((row, index) => `${index + 1}. ${row.alias} ${row.percent}% ${formatDuration(row.seconds)}`)];
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function placeAlt(placeId: string): string {
+  return SITUATION_CARDS.find((card) => card.id === placeId)?.imageAlt || 'Real Life Situations';
+}
+
+export function placeTitle(placeId: string, fallback = ''): string {
+  return SITUATION_CARDS.find((card) => card.id === placeId)?.title || fallback;
+}
+
