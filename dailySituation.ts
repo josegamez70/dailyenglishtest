@@ -18,6 +18,10 @@ export const DAILY_SITUATION_AUDIO_GAP_MS = 3_500;
 export const DAILY_SITUATION_AUDIO_CHUNK = 24;
 export const DAILY_SITUATION_ATTEMPTS = 3;
 export const DAILY_SITUATION_BUCKET = 'daily-situations';
+/** A skipped visit waits this long before a page request tries again. The later schedule may retry sooner. */
+export const DAILY_SITUATION_RETRY_MS = 30 * 60 * 1000;
+/** The background job may retry a skipped visit after this short pause. */
+export const DAILY_SITUATION_JOB_RETRY_MS = 90_000;
 
 const EXAMPLE_PLACES = new Set(['bank', 'restaurant', 'airport']);
 const QUALITIES: ReplyQuality[] = ['correct', 'partial', 'wrong'];
@@ -195,11 +199,122 @@ function pictures(placeId: string, name: string, person: 'female' | 'male') {
   };
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Case, a simple plural, or a matching singular still count as the same vocabulary word. */
+export function vocabularyWordForms(word: string): string[] {
+  const clean = word.replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const forms = new Set<string>([clean]);
+  if (/[^aeiou]y$/i.test(clean)) forms.add(`${clean.slice(0, -1)}ies`);
+  else if (/(?:s|x|z|ch|sh)$/i.test(clean)) forms.add(`${clean}es`);
+  else if (!/s$/i.test(clean)) forms.add(`${clean}s`);
+  if (/ies$/i.test(clean) && clean.length > 3) forms.add(`${clean.slice(0, -3)}y`);
+  else if (/(?:ses|xes|zes|ches|shes)$/i.test(clean) && clean.length > 3) forms.add(clean.slice(0, -2));
+  else if (/s$/i.test(clean) && !/ss$/i.test(clean) && clean.length > 3) forms.add(clean.slice(0, -1));
+  return [...forms];
+}
+
+export function vocabularyWordAppears(heard: string, word: string): boolean {
+  return vocabularyWordForms(word).some((form) => new RegExp(`\\b${escapeRegExp(form)}\\b`, 'i').test(heard));
+}
+
+function correctionForProblem(problem: string): string {
+  if (problem === 'json') return 'Return valid JSON only, with the required shape.';
+  if (problem === 'place' || problem === 'example place') return 'Keep the visit in the requested place, and do not set it in a bank, a restaurant, or an airport.';
+  if (problem === 'repeat mission') return 'Write a different mission from the recent missions listed above.';
+  if (problem === 'nodes') return 'Use exactly 6 nodes, ids n1 to n6.';
+  if (problem === 'endings') return 'Use exactly two endings.';
+  if (problem === 'success ending') return 'Exactly one ending must have missionAchieved true.';
+  if (problem === 'repeated node') return 'Give every node a unique id.';
+  if (problem === 'start') return 'Set start to an existing node id.';
+  if (problem === 'vocabulary') return 'Include 4 vocabulary words, each with a meaning and an example.';
+  if (problem === 'meanings') return 'Give each vocabulary word a different meaning.';
+  if (problem === 'questions') return 'Make at least three character lines questions.';
+  if (problem === 'unreachable') return 'Make every node reachable from start.';
+  if (problem === 'path') return 'Make the correct replies form a path of 6 turns from start to an ending.';
+  if (problem === 'correct replies') return 'Give every node a correct reply.';
+  if (problem === 'quiz') return 'Keep enough distinct lines for a five-question quiz.';
+  if (problem === 'model') return 'The previous model call failed. Write the full JSON script again.';
+  const options = problem.match(/^(\S+) options$/);
+  if (options) return `Give node ${options[1]} exactly 3 replies.`;
+  const qualities = problem.match(/^(\S+) qualities$/);
+  if (qualities) return `Give node ${qualities[1]} one correct, one partial, and one wrong reply.`;
+  const next = problem.match(/^(\S+) next$/);
+  if (next) return `Point every reply on ${next[1]} to an existing node or ending.`;
+  return `Correct this problem: ${problem}.`;
+}
+
+/** Turn validator codes into instructions the next attempt can follow. */
+export function dailySituationCorrections(problems: readonly string[]): string[] {
+  const words = problems
+    .filter((item) => item.startsWith('word '))
+    .map((item) => item.slice(5).trim())
+    .filter(Boolean);
+  const corrections: string[] = [];
+  if (words.length) {
+    corrections.push(`Include these exact words literally in the dialogue lines: ${words.join(', ')}.`);
+  }
+  for (const problem of problems) {
+    if (!problem || problem.startsWith('word ')) continue;
+    corrections.push(correctionForProblem(problem));
+  }
+  return corrections;
+}
+
+export function dailySituationRetryDue(retryAt: string | undefined, now = Date.now(), waitMs = DAILY_SITUATION_RETRY_MS): boolean {
+  if (!retryAt) return true;
+  const then = Date.parse(retryAt);
+  return !Number.isFinite(then) || now - then >= waitMs;
+}
+
+function madridHour(now: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).format(now);
+}
+
+/** 06:05 in Madrid, a few hours after the midnight run, retries any level still missing today. */
+export function madridSituationRetryHour(now = new Date()): boolean {
+  const hour = madridHour(now);
+  return hour === '6' || hour === '06';
+}
+
+export function dailySituationScheduleShouldRun(now = new Date()): boolean {
+  const hour = madridHour(now);
+  return hour === '0' || hour === '00' || madridSituationRetryHour(now);
+}
+
+/**
+ * A generated visit stays. A skipped visit may be tried again the same day.
+ * Pending and missing rows go through the claim path.
+ */
+export function dailySituationEnsureAction(input: {
+  source: string | null | undefined;
+  retryAt?: string;
+  retrySkipped?: boolean;
+  now?: number;
+}): 'keep' | 'retry-skipped' | 'generate' {
+  if (input.source === 'generated') return 'keep';
+  if (input.source === 'skipped') {
+    const now = input.now ?? Date.now();
+    const due = dailySituationRetryDue(input.retryAt, now)
+      || (input.retrySkipped === true && dailySituationRetryDue(input.retryAt, now, DAILY_SITUATION_JOB_RETRY_MS));
+    return due ? 'retry-skipped' : 'keep';
+  }
+  return 'generate';
+}
+
 export function dailySituationPrompt(input: {
   level: SituationLevel;
   placeTitle: string;
   placeMission: string;
   avoidMissions: readonly string[];
+  corrections?: readonly string[];
 }): string {
   const tone = input.level === 'C1'
     ? 'Formal, precise English. One written detail belongs in the mission.'
@@ -207,6 +322,10 @@ export function dailySituationPrompt(input: {
       ? 'Polite, natural English with one problem to solve.'
       : 'Short, clear B1 sentences.';
   const avoided = input.avoidMissions.filter(Boolean).slice(0, 12).map((item) => `- ${item}`).join('\n');
+  const corrections = (input.corrections ?? []).filter(Boolean);
+  const retry = corrections.length
+    ? `Your previous script failed validation. ${corrections.join(' ')}`
+    : '';
   return `Write one English role-play for a learner at ${input.level}. ${tone}
 The place is ${input.placeTitle}. The visit is about: ${input.placeMission}
 Do not set it in a bank, a restaurant, or an airport.
@@ -214,7 +333,7 @@ The character works there. Use a fictional full name and set character.gender to
 Return JSON only, with this shape:
 {"mission":"","character":{"name":"","role":"","gender":"female"},"vocabulary":[{"word":"","meaning":"","example":""}],"expressions":["",""],"endings":[{"id":"done","title":"","missionAchieved":true,"summary":""},{"id":"stopped","title":"","missionAchieved":false,"summary":""}],"start":"n1","nodes":[{"id":"n1","text":"","options":[{"id":"n1-clear","text":"","quality":"correct","explanation":"","next":"n2"},{"id":"n1-possible","text":"","quality":"partial","explanation":"","next":"stopped"},{"id":"n1-problem","text":"","quality":"wrong","explanation":"","next":"stopped"}]}]}
 Use exactly 6 nodes, ids n1 to n6. The correct reply on n1 through n5 leads to the next node. n6 leads to an ending. Each node has exactly 3 replies: correct, partial, and wrong. At least three character lines are questions. Include 4 vocabulary words that appear in the lines. Two endings only: one success, one stop. Keep each character line under 140 characters and each reply under 90 characters.
-${avoided ? `Do not repeat these missions:\n${avoided}` : ''}`;
+${avoided ? `Do not repeat these missions:\n${avoided}\n` : ''}${retry}`;
 }
 
 /** Turn model JSON into a playable visit. Pictures come from the place already on the site. */
@@ -347,8 +466,7 @@ export function dailySituationProblems(scenario: SituationScenario, input: {
   if (new Set(scenario.vocabulary.map((item) => freshKey(item.meaning))).size !== scenario.vocabulary.length) problems.push('meanings');
   const heard = scenario.nodes.flatMap((node) => [node.text, ...node.options.map((option) => option.text)]).join('\n');
   for (const item of scenario.vocabulary) {
-    const word = item.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (!new RegExp(`\\b${word}\\b`, 'i').test(heard)) problems.push(`word ${item.word}`);
+    if (!vocabularyWordAppears(heard, item.word)) problems.push(`word ${item.word}`);
   }
   if (scenario.nodes.filter((node) => node.text.includes('?')).length < 3) problems.push('questions');
   let correctSteps = 0;
@@ -414,7 +532,8 @@ export async function generateDailySituation(input: {
         level: input.level,
         placeTitle: place.title,
         placeMission: place.mission,
-        avoidMissions: [...input.avoidMissions, ...problems],
+        avoidMissions: input.avoidMissions,
+        corrections: dailySituationCorrections(problems),
       }));
     } catch {
       problems = ['model'];

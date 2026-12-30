@@ -4,6 +4,7 @@ import { freshWindow } from './challengeFresh.ts';
 import { generateLessonJson } from './api/generate.ts';
 import {
   archivedDailyExample,
+  dailySituationEnsureAction,
   generateDailySituation,
   sortArchivedDailyExamples,
   type ArchivedDailyExample,
@@ -19,6 +20,7 @@ export type StoredDailySituation = {
   placeId: string;
   clips: Record<string, string>;
   audioStartedAt: string | null;
+  retryAt: string;
 };
 
 type Row = {
@@ -47,6 +49,7 @@ export function storedDailySituation(day: string, level: SituationLevel, row: Ro
     placeId: typeof payload.placeId === 'string' ? payload.placeId : '',
     clips,
     audioStartedAt: typeof payload.audioStartedAt === 'string' ? payload.audioStartedAt : null,
+    retryAt: typeof payload.retryAt === 'string' ? payload.retryAt : row.created_at,
   };
 }
 
@@ -80,7 +83,16 @@ async function claim(admin: SupabaseClient, day: string, level: string): Promise
     .lt('created_at', stale)
     .select('madrid_day');
   if (taken.error) return bankUnavailable(taken.error) ? 'missing' : 'busy';
-  return Array.isArray(taken.data) && taken.data.length > 0 ? 'owner' : 'busy';
+  if (Array.isArray(taken.data) && taken.data.length > 0) return 'owner';
+  const retried = await admin
+    .from('daily_situations')
+    .update({ source: 'pending', payload: {}, created_at: new Date().toISOString() })
+    .eq('madrid_day', day)
+    .eq('level', level)
+    .eq('source', 'skipped')
+    .select('madrid_day');
+  if (retried.error) return bankUnavailable(retried.error) ? 'missing' : 'busy';
+  return Array.isArray(retried.data) && retried.data.length > 0 ? 'owner' : 'busy';
 }
 
 async function recentStored(admin: SupabaseClient, day: string, level: string): Promise<{ places: string[]; takenToday: string[]; missions: string[] }> {
@@ -121,12 +133,18 @@ export async function ensureDailySituation(input: {
   apiKey: string;
   attempts?: number;
   deadline: number;
+  retrySkipped?: boolean;
 }): Promise<{ situation: StoredDailySituation | null; missing: boolean; created: boolean; attempts: DailyAttempt[] }> {
   const current = await readRow(input.admin, input.day, input.level);
   if (current.missing) return { situation: null, missing: true, created: false, attempts: [] };
   const saved = storedDailySituation(input.day, input.level, current.row);
-  if (saved) return { situation: saved, missing: false, created: false, attempts: [] };
-  if (!input.apiKey) return { situation: null, missing: false, created: false, attempts: [] };
+  const action = dailySituationEnsureAction({
+    source: saved?.source ?? current.row?.source ?? null,
+    retryAt: saved?.retryAt,
+    retrySkipped: input.retrySkipped,
+  });
+  if (action === 'keep' && saved) return { situation: saved, missing: false, created: false, attempts: [] };
+  if (!input.apiKey) return { situation: saved, missing: false, created: false, attempts: [] };
   const owner = await claim(input.admin, input.day, input.level);
   if (owner === 'missing') return { situation: null, missing: true, created: false, attempts: [] };
   if (owner === 'busy') {
@@ -144,9 +162,10 @@ export async function ensureDailySituation(input: {
     complete: (prompt) => generateLessonJson(input.apiKey, prompt, input.deadline),
   });
   if (!generated.ok) {
-    await save(input.admin, input.day, input.level, 'skipped', { problems: generated.problems, attempts: generated.attempts });
+    const retryAt = new Date().toISOString();
+    await save(input.admin, input.day, input.level, 'skipped', { problems: generated.problems, attempts: generated.attempts, retryAt });
     return {
-      situation: { day: input.day, level: input.level, source: 'skipped', scenario: null, placeId: '', clips: {}, audioStartedAt: null },
+      situation: { day: input.day, level: input.level, source: 'skipped', scenario: null, placeId: '', clips: {}, audioStartedAt: null, retryAt },
       missing: false,
       created: true,
       attempts: generated.attempts,
@@ -168,6 +187,7 @@ export async function ensureDailySituation(input: {
       placeId: generated.placeId,
       clips: {},
       audioStartedAt: null,
+      retryAt: '',
     },
     missing: false,
     created: true,

@@ -10,8 +10,11 @@ import {
   archivedDailyExample,
   chooseDailyPlace,
   dailyPlaceCards,
+  dailySituationCorrections,
+  dailySituationEnsureAction,
   dailySituationProblems,
   dailySituationPrompt,
+  dailySituationRetryDue,
   generateDailySituation,
   monthlyAzureEstimate,
   inferSituationGender,
@@ -25,6 +28,9 @@ import {
   situationLineSsml,
   situationVoices,
   spokenCharacters,
+  vocabularyWordAppears,
+  dailySituationScheduleShouldRun,
+  madridSituationRetryHour,
 } from '../dailySituation.ts';
 import { exampleCards, scenarioFor, SITUATION_CARDS } from '../situations/catalog.ts';
 import { situationQuiz } from '../situations/engine.ts';
@@ -232,10 +238,13 @@ test('the daily situation job, page, and migration stay additive', () => {
   const client = readFileSync(new URL('../dailySituationClient.ts', import.meta.url), 'utf8');
   const sql = readFileSync(new URL('../supabase/migrations/20261219_daily_situations.sql', import.meta.url), 'utf8');
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
-  assert.match(schedule, /5 22,23 \* \* \*/);
-  assert.match(schedule, /madridMidnightHour/);
+  const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
+  assert.match(schedule, /5 4,5,22,23 \* \* \*/);
+  assert.match(schedule, /dailySituationScheduleShouldRun/);
+  assert.match(schedule, /madridSituationRetryHour|06:05 in Madrid/);
   assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
   assert.match(background, /attempts: 3/);
+  assert.match(background, /retrySkipped: true/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
   assert.match(background, /DAILY_SITUATION_AUDIO_CHUNK/);
@@ -251,6 +260,8 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(audio.includes('AIza'), false);
   assert.equal(client.includes('AZURE_SPEECH_KEY'), false);
   assert.match(api, /ensureDailySituation/);
+  assert.match(store, /dailySituationEnsureAction/);
+  assert.match(store, /eq\('source', 'skipped'\)/);
   assert.match(page, /Today's situation/);
   assert.match(page, /Examples/);
   assert.match(page, /TRAINING/);
@@ -328,6 +339,120 @@ test('an older stored daily situation without audio keys or gender is still play
   assert.equal(older?.character.gender, 'female');
   assert.equal(older?.scene.image, '/situations/doctor.jpg');
   assert.equal(older?.character.portrait, '/situations/doctor-female.jpg');
+});
+
+test('a retry prompt names the validation errors to fix, and keeps past missions separate', async () => {
+  assert.deepEqual(dailySituationCorrections(['word Prerequisite', 'word booking', 'questions']), [
+    'Include these exact words literally in the dialogue lines: Prerequisite, booking.',
+    'Make at least three character lines questions.',
+  ]);
+  assert.match(dailySituationCorrections(['nodes'])[0] ?? '', /exactly 6 nodes/);
+  assert.match(dailySituationCorrections(['n2 qualities'])[0] ?? '', /n2/);
+  const retryPrompt = dailySituationPrompt({
+    level: 'C1',
+    placeTitle: 'At the University',
+    placeMission: 'Ask about a course.',
+    avoidMissions: ['Ask about a class.'],
+    corrections: dailySituationCorrections(['word Prerequisite']),
+  });
+  assert.match(retryPrompt, /Your previous script failed validation/);
+  assert.match(retryPrompt, /Include these exact words literally in the dialogue lines: Prerequisite/);
+  assert.match(retryPrompt, /Do not repeat these missions:\n- Ask about a class/);
+  assert.equal(retryPrompt.includes('- word Prerequisite'), false);
+  const firstPrompt = dailySituationPrompt({
+    level: 'C1',
+    placeTitle: 'At the University',
+    placeMission: 'Ask about a course.',
+    avoidMissions: ['Ask about a class.'],
+  });
+  assert.equal(firstPrompt.includes('failed validation'), false);
+
+  const missing = JSON.parse(sampleRaw()) as {
+    vocabulary: { word: string; meaning: string; example: string }[];
+  };
+  missing.vocabulary[0] = { word: 'Prerequisite', meaning: 'something needed first', example: 'Check the prerequisite.' };
+  const prompts: string[] = [];
+  let calls = 0;
+  const generated = await generateDailySituation({
+    level: 'C1',
+    day: DAY,
+    recentPlaces: [],
+    avoidMissions: ['Ask about a class.'],
+    attempts: 2,
+    complete: async (prompt) => {
+      prompts.push(prompt);
+      calls += 1;
+      return calls === 1 ? JSON.stringify(missing) : sampleRaw();
+    },
+  });
+  assert.equal(generated.ok, true);
+  assert.equal(prompts.length, 2);
+  assert.equal(prompts[0]?.includes('failed validation'), false);
+  assert.match(prompts[1] ?? '', /Your previous script failed validation/);
+  assert.match(prompts[1] ?? '', /Include these exact words literally in the dialogue lines: Prerequisite/);
+  assert.match(prompts[1] ?? '', /Do not repeat these missions:\n- Ask about a class/);
+  assert.equal((prompts[1] ?? '').includes('- word Prerequisite'), false);
+  assert.equal((prompts[1] ?? '').includes('- Prerequisite'), false);
+});
+
+test('vocabulary checks accept case and a simple plural, and still require the word', () => {
+  assert.equal(vocabularyWordAppears('Please list the prerequisites.', 'Prerequisite'), true);
+  assert.equal(vocabularyWordAppears('The PREREQUISITE is a form.', 'prerequisite'), true);
+  assert.equal(vocabularyWordAppears('Bring the booking.', 'booking'), true);
+  assert.equal(vocabularyWordAppears('Bring the receipt.', 'Prerequisite'), false);
+  const parsed = parseDailySituation(sampleRaw(), { day: DAY, level: 'B1', placeId: 'hotel', avoidMissions: [] });
+  assert.ok(parsed.scenario);
+  const plural = {
+    ...parsed.scenario!,
+    vocabulary: parsed.scenario!.vocabulary.map((item, index) => index === 0 ? { ...item, word: 'booking' } : item),
+    nodes: parsed.scenario!.nodes.map((node, index) => index === 0 ? { ...node, text: 'Good morning. Do you have any bookings?' } : node),
+  };
+  assert.equal(dailySituationProblems(plural, { placeId: 'hotel', avoidMissions: [] }).includes('word booking'), false);
+});
+
+test('a same-day retry keeps a generated visit and only retries a skipped one', () => {
+  const now = Date.parse('2026-12-30T10:00:00Z');
+  assert.equal(dailySituationEnsureAction({ source: 'generated', retryAt: '2026-12-30T00:10:00Z', now }), 'keep');
+  assert.equal(dailySituationEnsureAction({
+    source: 'generated',
+    retrySkipped: true,
+    retryAt: '2026-12-30T00:10:00Z',
+    now,
+  }), 'keep');
+  assert.equal(dailySituationEnsureAction({
+    source: 'skipped',
+    retryAt: '2026-12-30T09:50:00Z',
+    now,
+  }), 'keep');
+  assert.equal(dailySituationEnsureAction({
+    source: 'skipped',
+    retryAt: '2026-12-30T09:20:00Z',
+    now,
+  }), 'retry-skipped');
+  assert.equal(dailySituationEnsureAction({
+    source: 'skipped',
+    retrySkipped: true,
+    retryAt: '2026-12-30T09:58:00Z',
+    now,
+  }), 'retry-skipped');
+  assert.equal(dailySituationEnsureAction({ source: null, now }), 'generate');
+  assert.equal(dailySituationEnsureAction({ source: 'pending', now }), 'generate');
+  assert.equal(dailySituationRetryDue('2026-12-30T09:50:00Z', now), false);
+  assert.equal(dailySituationRetryDue('2026-12-30T09:20:00Z', now), true);
+  assert.equal(madridSituationRetryHour(new Date('2026-12-30T05:05:00Z')), true);
+  assert.equal(madridSituationRetryHour(new Date('2026-07-30T04:05:00Z')), true);
+  assert.equal(dailySituationScheduleShouldRun(new Date('2026-12-30T23:05:00Z')), true);
+  assert.equal(dailySituationScheduleShouldRun(new Date('2026-12-30T05:05:00Z')), true);
+  assert.equal(dailySituationScheduleShouldRun(new Date('2026-12-30T12:05:00Z')), false);
+  const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
+  const schedule = readFileSync(new URL('../api/daily-situation-schedule.ts', import.meta.url), 'utf8');
+  assert.match(store, /if \(action === 'keep' && saved\) return/);
+  assert.match(store, /\.eq\('source', 'skipped'\)/);
+  assert.equal(store.includes(".eq('source', 'generated')\n    .select"), false);
+  assert.match(schedule, /Netlify scheduled functions/);
+});
+
+test('archive loading still ignores skipped and today rows after the retry change', () => {
   const page = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   const api = readFileSync(new URL('../api/daily-situation.ts', import.meta.url), 'utf8');
   const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');

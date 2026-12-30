@@ -1,4 +1,4 @@
-import { madridMidnightHour } from './daily-challenge-schedule.ts';
+import { dailySituationScheduleShouldRun } from '../dailySituation.ts';
 import { dailyChallengeJobOk } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv, type EnvMap } from '../taskMail.ts';
 
@@ -35,11 +35,14 @@ export async function startDailySituationJob(env: EnvMap, requestUrl = '', level
 /**
  * 22:05 UTC is 00:05 in Madrid summer time.
  * 23:05 UTC is 00:05 in Madrid winter time.
- * The other run is the previous evening or 01:05, and does nothing.
+ * 04:05 UTC is 06:05 in Madrid summer time.
+ * 05:05 UTC is 06:05 in Madrid winter time.
+ * The other hours in this cron do nothing.
  * This schedule only starts the background job. It does not record audio.
+ * Netlify scheduled functions are what this repo already uses; there is no Supabase cron.
  */
 export default async () => {
-  if (!madridMidnightHour()) return new Response(JSON.stringify({ ok: true, skipped: true }));
+  if (!dailySituationScheduleShouldRun()) return new Response(JSON.stringify({ ok: true, skipped: true }));
   const env = runtimeEnv();
   try {
     await startDailySituationJob(env);
@@ -50,5 +53,5 @@ export default async () => {
 };
 
 export const config = {
-  schedule: '5 22,23 * * *',
+  schedule: '5 4,5,22,23 * * *',
 };
