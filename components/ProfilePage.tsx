@@ -9,6 +9,7 @@ import { PilotStatusBanner } from './PilotPages';
 import { BackButton } from './BackButton';
 import { soundEffectsEnabled, writeSoundEffects } from '../effects';
 import { AdminShareOpens, MyShareOpens } from './ShareOpenStats';
+import { DailyEmailSettings } from './DailyEmailSettings';
 
 import { type ThemeChoice } from '../themeChoice';
 
@@ -275,6 +276,7 @@ export function ProfilePage({
       </fieldset>
       <p className="text-base font-semibold" role="status">{busy || dirty ? 'Saving...' : 'Saved'}</p>
       {note && <p className="text-base">{note}</p>}
+      <DailyEmailSettings userId={userId} />
     </form>
     {userId && <MyShareOpens />}
     {userId && <AdminShareOpens />}

@@ -1,7 +1,10 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import {
+  DIGEST_BLOCKS_ON,
   dailyDigestEnabled,
   dailyDigestMessage,
+  digestBlocksAllOff,
+  digestBlocksFromRow,
   digestPacksReady,
   digestPhase,
   digestScoreboardAlias,
@@ -17,6 +20,7 @@ import {
   signDigestToken,
   verifyDigestToken,
   type DailyDigestInput,
+  type DigestBlocks,
   type DigestChallengePerson,
   type DigestPhase,
   type DigestRecipient,
@@ -176,18 +180,28 @@ async function loadPeople(
     admin.from('task_packs').select('id, user_id, period_key, pack_slot, status, frequency'),
     admin.from('task_pack_exercises').select('pack_id, reading, listening, grammar'),
     admin.from('daily_digest_sends').select('user_id').eq('madrid_day', day),
-    admin.from('profiles').select('id, daily_digest_opt_out'),
+    admin.from('profiles').select('id, daily_digest_opt_out, daily_digest_tasks, daily_digest_vhs, daily_digest_situations, daily_digest_scoreboard'),
   ]);
-  const optOutMissing = digestSchemaMissing(profilesWithOptOut.error);
+  // Block columns are optional. A missing block column must not stop the digest.
+  const profilesAfterBlocks = profilesWithOptOut.error
+    ? await admin.from('profiles').select('id, daily_digest_opt_out')
+    : profilesWithOptOut;
+  const optOutMissing = digestSchemaMissing(profilesAfterBlocks.error);
   const sendsMissing = digestSchemaMissing(sends.error);
   const profiles = optOutMissing && options.allowMissingSchema
     ? await admin.from('profiles').select('id')
-    : profilesWithOptOut;
+    : profilesAfterBlocks;
   if (settings.error || packs.error || profiles.error) return { people: [], missing: true };
-  if (!options.allowMissingSchema && (sends.error || profilesWithOptOut.error)) return { people: [], missing: true };
+  if (!options.allowMissingSchema && (sends.error || profilesAfterBlocks.error)) return { people: [], missing: true };
   const sent = new Set((sends.error ? [] : sends.data ?? []).map((row) => String((row as { user_id?: unknown }).user_id)));
   const settingsByUser = new Map((settings.data ?? []).map((row) => [String((row as { user_id?: unknown }).user_id), row as Record<string, unknown>]));
   const optOut = new Map((profiles.data ?? []).map((row) => [String((row as { id?: unknown }).id), (row as { daily_digest_opt_out?: unknown }).daily_digest_opt_out === true]));
+  const blocksByUser = new Map((profiles.data ?? []).map((row) => [String((row as { id?: unknown }).id), digestBlocksFromRow(row as {
+    daily_digest_tasks?: unknown;
+    daily_digest_vhs?: unknown;
+    daily_digest_situations?: unknown;
+    daily_digest_scoreboard?: unknown;
+  })]));
   const exerciseByPack = new Map((exercises.data ?? []).map((row) => [String((row as { pack_id?: unknown }).pack_id), row as { reading?: unknown; listening?: unknown; grammar?: unknown }]));
   const packsByUser = new Map<string, DigestRecipient['packs']>();
   for (const row of packs.data ?? []) {
@@ -221,6 +235,7 @@ async function loadPeople(
       frequency: parsed?.frequency ?? 'daily',
       packsPerDay: parsed ? issuedPackCount(parsed) : 1,
       packs: packsByUser.get(user.id) ?? [],
+      blocks: blocksByUser.get(user.id) ?? { ...DIGEST_BLOCKS_ON },
     };
   });
   return { people, missing: Boolean((sends.error && !options.allowMissingSchema) || (sendsMissing && !options.allowMissingSchema)) };
@@ -232,6 +247,7 @@ function renderFor(input: {
   token: string;
   person?: DigestRecipient;
   genericPacks: boolean;
+  blocks?: DigestBlocks;
   shared: { vhs: DigestVhs | null; situations: DigestSituation[]; challenges: DigestChallengePerson[] };
 }): { subject: string; html: string; text: string } {
   const packs = input.genericPacks || !input.person ? null : packSummaries(input.person.packs);
@@ -244,6 +260,7 @@ function renderFor(input: {
     vhs: input.shared.vhs,
     situations: input.shared.situations,
     scoreboard: rankDigestScoreboard(input.shared.challenges),
+    blocks: input.blocks ?? input.person?.blocks ?? DIGEST_BLOCKS_ON,
   };
   return dailyDigestMessage(payload);
 }
@@ -268,6 +285,7 @@ export async function planDailyDigest(env: EnvMap = runtimeEnv(), now = new Date
     if (!person.confirmed) reason = 'unconfirmed';
     else if (person.emailReminders === false) reason = 'task-packs-email-off';
     else if (person.digestOptOut) reason = 'digest-opt-out';
+    else if (digestBlocksAllOff(person.blocks)) reason = 'digest-blocks-off';
     else if (person.alreadySent) reason = 'already-sent';
     else if (decision === 'wait') reason = 'waiting-for-pack';
     else if (decision === 'skip') reason = phase;
@@ -297,11 +315,22 @@ export async function previewDailyDigest(input: {
   email?: string;
   demo?: boolean;
   now?: Date;
+  blocks?: DigestBlocks;
 }): Promise<{ ok: boolean; html: string; text: string; subject: string; reason?: string }> {
   const env = input.env ?? runtimeEnv();
   const base = appBaseUrl(env) ?? 'https://dailyenglishtest.es';
   if (input.demo || (!input.userId && !input.email)) {
-    const sample = dailyDigestMessage(sampleDailyDigest(base));
+    const blocks = input.blocks ?? DIGEST_BLOCKS_ON;
+    if (digestBlocksAllOff(blocks)) {
+      return {
+        ok: true,
+        subject: 'Your English for today',
+        html: '<!doctype html><html lang="en"><body style="font-family:Georgia,serif;padding:24px;background:#f1f5f9;color:#0f172a;"><p>All four blocks are off, so this recipient would not receive the daily email today.</p></body></html>',
+        text: 'All four blocks are off, so this recipient would not receive the daily email today.',
+        reason: 'digest-blocks-off',
+      };
+    }
+    const sample = dailyDigestMessage({ ...sampleDailyDigest(base), blocks });
     return { ok: true, ...sample };
   }
   const admin = adminClient(env);
@@ -340,6 +369,7 @@ async function sendOne(input: {
   const base = appBaseUrl(input.env);
   const secret = digestUnsubscribeSecret(input.env);
   if (!settings || !base || !secret) return false;
+  if (digestBlocksAllOff(input.person.blocks)) return false;
   const token = signDigestToken(input.person.userId, secret);
   const mail = renderFor({
     baseUrl: base,
@@ -437,7 +467,9 @@ export async function sendDailyDigestTest(input: {
     frequency: 'daily',
     packsPerDay: 1,
     packs: [],
+    blocks: { ...DIGEST_BLOCKS_ON },
   };
+  if (digestBlocksAllOff(target.blocks)) return { ok: true, sent: false, to, reason: 'digest-blocks-off' };
   const sent = await sendOne({
     env,
     admin,
