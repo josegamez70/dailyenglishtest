@@ -15,10 +15,10 @@ function siteOrigin(value: string): string {
 /** Starts the background job. Returns when Netlify accepts it, not when Azure finishes. */
 export async function startDailySituationJob(env: EnvMap, requestUrl = '', level = ''): Promise<'accepted' | 'skipped' | 'failed'> {
   const secret = readEnvValue(env, 'EXERCISE_BANK_JOB_SECRET') || readEnvValue(env, 'TASKS_JOB_SECRET');
-  const configured = siteOrigin(readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL') || readEnvValue(env, 'URL'));
+  const configured = siteOrigin(readEnvValue(env, 'URL') || readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL'));
   const requested = siteOrigin(requestUrl);
-  const base = /netlify\.app$|dailyenglishtest/i.test(requested) ? requested : configured;
-  if (!secret || !base || !dailyChallengeJobOk(secret, env) || !dailySituationMayWrite(env, requestUrl || base)) return 'skipped';
+  const base = requested && dailySituationMayWrite(env, requested) ? requested : configured;
+  if (!secret || !base || !dailyChallengeJobOk(secret, env) || !dailySituationMayWrite(env, requestUrl)) return 'skipped';
   try {
     const response = await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {
       method: 'POST',

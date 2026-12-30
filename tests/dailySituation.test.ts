@@ -18,6 +18,8 @@ import {
   dailySituationEnsureAction,
   dailySituationKeptProblems,
   dailySituationMayWrite,
+  claimDailySituationAudioLock,
+  dailySituationAudioLockFresh,
   dailySituationProblems,
   dailySituationPrompt,
   dailySituationRetryDue,
@@ -248,7 +250,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(schedule, /5 4,5,22,23 \* \* \*/);
   assert.match(schedule, /dailySituationScheduleShouldRun/);
   assert.match(schedule, /madridSituationRetryHour|06:05 in Madrid/);
-  assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
+  assert.match(schedule, /readEnvValue\(env, 'URL'\)[\s\S]*DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL/);
   assert.match(background, /attempts: 3/);
   assert.match(background, /dailySituationMayWrite/);
   assert.match(background, /claimAudioLock/);
@@ -485,16 +487,47 @@ test('a same-day retry keeps a generated visit and only retries a skipped one', 
   assert.equal(dailySituationMayWrite({ CONTEXT: 'production', URL: 'https://dailyenglishtest.es' }), true);
   assert.equal(dailySituationMayWrite({
     CONTEXT: 'production',
-    DEPLOY_URL: 'https://6b34c3b6837526370f65cd09--dailyenglishtest.netlify.app',
-    URL: 'https://dailyenglishtest.netlify.app',
-  }), true);
-  assert.equal(dailySituationMayWrite({ CONTEXT: 'deploy-preview' }), false);
-  assert.equal(dailySituationMayWrite({ CONTEXT: 'branch-deploy' }), false);
+    URL: 'https://dailyenglishtest.es',
+  }, 'https://dailyenglishtest.es/api/daily-situation'), true);
   assert.equal(dailySituationMayWrite({
     CONTEXT: 'production',
-    DEPLOY_PRIME_URL: 'https://deploy-preview-256--dailyenglishtest.netlify.app',
-  }), false);
-  assert.equal(dailySituationMayWrite({}, 'https://deploy-preview-256--dailyenglishtest.netlify.app'), false);
+    URL: 'https://dailyenglishtest.es',
+  }, 'https://www.dailyenglishtest.es/situations'), true);
+  assert.equal(dailySituationMayWrite({
+    CONTEXT: 'production',
+    URL: 'https://dailyenglishtest.es',
+  }, 'https://6b34c54c83969cddd5d4a8f8--dailyenglishtest.netlify.app/.netlify/functions/daily-situation'), false);
+  assert.equal(dailySituationMayWrite({
+    CONTEXT: 'production',
+    URL: 'https://dailyenglishtest.es',
+  }, 'https://cursor-daily-situation-retry-af54--dailyenglishtest.netlify.app/'), false);
+  assert.equal(dailySituationMayWrite({
+    CONTEXT: 'production',
+    URL: 'https://dailyenglishtest.es',
+  }, 'https://dailyenglishtest.netlify.app/'), false);
+  assert.equal(dailySituationMayWrite({ CONTEXT: 'deploy-preview', URL: 'https://dailyenglishtest.es' }), false);
+  assert.equal(dailySituationMayWrite({ CONTEXT: 'branch-deploy', URL: 'https://dailyenglishtest.es' }), false);
+  assert.equal(dailySituationMayWrite({ URL: 'https://dailyenglishtest.es' }, 'https://dailyenglishtest.es/'), false);
+  assert.equal(dailySituationMayWrite({}), false);
+  assert.match(store, /payload->>audioStartedAt\.is\.null/);
+  assert.match(store, /\.select\('madrid_day'\)/);
+});
+
+test('only one concurrent audio lock claim succeeds', async () => {
+  const now = Date.parse('2026-12-30T10:00:00Z');
+  const state = { audioStartedAt: null as string | null };
+  let queue = Promise.resolve();
+  const claim = () => {
+    const run = queue.then(() => claimDailySituationAudioLock(state, now));
+    queue = run.then(() => undefined, () => undefined);
+    return run;
+  };
+  const results = await Promise.all([claim(), claim(), claim()]);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(dailySituationAudioLockFresh(state.audioStartedAt, now), true);
+  const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
+  assert.match(store, /\.or\(`payload->>audioStartedAt\.is\.null,payload->>audioStartedAt\.lt\.\$\{audioLockExpiredBefore\(now\)\}`\)/);
+  assert.match(store, /\.select\('madrid_day'\)/);
 });
 
 test('a later run starts with the previous validation corrections', async () => {

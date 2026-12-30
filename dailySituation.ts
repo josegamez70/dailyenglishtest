@@ -24,6 +24,7 @@ export const DAILY_SITUATION_RETRY_MS = 30 * 60 * 1000;
 export const DAILY_SITUATION_PENDING_MS = 120_000;
 /** Stop generating a day+level after this many model attempts. */
 export const DAILY_SITUATION_ATTEMPT_CAP = 9;
+export const DAILY_SITUATION_AUDIO_LOCK_MS = 15 * 60_000;
 /** Background generation deadline. The pending window stays longer than this. */
 export const DAILY_SITUATION_GENERATE_DEADLINE_MS = 50_000;
 
@@ -296,19 +297,42 @@ export function dailySituationKeptProblems(problems: readonly string[]): string[
   return [...words, ...rest];
 }
 
-function previewHost(value: string): boolean {
+function requestHost(value: string): string {
   try {
-    return new URL(value).hostname.toLowerCase().includes('deploy-preview-');
+    return new URL(value).hostname.toLowerCase();
   } catch {
-    return /deploy-preview-/i.test(value);
+    return '';
   }
 }
 
+function blockedWriteHost(host: string): boolean {
+  return !host || host === 'netlify.app' || host.endsWith('.netlify.app') || host.includes('--');
+}
+
+function allowedProductionHost(host: string, productionUrl: string): boolean {
+  if (blockedWriteHost(host)) return false;
+  if (host === 'dailyenglishtest.es' || host === 'www.dailyenglishtest.es') return true;
+  const productionHost = requestHost(productionUrl);
+  return Boolean(productionHost) && host === productionHost && !blockedWriteHost(productionHost);
+}
+
+export function dailySituationAudioLockFresh(startedAt: string | null, now = Date.now()): boolean {
+  if (!startedAt) return false;
+  const at = Date.parse(startedAt);
+  return Number.isFinite(at) && now - at < DAILY_SITUATION_AUDIO_LOCK_MS;
+}
+
+/** Claim the in-memory lock only when it is missing or expired. */
+export function claimDailySituationAudioLock(state: { audioStartedAt: string | null }, now = Date.now()): boolean {
+  if (dailySituationAudioLockFresh(state.audioStartedAt, now)) return false;
+  state.audioStartedAt = new Date(now).toISOString();
+  return true;
+}
+
 /**
- * Deploy previews and other non-production contexts may read a stored visit.
- * They must not generate, retry, or start audio jobs against the shared database.
- * Unique production deploy URLs look like `<id>--site.netlify.app`, so only
- * `deploy-preview-` hosts and CONTEXT decide this.
+ * Writes are allowlisted. Missing CONTEXT, any non-production CONTEXT,
+ * any *.netlify.app host, and any `--` deploy host stay read-only.
+ * A call with no request host needs CONTEXT === production.
  */
 export function dailySituationMayWrite(env: {
   CONTEXT?: string;
@@ -316,11 +340,9 @@ export function dailySituationMayWrite(env: {
   DEPLOY_URL?: string;
   URL?: string;
 }, requestUrl = ''): boolean {
-  const context = (env.CONTEXT ?? '').trim().toLowerCase();
-  if (context === 'deploy-preview' || context === 'branch-deploy') return false;
-  if (context && context !== 'production' && context !== 'dev') return false;
-  if ([requestUrl, env.DEPLOY_PRIME_URL ?? ''].some((value) => value && previewHost(value))) return false;
-  return true;
+  if ((env.CONTEXT ?? '').trim() !== 'production') return false;
+  if (!requestUrl.trim()) return true;
+  return allowedProductionHost(requestHost(requestUrl), env.URL ?? '');
 }
 
 function madridHour(now: Date): string {

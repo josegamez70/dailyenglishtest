@@ -5,7 +5,9 @@ import { generateLessonJson } from './api/generate.ts';
 import {
   archivedDailyExample,
   DAILY_SITUATION_ATTEMPT_CAP,
+  DAILY_SITUATION_AUDIO_LOCK_MS,
   DAILY_SITUATION_PENDING_MS,
+  dailySituationAudioLockFresh,
   dailySituationAttemptCount,
   dailySituationAttemptsLeft,
   dailySituationEnsureAction,
@@ -38,7 +40,7 @@ type Row = {
 };
 
 const PENDING_MS = DAILY_SITUATION_PENDING_MS;
-const AUDIO_LOCK_MS = 15 * 60_000;
+const AUDIO_LOCK_MS = DAILY_SITUATION_AUDIO_LOCK_MS;
 
 function newRunId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -310,28 +312,35 @@ export async function ensureDailySituation(input: {
 }
 
 export function audioLockFresh(startedAt: string | null, now = Date.now()): boolean {
-  if (!startedAt) return false;
-  const at = Date.parse(startedAt);
-  return Number.isFinite(at) && now - at < AUDIO_LOCK_MS;
+  return dailySituationAudioLockFresh(startedAt, now);
 }
 
-/** Take the recording lock only when no fresh run already holds it. */
-export async function claimAudioLock(admin: SupabaseClient, situation: StoredDailySituation): Promise<boolean> {
+export function audioLockExpiredBefore(now = Date.now()): string {
+  return new Date(now - AUDIO_LOCK_MS).toISOString();
+}
+
+/** One conditional update: only the run that gets the row holds the lock. */
+export async function claimAudioLock(admin: SupabaseClient, situation: StoredDailySituation, now = Date.now()): Promise<boolean> {
   const current = await readRow(admin, situation.day, situation.level);
   if (current.row?.source !== 'generated') return false;
   const payload = payloadOf(current.row.payload);
-  const started = typeof payload.audioStartedAt === 'string' ? payload.audioStartedAt : null;
-  if (audioLockFresh(started)) return false;
   const audioRunId = newRunId();
-  const audioStartedAt = new Date().toISOString();
-  await saveGenerated(admin, situation.day, situation.level, {
-    ...payload,
-    audioStartedAt,
-    audioRunId,
-  });
-  const again = await readRow(admin, situation.day, situation.level);
-  const next = payloadOf(again.row?.payload);
-  if (next.audioRunId !== audioRunId) return false;
+  const audioStartedAt = new Date(now).toISOString();
+  const claimed = await admin
+    .from('daily_situations')
+    .update({
+      payload: {
+        ...payload,
+        audioStartedAt,
+        audioRunId,
+      },
+    })
+    .eq('madrid_day', situation.day)
+    .eq('level', situation.level)
+    .eq('source', 'generated')
+    .or(`payload->>audioStartedAt.is.null,payload->>audioStartedAt.lt.${audioLockExpiredBefore(now)}`)
+    .select('madrid_day');
+  if (claimed.error || !Array.isArray(claimed.data) || claimed.data.length === 0) return false;
   situation.audioStartedAt = audioStartedAt;
   return true;
 }
