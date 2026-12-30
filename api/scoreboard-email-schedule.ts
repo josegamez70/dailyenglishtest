@@ -1,16 +1,16 @@
-import { dailyDigestEnabled } from '../dailyDigest.ts';
+import { digestReplacesOldEmails } from '../dailyDigestReady.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 import { deliverScoreboardEmails, scoreboardEmailsEnabled } from '../scoreboardEmailJob.ts';
 
 /**
  * Morning in Spain: 06:00 UTC is 07:00 in winter and 08:00 in summer.
  * SCOREBOARD_EMAILS_ENABLED must be the exact word true. Otherwise nothing is sent.
- * When DAILY_DIGEST_ENABLED is true, this old scoreboard email stays off.
+ * This old scoreboard email stays off only when the digest can actually send.
  * TASK_SMTP_* and APP_BASE_URL are the existing mailbox settings.
  */
 export default async () => {
   const env = runtimeEnv();
-  if (dailyDigestEnabled(env)) {
+  if (await digestReplacesOldEmails(env)) {
     console.log(JSON.stringify({ scoreboardEmail: 'skipped', reason: 'daily_digest' }));
     return new Response(JSON.stringify({ ok: true, skipped: true, reason: 'daily_digest' }));
   }

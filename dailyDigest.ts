@@ -28,6 +28,8 @@ export type DigestVhs = {
   level: string;
   coverId: string;
   imageAlt: string;
+  scene: string;
+  quizCount: number;
 };
 
 export type DigestSituation = {
@@ -112,11 +114,25 @@ export function digestDateLabel(day: string): string {
   if (!year || !month || !date) return day;
   const stamp = new Date(Date.UTC(year, month - 1, date, 12));
   return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
+    weekday: 'short',
     day: 'numeric',
-    month: 'long',
+    month: 'short',
     timeZone: 'UTC',
   }).format(stamp);
+}
+
+/** Mockup line: genre, level, scene, and quiz count. */
+export function vhsDigestBlurb(vhs: DigestVhs | null): string {
+  if (!vhs) return 'Open the club to watch today\'s tape.';
+  const raw = (vhs.scene || vhs.imageAlt || 'today\'s scene').replace(/\.$/, '').trim();
+  const scene = /^a scene\b/i.test(raw)
+    ? raw.replace(/^a scene/i, 'A scene')
+    : /^(an|a)\s+\S+/i.test(raw) && raw.split(/\s+/).length > 5
+      ? raw.replace(/^a\b/i, 'A').replace(/^an\b/i, 'An')
+      : `A scene in ${raw}`;
+  const quiz = vhs.quizCount > 0 ? vhs.quizCount : 4;
+  const questions = quiz === 1 ? '1 quiz question' : `${quiz} quiz questions`;
+  return `${vhs.genre} · ${vhs.level}. ${scene}, followed by ${questions}. Want another level? Browse the club shelves and filter by B1, B2 or C1.`;
 }
 
 export function digestUrl(baseUrl: string, path: string, content: string): string {
@@ -247,7 +263,7 @@ export function rankDigestScoreboard(people: readonly DigestChallengePerson[]): 
   const board: DigestScoreboard = { B1: [], B2: [], C1: [] };
   for (const level of LEVELS) {
     const ranked = presentChallenge(people.filter((person) => person.level === level).map((person) => ({
-      alias: person.alias,
+      alias: person.userId,
       isSelf: false,
       demo: false,
       correct: person.correct,
@@ -255,7 +271,7 @@ export function rankDigestScoreboard(people: readonly DigestChallengePerson[]): 
       seconds: person.seconds,
     }))).top.slice(0, 3);
     board[level] = ranked.flatMap((row) => {
-      const person = people.find((item) => item.alias === row.alias && item.level === level);
+      const person = people.find((item) => item.userId === row.alias && item.level === level);
       if (!person) return [];
       const percent = weightedPercent(person.correct, person.total);
       return [{
@@ -304,6 +320,8 @@ export function sampleDailyDigest(baseUrl = DEFAULT_ASSET_BASE): DailyDigestInpu
       level: 'C1',
       coverId: 'last-boarding-call',
       imageAlt: 'VHS Video Club: a retro airport terminal at dusk',
+      scene: 'A scene in a dimly lit underground parking garage',
+      quizCount: 4,
     },
     situations: [
       { level: 'B1', title: 'At the Hotel', placeId: 'hotel', imageAlt: 'Real Life Situations: a hotel reception' },
@@ -384,7 +402,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
       <td width="96" valign="middle"><img class="hero-logo" src="${escapeHtml(base)}/email/logo.png" width="88" height="88" alt="Daily English Test" style="display:block;border:0;border-radius:50%;"></td>
       <td valign="middle" style="padding-left:14px;">
         <p class="hero-title" style="margin:0;font-family:${FONT};font-size:22px;font-weight:800;color:#ffffff;line-height:1.2;">Daily English Test</p>
-        <p class="hero-sub" style="margin:4px 0 0 0;font-family:${FONT};font-size:15px;color:#dbeafe;">Your English for today · ${escapeHtml(dateLabel)}</p>
+        <p class="hero-sub" style="margin:4px 0 0 0;font-family:${FONT};font-size:13px;color:#dbeafe;white-space:nowrap;">Your English for today · ${escapeHtml(dateLabel)}</p>
       </td>
       <td width="120" align="right" valign="bottom"><img class="hero-mascot" src="${escapeHtml(base)}/email/cassie-saludo.png" width="110" alt="Cassie, the Daily English Test mascot, waving hi" style="display:block;border:0;"></td>
     </tr></table>
@@ -417,7 +435,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
           <tr><td style="padding:10px 12px;">
             <p style="margin:0 0 2px 0;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#1d4ed8;">Today's exercise</p>
             <p style="margin:0;font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:#0f172a;">${escapeHtml(vhs ? `${vhs.title} (${vhs.year})` : 'Today\'s tape')}</p>
-            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">${escapeHtml(vhs ? `${vhs.genre} · ${vhs.level}. Watch or listen, then answer the quiz. Want another level? Browse the club shelves and filter by B1, B2 or C1.` : 'Open the club to watch today\'s tape.')}</p>
+            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">${escapeHtml(vhsDigestBlurb(vhs))}</p>
           </td></tr>
         </table>
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(vhsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Open VHS Video Club</a></td></tr></table>
@@ -474,7 +492,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
     `Open Task packs: ${packsUrl}`,
     '',
     'VHS Video Club',
-    vhs ? `${vhs.title} (${vhs.year}) · ${vhs.genre} · ${vhs.level}` : 'Open today\'s tape.',
+    vhs ? `${vhs.title} (${vhs.year}). ${vhsDigestBlurb(vhs)}` : 'Open today\'s tape.',
     `Open VHS Video Club: ${vhsUrl}`,
     '',
     'Real Life Situations',

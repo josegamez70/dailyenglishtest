@@ -16,6 +16,7 @@ import {
   signDigestToken,
   situationTitles,
   verifyDigestToken,
+  vhsDigestBlurb,
   type DigestRecipient,
 } from '../dailyDigest.ts';
 import { buildMimeMessage } from '../taskMail.ts';
@@ -85,14 +86,16 @@ test('recipients skip Task packs email opt-outs, digest opt-outs, and people alr
 test('the rendered digest matches the approved blocks, UTM tags, and stays under 102 KB', () => {
   const mail = dailyDigestMessage(sampleDailyDigest());
   assert.equal(mail.subject, 'Your English for today');
-  assert.match(mail.html, /Your English for today · Wednesday 30 December/);
+  assert.match(mail.html, /Your English for today · Wed,? 30 Dec/);
+  assert.match(mail.html, /white-space:nowrap/);
   assert.match(mail.html, /\/email\/logo\.png/);
   assert.match(mail.html, /\/email\/cassie-saludo\.png/);
   assert.match(mail.html, /Pack 1 · Reading: School \/ College · Listening: Science · Grammar: Phrasal verbs/);
   assert.match(mail.html, /Open Task packs/);
   assert.match(mail.html, /\/email\/videoclub\/last-boarding-call\.jpg/);
   assert.match(mail.html, /The Silent Exchange \(1996\)/);
-  assert.match(mail.html, /Thriller · C1/);
+  assert.match(mail.html, /Thriller · C1\. A scene in a dimly lit underground parking garage, followed by 4 quiz questions\./);
+  assert.equal(mail.html.includes('Watch or listen, then answer the quiz.'), false);
   assert.match(mail.html, /Open VHS Video Club/);
   assert.match(mail.html, /\/email\/situations\/hotel\.jpg/);
   assert.match(mail.html, /At the Hotel · At the Pharmacy · At the University/);
@@ -145,6 +148,15 @@ test('scoreboard ranking keeps the top 3 and a signed digest token round-trips',
   assert.deepEqual(board.B1.map((row) => row.alias), ['@fast', '@slow', '@mid']);
   assert.equal(board.C1[0]?.alias, '@c1');
   assert.deepEqual(board.B2, []);
+  const tied = rankDigestScoreboard([
+    { userId: 'user-high', alias: '@same', level: 'B1', correct: 10, total: 10, seconds: 180 },
+    { userId: 'user-low', alias: '@same', level: 'B1', correct: 7, total: 10, seconds: 90 },
+  ]);
+  assert.equal(tied.B1[0]?.percent, 100);
+  assert.equal(tied.B1[0]?.seconds, 180);
+  assert.equal(tied.B1[1]?.percent, 70);
+  assert.equal(tied.B1[1]?.seconds, 90);
+  assert.match(vhsDigestBlurb(sampleDailyDigest().vhs), /A scene in a dimly lit underground parking garage, followed by 4 quiz questions/);
   assert.deepEqual(situationTitles([
     { level: 'B1', title: 'At the Hotel', placeId: 'hotel', imageAlt: '' },
     { level: 'C1', title: 'At the University', placeId: 'university', imageAlt: '' },
@@ -169,17 +181,26 @@ test('scoreboard ranking keeps the top 3 and a signed digest token round-trips',
 
 test('turning the digest on stops the old reminder and scoreboard emails, and unsubscribe leaves Task packs alone', () => {
   const tasks = readFileSync(new URL('../taskServer.ts', import.meta.url), 'utf8');
-  assert.match(tasks, /dailyDigestEnabled/);
-  assert.match(tasks, /if \(dailyDigestEnabled\(runtimeEnv\(\)\)\) return;/);
+  assert.match(tasks, /digestReplacesOldEmails/);
+  assert.match(tasks, /if \(await digestReplacesOldEmails\(runtimeEnv\(\)\)\) return;/);
   const scoreboard = readFileSync(new URL('../api/scoreboard-email-schedule.ts', import.meta.url), 'utf8');
-  assert.match(scoreboard, /dailyDigestEnabled/);
+  assert.match(scoreboard, /digestReplacesOldEmails/);
+  const scoreboardJob = readFileSync(new URL('../scoreboardEmailJob.ts', import.meta.url), 'utf8');
+  assert.match(scoreboardJob, /digestReplacesOldEmails/);
   const job = readFileSync(new URL('../dailyDigestJob.ts', import.meta.url), 'utf8');
+  const ready = readFileSync(new URL('../dailyDigestReady.ts', import.meta.url), 'utf8');
   assert.match(job, /daily_digest_opt_out/);
   assert.match(job, /daily_digest_sends/);
+  assert.match(ready, /keeping the old emails/);
+  assert.match(job, /allowMissingSchema: true/);
   assert.equal(job.includes("update({ enabled: false"), false);
   assert.match(job, /daily_digest_opt_out: true/);
   const unsub = readFileSync(new URL('../api/daily-digest-unsubscribe.ts', import.meta.url), 'utf8');
   assert.match(unsub, /Task packs stay as they are/);
+  assert.match(unsub, /req.method === 'GET'/);
+  assert.match(unsub, /confirmPage/);
+  assert.match(unsub, /List-Unsubscribe=One-Click/);
+  assert.equal(unsub.includes('optOutDailyDigest(await tokenFrom(req))'), false);
   const oldTasks = readFileSync(new URL('../api/tasks-unsubscribe.ts', import.meta.url), 'utf8');
   assert.match(oldTasks, /turnOffTasks/);
   const oldBoard = readFileSync(new URL('../api/scoreboard-email-opt-out.ts', import.meta.url), 'utf8');

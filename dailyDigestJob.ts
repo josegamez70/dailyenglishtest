@@ -28,6 +28,8 @@ import { fallbackDailyTape } from './dailyVhs.ts';
 import { readDailyVhsTape } from './dailyVhsStore.ts';
 import { readDailySituation } from './dailySituationStore.ts';
 import { tapeCoverId } from './data/vhsTapes.ts';
+import { bankUnavailable } from './exerciseBank.ts';
+import { digestSchemaReady } from './dailyDigestReady.ts';
 import {
   appBaseUrl,
   readEnvValue,
@@ -60,6 +62,12 @@ export type DailyDigestPlan = {
   sampleText: string;
   subject: string;
 };
+
+function digestSchemaMissing(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const message = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
+  return bankUnavailable(error) || message.includes('42703') || message.includes('daily_digest');
+}
 
 function adminClient(env: EnvMap): SupabaseClient | null {
   const url = readEnvValue(env, 'SUPABASE_URL') || readEnvValue(env, 'VITE_SUPABASE_URL');
@@ -95,7 +103,7 @@ async function loadShared(admin: SupabaseClient, day: string, yesterday: string)
     readDailySituation(admin, day, 'B2'),
     readDailySituation(admin, day, 'C1'),
     admin.from('daily_challenge_attempts').select('user_id, level, correct, total, started_at, submitted_at').eq('madrid_day', yesterday).not('submitted_at', 'is', null),
-    admin.from('profiles').select('id, display_name, handle, scoreboard_alias, daily_digest_opt_out'),
+    admin.from('profiles').select('id, display_name, handle, scoreboard_alias'),
   ]);
   const storedTape = tape.tape ?? fallbackDailyTape(day);
   const vhs: DigestVhs = {
@@ -105,6 +113,8 @@ async function loadShared(admin: SupabaseClient, day: string, yesterday: string)
     level: storedTape.level,
     coverId: tapeCoverId(storedTape.id, storedTape.coverId),
     imageAlt: storedTape.imageAlt || `VHS Video Club: ${storedTape.title}`,
+    scene: storedTape.imageAlt || storedTape.place || storedTape.title,
+    quizCount: storedTape.quiz.length || 4,
   };
   const situations: DigestSituation[] = [];
   for (const [level, loaded] of [['B1', b1], ['B2', b2], ['C1', c1]] as const) {
@@ -154,8 +164,13 @@ async function loadShared(admin: SupabaseClient, day: string, yesterday: string)
   };
 }
 
-async function loadPeople(admin: SupabaseClient, day: string, now = new Date()): Promise<{ people: DigestRecipient[]; missing: boolean }> {
-  const [users, settings, packs, exercises, sends, profiles] = await Promise.all([
+async function loadPeople(
+  admin: SupabaseClient,
+  day: string,
+  now = new Date(),
+  options: { allowMissingSchema?: boolean } = {},
+): Promise<{ people: DigestRecipient[]; missing: boolean }> {
+  const [users, settings, packs, exercises, sends, profilesWithOptOut] = await Promise.all([
     listAuthUsers(admin),
     admin.from('task_settings').select('*'),
     admin.from('task_packs').select('id, user_id, period_key, pack_slot, status, frequency'),
@@ -163,7 +178,13 @@ async function loadPeople(admin: SupabaseClient, day: string, now = new Date()):
     admin.from('daily_digest_sends').select('user_id').eq('madrid_day', day),
     admin.from('profiles').select('id, daily_digest_opt_out'),
   ]);
+  const optOutMissing = digestSchemaMissing(profilesWithOptOut.error);
+  const sendsMissing = digestSchemaMissing(sends.error);
+  const profiles = optOutMissing && options.allowMissingSchema
+    ? await admin.from('profiles').select('id')
+    : profilesWithOptOut;
   if (settings.error || packs.error || profiles.error) return { people: [], missing: true };
+  if (!options.allowMissingSchema && (sends.error || profilesWithOptOut.error)) return { people: [], missing: true };
   const sent = new Set((sends.error ? [] : sends.data ?? []).map((row) => String((row as { user_id?: unknown }).user_id)));
   const settingsByUser = new Map((settings.data ?? []).map((row) => [String((row as { user_id?: unknown }).user_id), row as Record<string, unknown>]));
   const optOut = new Map((profiles.data ?? []).map((row) => [String((row as { id?: unknown }).id), (row as { daily_digest_opt_out?: unknown }).daily_digest_opt_out === true]));
@@ -202,7 +223,7 @@ async function loadPeople(admin: SupabaseClient, day: string, now = new Date()):
       packs: packsByUser.get(user.id) ?? [],
     };
   });
-  return { people, missing: Boolean(sends.error) };
+  return { people, missing: Boolean((sends.error && !options.allowMissingSchema) || (sendsMissing && !options.allowMissingSchema)) };
 }
 
 function renderFor(input: {
@@ -291,7 +312,7 @@ export async function previewDailyDigest(input: {
   const now = input.now ?? new Date();
   const day = madridDayKey(now);
   const yesterday = shiftMadridDay(day, -1);
-  const [people, shared] = await Promise.all([loadPeople(admin, day, now), loadShared(admin, day, yesterday)]);
+  const [people, shared] = await Promise.all([loadPeople(admin, day, now, { allowMissingSchema: true }), loadShared(admin, day, yesterday)]);
   const person = people.people.find((row) => row.userId === input.userId || row.email.toLowerCase() === String(input.email ?? '').trim().toLowerCase());
   if (!person) return { ok: false, html: '', text: '', subject: '', reason: 'not_found' };
   const secret = digestUnsubscribeSecret(env) || 'preview-secret';
@@ -359,6 +380,10 @@ async function sendOne(input: {
 export async function deliverDailyDigest(env: EnvMap = runtimeEnv(), now = new Date()): Promise<DailyDigestPlan & { sent: number; waited: number }> {
   const plan = await planDailyDigest(env, now);
   if (!dailyDigestEnabled(env)) return { ...plan, enabled: false, sent: 0, waited: 0 };
+  if (!(await digestSchemaReady(env))) {
+    console.error('daily digest send skipped because the digest migration is not applied');
+    return { ...plan, sent: 0, waited: 0, missing: true };
+  }
   const admin = adminClient(env);
   if (!admin || plan.missing) return { ...plan, sent: 0, waited: plan.recipients.filter((row) => row.decision === 'wait').length };
   const day = plan.day;
@@ -396,7 +421,7 @@ export async function sendDailyDigestTest(input: {
   const now = input.now ?? new Date();
   const day = madridDayKey(now);
   const yesterday = shiftMadridDay(day, -1);
-  const [people, shared] = await Promise.all([loadPeople(admin, day, now), loadShared(admin, day, yesterday)]);
+  const [people, shared] = await Promise.all([loadPeople(admin, day, now, { allowMissingSchema: true }), loadShared(admin, day, yesterday)]);
   const wantedEmail = String(input.email ?? '').trim().toLowerCase();
   const person = people.people.find((row) => row.userId === input.userId || (wantedEmail && row.email.toLowerCase() === wantedEmail));
   const to = person?.email || wantedEmail;
