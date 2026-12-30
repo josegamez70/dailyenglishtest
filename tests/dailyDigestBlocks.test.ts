@@ -110,6 +110,9 @@ test('the digest job falls back when block columns are missing, and Profile can 
   assert.match(profile, /Yesterday\\'s scoreboard/);
   assert.match(profile, /Receive the daily email/);
   assert.match(profile, /id="daily-email"/);
+  assert.match(profile, /These choices will save after the database update/);
+  assert.equal(profile.includes('Saved on this device'), false);
+  assert.match(profile, /revert\(\)/);
   const page = readFileSync(new URL('../components/ProfilePage.tsx', import.meta.url), 'utf8');
   assert.match(page, /DailyEmailSettings/);
   const sql = readFileSync(new URL('../supabase/migrations/20261231_daily_digest_blocks.sql', import.meta.url), 'utf8');

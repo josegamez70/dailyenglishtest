@@ -54,6 +54,8 @@ export function DailyEmailSettings({ userId }: { userId: string | null }) {
   const [taskPackEmailsOff, setTaskPackEmailsOff] = useState(false);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [blocksReady, setBlocksReady] = useState(true);
+  const [optOutReady, setOptOutReady] = useState(true);
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -63,6 +65,8 @@ export function DailyEmailSettings({ userId }: { userId: string | null }) {
       setReceive(prefs.receive);
       setBlocks(prefs.blocks);
       setTaskPackEmailsOff(prefs.taskPackEmailsOff);
+      setBlocksReady(prefs.blocksReady);
+      setOptOutReady(prefs.optOutReady);
       if (prefs.missing) setStatus('These choices will save after the database update.');
     });
     return () => {
@@ -87,12 +91,10 @@ export function DailyEmailSettings({ userId }: { userId: string | null }) {
     const result = await saveDailyEmailPrefs(userId, patch);
     setBusy(false);
     if (!result.ok) {
-      if (result.missing) {
-        setStatus('Saved on this device. The account save will work after the database update.');
-        return;
-      }
       revert();
-      setStatus('Could not save. Try again.');
+      setStatus(result.missing
+        ? 'These choices will save after the database update.'
+        : 'Could not save. Try again.');
       return;
     }
     setStatus('Saved');
@@ -109,7 +111,7 @@ export function DailyEmailSettings({ userId }: { userId: string | null }) {
         label="Receive the daily email"
         hint="Turn this off to stop the whole daily email. You can turn it back on here."
         on={receive}
-        disabled={!userId || busy}
+        disabled={!userId || busy || !optOutReady}
         onToggle={() => {
           const next = !receive;
           setReceive(next);
@@ -130,7 +132,7 @@ export function DailyEmailSettings({ userId }: { userId: string | null }) {
             label={block.label}
             hint={block.hint}
             on={blocks[block.key]}
-            disabled={!userId || busy || !receive}
+            disabled={!userId || busy || !receive || !blocksReady}
             onToggle={() => {
               const next = !blocks[block.key];
               setBlocks((current) => ({ ...current, [block.key]: next }));

@@ -7,6 +7,8 @@ export type DailyEmailPrefs = {
   blocks: DigestBlocks;
   taskPackEmailsOff: boolean;
   missing: boolean;
+  blocksReady: boolean;
+  optOutReady: boolean;
 };
 
 const BLOCK_COLUMNS = 'daily_digest_opt_out, daily_digest_tasks, daily_digest_vhs, daily_digest_situations, daily_digest_scoreboard';
@@ -21,6 +23,8 @@ export async function loadDailyEmailPrefs(userId: string): Promise<DailyEmailPre
     blocks: { ...DIGEST_BLOCKS_ON },
     taskPackEmailsOff: false,
     missing: false,
+    blocksReady: true,
+    optOutReady: true,
   };
   const supabase = getSupabase();
   if (!supabase || !userId) return fallback;
@@ -28,23 +32,27 @@ export async function loadDailyEmailPrefs(userId: string): Promise<DailyEmailPre
   let receive = true;
   let blocks = { ...DIGEST_BLOCKS_ON };
   let missing = false;
+  let blocksReady = true;
+  let optOutReady = true;
   if (!full.error && full.data) {
     const row = full.data as Record<string, unknown>;
     receive = row.daily_digest_opt_out !== true;
     blocks = digestBlocksFromRow(row);
   } else if (missingDigestColumn(full.error)) {
     missing = true;
+    blocksReady = false;
     const optOut = await supabase.from('profiles').select('daily_digest_opt_out').eq('id', userId).maybeSingle();
     if (!optOut.error && optOut.data) {
       receive = (optOut.data as { daily_digest_opt_out?: unknown }).daily_digest_opt_out !== true;
-      missing = isMissingColumn(full.error, 'daily_digest_tasks');
+    } else {
+      optOutReady = false;
     }
   } else {
-    return { ...fallback, missing: true };
+    return { ...fallback, missing: true, blocksReady: false, optOutReady: false };
   }
   const settings = await supabase.from('task_settings').select('email_reminders').eq('user_id', userId).maybeSingle();
   const taskPackEmailsOff = !settings.error && (settings.data as { email_reminders?: unknown } | null)?.email_reminders === false;
-  return { receive, blocks, taskPackEmailsOff, missing };
+  return { receive, blocks, taskPackEmailsOff, missing, blocksReady, optOutReady };
 }
 
 export async function saveDailyEmailPrefs(userId: string, patch: {
