@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { bankUnavailable, grammarSetFromBankPayload, listeningLessonFromBankPayload, readingLessonFromBankPayload } from '../exerciseBank.ts';
-import { respeakStaleDialogue, signListeningAudio } from '../exerciseBankServer.ts';
+import { respeakStaleDialogue, signListeningAudio, voicePairFromDimensions } from '../exerciseBankServer.ts';
 import {
   buildChallengeReport,
   challengeLevel,
@@ -108,6 +108,7 @@ function listeningParsed(row: BankRow) {
     dialogue: lesson.dialogue,
     vocabulary: lesson.vocabulary,
     audioPath: String((row.dimensions as { audioPath?: unknown } | null)?.audioPath ?? ''),
+    voicePair: lesson.format === 'dialogue' ? voicePairFromDimensions(row.dimensions) : undefined,
     quiz: lesson.quiz.map((item, index) => ({
       question: item.question,
       options: presentOptions(item.options, `${item.question}|listening|${index}`),
@@ -515,6 +516,7 @@ export default async (req: Request) => {
       bankId: built.listening.bankId,
       story: built.listening.story,
       dialogue: built.listening.dialogue,
+      ...(typeof built.listening.voicePair === 'number' ? { voicePair: built.listening.voicePair } : {}),
     },
     grammar: built.grammar,
     words,

@@ -88,6 +88,43 @@ test('a saved text lesson is spoken as one story', () => {
   });
 });
 
+test('a bank-served dialogue keeps its stored pair on the client, the saved lesson, and slow regeneration', async () => {
+  const { voicePairFromDimensions } = await import('../exerciseBankServer.ts');
+  assert.equal(voicePairFromDimensions({ voicePair: 3 }), 3);
+  assert.equal(voicePairFromDimensions({}), 0);
+  assert.equal(voicePairFromDimensions(null), 0);
+  const bankSpeech = bankListeningSpeech({
+    format: 'dialogue',
+    story: 'James: The train is late.\nAnna: We can wait inside.',
+    dialogue: [
+      { speaker: 'James', line: 'The train is late.', gender: 'male' },
+      { speaker: 'Anna', line: 'We can wait inside.', gender: 'female' },
+    ],
+  }, { voicePair: 3 });
+  assert.equal(bankSpeech?.voicePair, 3);
+  const pair = DIALOGUE_VOICE_PAIRS[3];
+  const slow = buildListeningSsml(bankSpeech!, { slow: true });
+  assert.equal(slow.ssml.includes(pair.female), true);
+  assert.equal(slow.ssml.includes(pair.male), true);
+  assert.equal(slow.ssml.includes(AZURE_VOICE_FEMALE), false);
+  assert.equal(slow.ssml.includes(AZURE_VOICE_MALE), false);
+
+  const generate = readFileSync(new URL('../api/generate.ts', import.meta.url), 'utf8');
+  const banked = generate.slice(generate.indexOf('banked: true'), generate.indexOf('listening_live'));
+  assert.match(banked, /voicePair: claimed\.voicePair/);
+  const tasks = readFileSync(new URL('../taskServer.ts', import.meta.url), 'utf8');
+  assert.match(tasks, /voicePair: claimed\.voicePair/);
+  const screen = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  assert.match(screen, /typeof result\.voicePair === 'number' \? \{ voicePair: result\.voicePair \}/);
+  assert.match(screen, /typeof lessonVoicePairRef\.current === 'number' \? \{ voicePair: lessonVoicePairRef\.current \}/);
+  assert.match(screen, /typeof lesson\.bankId === 'string' \? lesson\.bankId : null/);
+  const saved = readFileSync(new URL('../api/listening-saved-audio.ts', import.meta.url), 'utf8');
+  assert.match(saved, /bankListeningSpeech/);
+  const slowApi = readFileSync(new URL('../api/listening-slow-audio.ts', import.meta.url), 'utf8');
+  assert.match(slowApi, /listening_slow_saved_bank/);
+  assert.match(slowApi, /lesson\.bankId/);
+});
+
 test('opening a saved listening lesson asks for Azure audio', () => {
   const api = readFileSync(new URL('../api/listening-saved-audio.ts', import.meta.url), 'utf8');
   assert.match(api, /synthesizeNeuralMp3/);

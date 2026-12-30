@@ -1344,6 +1344,7 @@ async function createListeningLesson(
           quiz: claimed.lesson.quiz,
           audioUrl: audioUrl ?? '',
           ...(audioSlowUrl ? { audioSlowUrl } : {}),
+          ...(claimed.lesson.format === 'dialogue' ? { voicePair: claimed.voicePair } : {}),
           ...(charged.lessonsUsed == null ? {} : { lessonsUsed: charged.lessonsUsed }),
         }),
       };

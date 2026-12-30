@@ -797,6 +797,7 @@ const App: React.FC = () => {
           format: session.format,
           task: true,
           ...(session.slot === 'listening' && lessonBankIdRef.current ? { bankId: lessonBankIdRef.current } : {}),
+          ...(session.slot === 'listening' && typeof lessonVoicePairRef.current === 'number' ? { voicePair: lessonVoicePairRef.current } : {}),
         });
         if (session.slot === 'listening') rememberListeningSave(pendingSave);
         else void pendingSave.catch(() => undefined);
@@ -2538,7 +2539,7 @@ const App: React.FC = () => {
     if (typeof lesson.level === 'string') setConfig((current) => ({ ...current, level: lesson.level as string }));
     setStoryTopic({ label: String(lesson.title ?? lesson.topic ?? 'Lesson'), surprise: false });
     const savedListening = lesson.mode === 'listening';
-    lessonBankIdRef.current = null;
+    lessonBankIdRef.current = savedListening && typeof lesson.bankId === 'string' ? lesson.bankId : null;
     lessonTaskPackIdRef.current = null;
     lessonSlowUrlRef.current = null;
     lessonVoicePairRef.current = typeof lesson.voicePair === 'number' ? lesson.voicePair : null;

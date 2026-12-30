@@ -386,6 +386,7 @@ async function listeningPieceFromBank(
     wordCount: settings.wordCount,
     questionCount: settings.questionCount,
     bankId: claimed.id,
+    ...(claimed.lesson.format === 'dialogue' ? { voicePair: claimed.voicePair } : {}),
   };
   if (!isPracticePiece(piece) || !practiceHasQuiz(piece)) {
     await releaseGrammarBankItem(admin, userId, claimed.id);

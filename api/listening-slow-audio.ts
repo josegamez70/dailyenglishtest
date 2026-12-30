@@ -123,6 +123,29 @@ export const handler = async (event: HandlerEvent) => {
       ? row.data.lesson as Record<string, unknown>
       : null;
     if (!lesson || lesson.mode !== 'listening') return json(404, { ok: false, fallback: 'browser' });
+    const storedBank = typeof lesson.bankId === 'string' ? lesson.bankId : '';
+    if (isBankId(storedBank) && await userWasServedBankItem(admin, userId, storedBank)) {
+      const bankRow = await admin.from('exercise_bank').select('kind, payload, dimensions').eq('id', storedBank).maybeSingle();
+      const dimensions = bankRow.data?.dimensions;
+      const ready = audioSlowPathFromDimensions(dimensions);
+      if (ready) {
+        const audioUrl = await signListeningAudio(admin, ready);
+        if (audioUrl) return json(200, { ok: true, audioUrl, source: 'bank' });
+      }
+      const bankSpeech = bankListeningSpeech(bankRow.data?.payload, dimensions);
+      if (bankRow.data?.kind === 'listening' && bankSpeech) {
+        const spoken = await speakSlow(env, bankSpeech, 1);
+        if (!spoken) return json(200, { ok: false, fallback: 'browser' });
+        const uploaded = await uploadListeningAudio(admin, spoken.path, spoken.audio);
+        if (uploaded !== 'ok' && uploaded !== 'exists') return json(200, { ok: false, fallback: 'browser' });
+        const dims = dimensions && typeof dimensions === 'object' ? dimensions as Record<string, unknown> : {};
+        await admin.from('exercise_bank').update({ dimensions: { ...dims, audioSlowPath: spoken.path } }).eq('id', storedBank);
+        const audioUrl = await signListeningAudio(admin, spoken.path);
+        if (!audioUrl) return json(200, { ok: false, fallback: 'browser' });
+        console.log(JSON.stringify({ stage: 'listening_slow_saved_bank', savedLessonId, bankId: storedBank, spokenCharacters: spoken.spokenCharacters }));
+        return json(200, { ok: true, audioUrl, source: 'bank' });
+      }
+    }
     const speech = savedListeningSpeech(lesson);
     if (!speech) return json(200, { ok: false, fallback: 'browser' });
     const pace = { slow: true, profileSpeed: speed };

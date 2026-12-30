@@ -33,7 +33,7 @@ import {
   type RefillInsertResult,
 } from './exerciseBank.ts';
 import { savedListeningCachePath, savedListeningSpeech } from './savedListeningAudio.ts';
-import { buildListeningSsml, storedDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { DEFAULT_DIALOGUE_VOICE_PAIR, buildListeningSsml, storedDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { readEnvValue, runtimeEnv } from './taskMail.ts';
 import type { DialogueTurn } from './dialogue.ts';
 import type { GrammarRequest, GrammarSet } from './grammarSet.ts';
@@ -396,6 +396,12 @@ export function audioSlowPathFromDimensions(dimensions: unknown): string {
   return isListeningAudioPath(path) ? path : '';
 }
 
+/** Pair stored on a bank row. Older dialogue rows without one stay on Ava and Andrew. */
+export function voicePairFromDimensions(dimensions: unknown): number {
+  if (!dimensions || typeof dimensions !== 'object') return DEFAULT_DIALOGUE_VOICE_PAIR;
+  return storedDialogueVoicePair((dimensions as { voicePair?: unknown }).voicePair) ?? DEFAULT_DIALOGUE_VOICE_PAIR;
+}
+
 async function deleteListeningObjects(admin: SupabaseClient, paths: string[]): Promise<void> {
   const clean = paths.filter(isListeningAudioPath);
   if (!clean.length) return;
@@ -444,7 +450,7 @@ export async function claimListeningFromBank(
   admin: SupabaseClient,
   userId: string,
   request: { level: string; format: string; topic: string | null; wordCount: number; questionCount: number },
-): Promise<{ id: string; lesson: ListeningLesson; audioPath: string; audioSlowPath: string } | null> {
+): Promise<{ id: string; lesson: ListeningLesson; audioPath: string; audioSlowPath: string; voicePair: number } | null> {
   for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt += 1) {
     const result = await admin.rpc('claim_listening_bank_item', {
       uid: userId,
@@ -473,7 +479,13 @@ export async function claimListeningFromBank(
     if (lesson.format === 'dialogue') {
       await respeakStaleDialogue(admin, { id: claim.row.id, payload: claim.row.payload, dimensions });
     }
-    return { id: claim.row.id, lesson, audioPath, audioSlowPath: audioSlowPathFromDimensions(dimensions) };
+    return {
+      id: claim.row.id,
+      lesson,
+      audioPath,
+      audioSlowPath: audioSlowPathFromDimensions(dimensions),
+      voicePair: voicePairFromDimensions(dimensions),
+    };
   }
   return null;
 }
