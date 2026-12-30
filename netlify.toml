@@ -1,6 +1,7 @@
 # Archivo de configuración para Netlify
 
 [build]
+  command = "npm run build"
   # Indica a Netlify que tus funciones están en la carpeta "api"
   functions = "api"
 
