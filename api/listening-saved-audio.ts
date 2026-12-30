@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { buildListeningSsml, listeningProfileSpeed, synthesizeNeuralMp3 } from '../azureSpeech.ts';
 import { isBankId } from '../exerciseBank.ts';
 import { listeningAudioPathForRow, signListeningAudio, uploadListeningAudio, userWasServedBankItem } from '../exerciseBankServer.ts';
-import { savedListeningCachePath, savedListeningSpeech, storedSavedAudioPath } from '../savedListeningAudio.ts';
+import { bankListeningSpeech, savedListeningCachePath, savedListeningSpeech, storedSavedAudioPath } from '../savedListeningAudio.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 
 type HandlerEvent = {
@@ -82,7 +82,12 @@ export const handler = async (event: HandlerEvent) => {
     console.log(JSON.stringify({ stage: 'saved_listening_bank_miss', savedLessonId }));
   }
 
-  const speech = savedListeningSpeech(lesson);
+  let speech = savedListeningSpeech(lesson);
+  if (isBankId(bankId) && await userWasServedBankItem(admin, userId, bankId)) {
+    const bankRow = await admin.from('exercise_bank').select('payload, dimensions').eq('id', bankId).maybeSingle();
+    const bankSpeech = bankListeningSpeech(bankRow.data?.payload, bankRow.data?.dimensions);
+    if (bankSpeech) speech = bankSpeech;
+  }
   if (!speech) {
     console.log(JSON.stringify({ stage: 'listening_browser_tts', reason: 'no_story', savedLessonId }));
     return json(200, { ok: false, fallback: 'browser' });

@@ -8,11 +8,15 @@ import {
   AZURE_VOICE_FIRST,
   AZURE_VOICE_MALE,
   AZURE_VOICE_SECOND,
+  DIALOGUE_VOICE_PAIRS,
   azureSpeechEndpoint,
   azureVoiceForTurn,
   buildListeningSsml,
   dialogueVoiceCast,
+  dialogueVoicePair,
+  pickDialogueVoicePair,
   spokenCharacterCount,
+  storedDialogueVoicePair,
   synthesizeNeuralMp3,
 } from '../azureSpeech.ts';
 
@@ -160,6 +164,79 @@ test('a 429 is retried with backoff and then the mp3 is returned', async () => {
   assert.equal(result.spokenCharacters, 5);
   assert.deepEqual(waits, [2000, 2000]);
   assert.equal(calls, 3);
+});
+
+test('dialogue voice pairs keep Ava and Andrew first and cover the six approved casts', () => {
+  assert.equal(DIALOGUE_VOICE_PAIRS.length, 6);
+  assert.deepEqual(DIALOGUE_VOICE_PAIRS[0], { female: AZURE_VOICE_FEMALE, male: AZURE_VOICE_MALE });
+  assert.deepEqual(DIALOGUE_VOICE_PAIRS[1], {
+    female: 'en-US-EmmaMultilingualNeural',
+    male: 'en-US-BrandonMultilingualNeural',
+  });
+  assert.deepEqual(DIALOGUE_VOICE_PAIRS[2], {
+    female: 'en-GB-AdaMultilingualNeural',
+    male: 'en-GB-OllieMultilingualNeural',
+  });
+  assert.deepEqual(DIALOGUE_VOICE_PAIRS[3], {
+    female: 'en-AU-Cyanspark:DragonHDOmniLatestNeural',
+    male: 'en-AU-WilliamMultilingualNeural',
+  });
+  assert.deepEqual(DIALOGUE_VOICE_PAIRS[4], {
+    female: 'en-GB-Sonia:DragonHDLatestNeural',
+    male: 'en-US-AdamMultilingualNeural',
+  });
+  assert.deepEqual(DIALOGUE_VOICE_PAIRS[5], {
+    female: 'en-US-PhoebeMultilingualNeural',
+    male: 'en-GB-Ryan:DragonHDLatestNeural',
+  });
+  assert.equal(storedDialogueVoicePair(undefined), null);
+  assert.equal(storedDialogueVoicePair(9), null);
+  assert.equal(dialogueVoicePair(undefined).female, AZURE_VOICE_FEMALE);
+  assert.equal(pickDialogueVoicePair(() => 0), 0);
+  assert.equal(pickDialogueVoicePair(() => 0.2), 1);
+  assert.equal(pickDialogueVoicePair(() => 0.99), 5);
+  const seen = new Set<number>();
+  for (let step = 0; step < 6; step += 1) seen.add(pickDialogueVoicePair(() => (step + 0.1) / 6));
+  assert.equal(seen.size, 6);
+});
+
+test('each dialogue pair maps woman lines and man lines, and slow speech keeps that pair', () => {
+  const dialogue = [
+    { speaker: 'James', line: 'The train is late.', gender: 'female' as const },
+    { speaker: 'Anna', line: 'We can wait inside.', gender: 'male' as const },
+    { speaker: 'James', line: 'I will buy the tickets.', gender: 'female' as const },
+  ];
+  for (let index = 0; index < DIALOGUE_VOICE_PAIRS.length; index += 1) {
+    const pair = DIALOGUE_VOICE_PAIRS[index];
+    assert.equal(azureVoiceForTurn(dialogue[0], index), pair.male);
+    assert.equal(azureVoiceForTurn(dialogue[1], index), pair.female);
+    assert.deepEqual(dialogueVoiceCast(dialogue, index), [
+      { speaker: 'James', gender: 'male', voice: pair.male },
+      { speaker: 'Anna', gender: 'female', voice: pair.female },
+    ]);
+    const speech = { format: 'dialogue' as const, story: '', dialogue, voicePair: index };
+    const normal = buildListeningSsml(speech);
+    const slow = buildListeningSsml(speech, { slow: true });
+    assert.match(normal.ssml, new RegExp(`<voice name="${pair.male}">The train is late\\.`));
+    assert.match(normal.ssml, new RegExp(`<voice name="${pair.female}">We can wait inside\\.`));
+    assert.equal(normal.ssml.split(pair.male).length - 1, 2);
+    assert.equal(normal.ssml.split(pair.female).length - 1, 1);
+    assert.equal(slow.ssml.includes(pair.male), true);
+    assert.equal(slow.ssml.includes(pair.female), true);
+    assert.equal(slow.ssml.includes('<prosody rate="-25%">'), true);
+    if (index !== 0) {
+      assert.equal(normal.ssml.includes(AZURE_VOICE_FEMALE), false);
+      assert.equal(normal.ssml.includes(AZURE_VOICE_MALE), false);
+    }
+  }
+  const monologue = buildListeningSsml({
+    format: 'text',
+    story: 'Anna walked to the market.',
+    dialogue: [],
+    voicePair: 5,
+  });
+  assert.match(monologue.ssml, new RegExp(`<voice name="${AZURE_VOICE_FEMALE}">`));
+  assert.equal(monologue.ssml.includes(DIALOGUE_VOICE_PAIRS[5].female), false);
 });
 
 test('repeated 429s stop instead of calling Azure forever', async () => {

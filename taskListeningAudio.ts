@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildListeningSsml, listeningProfileSpeed, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { buildListeningSsml, listeningProfileSpeed, pickDialogueVoicePair, storedDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { exerciseBankId, isBankId } from './exerciseBank.ts';
 import {
   audioSlowPathFromDimensions,
@@ -7,7 +7,7 @@ import {
   signListeningAudio,
   uploadListeningAudio,
 } from './exerciseBankServer.ts';
-import { savedListeningCachePath, savedListeningSpeech, storedSavedAudioPath } from './savedListeningAudio.ts';
+import { bankListeningSpeech, savedListeningCachePath, savedListeningSpeech, storedSavedAudioPath } from './savedListeningAudio.ts';
 import { readEnvValue, type EnvMap } from './taskMail.ts';
 
 type AudioResult = {
@@ -85,10 +85,7 @@ async function bankSlowUrl(
   if (row.data?.kind !== 'listening') return null;
   const ready = audioSlowPathFromDimensions(row.data.dimensions);
   if (ready) return signListeningAudio(admin, ready);
-  const payload = row.data.payload && typeof row.data.payload === 'object'
-    ? row.data.payload as Record<string, unknown>
-    : null;
-  const speech = payload ? savedListeningSpeech(payload) : null;
+  const speech = bankListeningSpeech(row.data.payload, row.data.dimensions);
   if (!speech) return null;
   const spoken = await speak(env, speech, { profileSpeed: 1, slow: true });
   if (!spoken) return null;
@@ -131,12 +128,20 @@ export async function storeTaskListeningAudio(
     }
   }
 
-  const speech = savedListeningSpeech(piece);
+  let speech = savedListeningSpeech(piece);
   if (!speech) {
     const skipped = { ...piece, audioAttempted: true };
     await savePiece(admin, userId, packId, skipped);
     console.log(JSON.stringify({ stage: 'listening_browser_tts', reason: 'no_story', task: true, packId }));
     return { ok: false, fallback: 'browser', piece: skipped };
+  }
+  if (speech.format === 'dialogue' && storedDialogueVoicePair(speech.voicePair) == null) {
+    const alreadySpoken = typeof piece.audioPath === 'string' || typeof piece.audioSlowPath === 'string';
+    if (!alreadySpoken) {
+      const voicePair = pickDialogueVoicePair();
+      speech = { ...speech, voicePair };
+      await savePiece(admin, userId, packId, { ...piece, voicePair });
+    }
   }
   const pace = { profileSpeed, slow };
   const cached = storedSavedAudioPath(piece, speech, pace);
@@ -160,7 +165,11 @@ export async function storeTaskListeningAudio(
     console.log(JSON.stringify({ stage: 'listening_browser_tts', reason: 'audio_store_failed', task: true, packId, uploaded }));
     return { ok: false, fallback: 'browser', piece: skipped };
   }
-  const next = { ...piece, ...(slow ? { audioSlowPath: spoken.path } : { audioPath: spoken.path }) };
+  const next = {
+    ...piece,
+    ...(speech.format === 'dialogue' && speech.voicePair != null ? { voicePair: speech.voicePair } : {}),
+    ...(slow ? { audioSlowPath: spoken.path } : { audioPath: spoken.path }),
+  };
   await savePiece(admin, userId, packId, next);
   const audioUrl = await signListeningAudio(admin, spoken.path);
   if (!audioUrl) {

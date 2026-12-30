@@ -17,6 +17,7 @@ type GenResponse = {
   audioUrl?: string;
   audioSlowUrl?: string;
   audioBase64?: string;
+  voicePair?: number;
   lessonsUsed?: number;
 };
 
@@ -131,6 +132,7 @@ export type StoryDraft = {
   audioSlowUrl?: string;
   banked?: boolean;
   bankId?: string;
+  voicePair?: number;
   quiz?: QuizQuestion[];
   lessonsUsed?: number;
 };
@@ -217,6 +219,7 @@ function readStory(data: GenResponse, config: ConfigOptions): StoryDraft {
     audioSlowUrl: typeof data.audioSlowUrl === 'string' && data.audioSlowUrl.startsWith('http') ? data.audioSlowUrl : undefined,
     banked,
     bankId: typeof data.bankId === 'string' ? data.bankId : undefined,
+    voicePair: typeof data.voicePair === 'number' && Number.isInteger(data.voicePair) ? data.voicePair : undefined,
     quiz: quiz && quiz.length ? quiz : undefined,
     lessonsUsed: typeof data.lessonsUsed === 'number' ? data.lessonsUsed : undefined,
   };
@@ -275,6 +278,7 @@ export async function listeningSlowAudio(input: {
   format?: string;
   story?: string;
   dialogue?: DialogueTurn[];
+  voicePair?: number | null;
 }, signal?: AbortSignal): Promise<string | null> {
   const token = await accessToken();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -323,6 +327,7 @@ export async function generateStoryAndQuiz(
   audioSlowUrl?: string;
   banked?: boolean;
   bankId?: string;
+  voicePair?: number;
 }> {
   const storyData = await postGenerate(lessonPayload(config, { stage: 'story' }), options?.signal);
   const draft = readStory(storyData, config);

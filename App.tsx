@@ -328,6 +328,7 @@ const App: React.FC = () => {
   };
   const lessonTaskPackIdRef = useRef<string | null>(null);
   const lessonSlowUrlRef = useRef<string | null>(null);
+  const lessonVoicePairRef = useRef<number | null>(null);
   const playModeRef = useRef<'normal' | 'slow'>('normal');
   const [slowPreparing, setSlowPreparing] = useState(false);
   /** Bank, saved, and task-pack listening must play Azure audio. Browser speech is only the last resort. */
@@ -417,6 +418,7 @@ const App: React.FC = () => {
     listeningSaveRef.current = Promise.resolve(null);
     lessonTaskPackIdRef.current = '11111111-1111-4111-8111-111111111111';
     lessonSlowUrlRef.current = null;
+    lessonVoicePairRef.current = null;
     playModeRef.current = 'normal';
     lessonAzureOnlyRef.current = true;
     rememberAudio(null);
@@ -617,6 +619,7 @@ const App: React.FC = () => {
     shareResultRef.current = null;
     lessonTaskPackIdRef.current = null;
     lessonSlowUrlRef.current = null;
+    lessonVoicePairRef.current = null;
     playModeRef.current = 'normal';
     lessonAzureOnlyRef.current = false;
     rememberAudio(null);
@@ -634,6 +637,7 @@ const App: React.FC = () => {
           lessonBankIdRef.current = draft.bankId ?? null;
           lessonAzureOnlyRef.current = Boolean(draft.bankId);
           lessonSlowUrlRef.current = draft.audioSlowUrl ?? null;
+          lessonVoicePairRef.current = typeof draft.voicePair === 'number' ? draft.voicePair : null;
           rememberAudio(draft.audioUrl ?? null);
           const readyQuiz = draft.banked && draft.quiz?.length ? draft.quiz : null;
           setQuiz(readyQuiz ?? []);
@@ -666,6 +670,7 @@ const App: React.FC = () => {
       lessonBankIdRef.current = result.bankId ?? null;
       lessonAzureOnlyRef.current = Boolean(result.bankId);
       lessonSlowUrlRef.current = result.audioSlowUrl ?? lessonSlowUrlRef.current;
+      if (typeof result.voicePair === 'number') lessonVoicePairRef.current = result.voicePair;
       rememberAudio(result.audioUrl ?? null);
       setUserAnswers(new Array(result.quiz.length).fill(''));
       setCurrentQuestionIndex(0);
@@ -684,6 +689,7 @@ const App: React.FC = () => {
         format: contentFormat,
         wordCount: config.wordCount,
         ...(result.bankId ? { bankId: result.bankId } : {}),
+        ...(typeof result.voicePair === 'number' ? { voicePair: result.voicePair } : {}),
       }, title);
       if (practiceType === 'listening') rememberListeningSave(pendingSave);
       else void pendingSave.catch(() => undefined);
@@ -791,6 +797,7 @@ const App: React.FC = () => {
           format: session.format,
           task: true,
           ...(session.slot === 'listening' && lessonBankIdRef.current ? { bankId: lessonBankIdRef.current } : {}),
+          ...(session.slot === 'listening' && typeof lessonVoicePairRef.current === 'number' ? { voicePair: lessonVoicePairRef.current } : {}),
         });
         if (session.slot === 'listening') rememberListeningSave(pendingSave);
         else void pendingSave.catch(() => undefined);
@@ -904,6 +911,7 @@ const App: React.FC = () => {
     shareResultRef.current = null;
     lessonTaskPackIdRef.current = null;
     lessonSlowUrlRef.current = null;
+    lessonVoicePairRef.current = null;
     playModeRef.current = 'normal';
     lessonAzureOnlyRef.current = false;
     rememberAudio(null);
@@ -946,11 +954,11 @@ const App: React.FC = () => {
         ? taskListeningAudio({ packId: taskPackId, speed: speedRef.current, slow })
         : bankId
           ? (slow
-            ? listeningSlowAudio({ speed: speedRef.current, bankId, format: contentFormat, story, dialogue: dialogueTurns })
+            ? listeningSlowAudio({ speed: speedRef.current, bankId, format: contentFormat, story, dialogue: dialogueTurns, voicePair: lessonVoicePairRef.current })
             : refreshListeningAudio(bankId))
           : savedId
             ? (slow
-              ? listeningSlowAudio({ speed: speedRef.current, savedLessonId: savedId, format: contentFormat, story, dialogue: dialogueTurns })
+              ? listeningSlowAudio({ speed: speedRef.current, savedLessonId: savedId, format: contentFormat, story, dialogue: dialogueTurns, voicePair: lessonVoicePairRef.current })
               : savedListeningAudio(savedId, undefined, speedRef.current))
             : Promise.resolve(null);
       void load.then((url) => {
@@ -1046,6 +1054,7 @@ const App: React.FC = () => {
               format: contentFormat,
               story,
               dialogue: dialogueTurns,
+              voicePair: lessonVoicePairRef.current,
             })
             : bankId
               ? refreshListeningAudio(bankId)
@@ -1594,6 +1603,7 @@ const App: React.FC = () => {
             format: contentFormat,
             story,
             dialogue: dialogueTurns,
+            voicePair: lessonVoicePairRef.current,
           });
         if (!url) {
           console.log(JSON.stringify({ listening: 'browser_tts', reason: 'azure_unavailable', slow: true }));
@@ -2529,9 +2539,10 @@ const App: React.FC = () => {
     if (typeof lesson.level === 'string') setConfig((current) => ({ ...current, level: lesson.level as string }));
     setStoryTopic({ label: String(lesson.title ?? lesson.topic ?? 'Lesson'), surprise: false });
     const savedListening = lesson.mode === 'listening';
-    lessonBankIdRef.current = null;
+    lessonBankIdRef.current = savedListening && typeof lesson.bankId === 'string' ? lesson.bankId : null;
     lessonTaskPackIdRef.current = null;
     lessonSlowUrlRef.current = null;
+    lessonVoicePairRef.current = typeof lesson.voicePair === 'number' ? lesson.voicePair : null;
     playModeRef.current = 'normal';
     lessonSavedIdRef.current = savedListening ? row.id : null;
     listeningSaveRef.current = Promise.resolve(savedListening ? row.id : null);
@@ -2570,6 +2581,7 @@ const App: React.FC = () => {
     lessonSavedIdRef.current = null;
     listeningSaveRef.current = Promise.resolve(null);
     lessonSlowUrlRef.current = null;
+    lessonVoicePairRef.current = typeof piece.voicePair === 'number' ? piece.voicePair : null;
     playModeRef.current = 'normal';
     lessonBankIdRef.current = slot === 'listening' && piece.bankId ? piece.bankId : null;
     lessonTaskPackIdRef.current = slot === 'listening' ? packId : null;

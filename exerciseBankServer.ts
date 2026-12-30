@@ -33,7 +33,7 @@ import {
   type RefillInsertResult,
 } from './exerciseBank.ts';
 import { savedListeningCachePath, savedListeningSpeech } from './savedListeningAudio.ts';
-import { buildListeningSsml, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { DEFAULT_DIALOGUE_VOICE_PAIR, buildListeningSsml, storedDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { readEnvValue, runtimeEnv } from './taskMail.ts';
 import type { DialogueTurn } from './dialogue.ts';
 import type { GrammarRequest, GrammarSet } from './grammarSet.ts';
@@ -396,6 +396,12 @@ export function audioSlowPathFromDimensions(dimensions: unknown): string {
   return isListeningAudioPath(path) ? path : '';
 }
 
+/** Pair stored on a bank row. Older dialogue rows without one stay on Ava and Andrew. */
+export function voicePairFromDimensions(dimensions: unknown): number {
+  if (!dimensions || typeof dimensions !== 'object') return DEFAULT_DIALOGUE_VOICE_PAIR;
+  return storedDialogueVoicePair((dimensions as { voicePair?: unknown }).voicePair) ?? DEFAULT_DIALOGUE_VOICE_PAIR;
+}
+
 async function deleteListeningObjects(admin: SupabaseClient, paths: string[]): Promise<void> {
   const clean = paths.filter(isListeningAudioPath);
   if (!clean.length) return;
@@ -444,7 +450,7 @@ export async function claimListeningFromBank(
   admin: SupabaseClient,
   userId: string,
   request: { level: string; format: string; topic: string | null; wordCount: number; questionCount: number },
-): Promise<{ id: string; lesson: ListeningLesson; audioPath: string; audioSlowPath: string } | null> {
+): Promise<{ id: string; lesson: ListeningLesson; audioPath: string; audioSlowPath: string; voicePair: number } | null> {
   for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt += 1) {
     const result = await admin.rpc('claim_listening_bank_item', {
       uid: userId,
@@ -473,7 +479,13 @@ export async function claimListeningFromBank(
     if (lesson.format === 'dialogue') {
       await respeakStaleDialogue(admin, { id: claim.row.id, payload: claim.row.payload, dimensions });
     }
-    return { id: claim.row.id, lesson, audioPath, audioSlowPath: audioSlowPathFromDimensions(dimensions) };
+    return {
+      id: claim.row.id,
+      lesson,
+      audioPath,
+      audioSlowPath: audioSlowPathFromDimensions(dimensions),
+      voicePair: voicePairFromDimensions(dimensions),
+    };
   }
   return null;
 }
@@ -507,7 +519,15 @@ export async function respeakStaleDialogue(
   const key = readEnvValue(env, 'AZURE_SPEECH_KEY');
   const region = readEnvValue(env, 'AZURE_SPEECH_REGION');
   if (!key || !region || !isBankId(row.id)) return 'skipped';
-  const speech = buildListeningSsml({ format: 'dialogue', story: '', dialogue: turns });
+  const storedPair = storedDialogueVoicePair(
+    row.dimensions && typeof row.dimensions === 'object' ? (row.dimensions as { voicePair?: unknown }).voicePair : undefined,
+  );
+  const speech = buildListeningSsml({
+    format: 'dialogue',
+    story: '',
+    dialogue: turns,
+    ...(storedPair != null ? { voicePair: storedPair } : {}),
+  });
   if (!speech.lines.length) return 'skipped';
   console.log(JSON.stringify({ stage: 'dialogue_respeak', id: row.id, spokenLines: speech.lines }));
   const audio = await synthesizeNeuralMp3({ key, region, ssml: speech.ssml, spokenCharacters: speech.spokenCharacters });
@@ -522,7 +542,12 @@ export async function respeakStaleDialogue(
   if (replaced.error) return 'failed';
   const slowPath = audioSlowPathFromDimensions(dimensions);
   if (slowPath) {
-    const slowSpeech = buildListeningSsml({ format: 'dialogue', story: '', dialogue: turns }, { slow: true, profileSpeed: 1 });
+    const slowSpeech = buildListeningSsml({
+      format: 'dialogue',
+      story: '',
+      dialogue: turns,
+      ...(storedPair != null ? { voicePair: storedPair } : {}),
+    }, { slow: true, profileSpeed: 1 });
     const slow = await synthesizeNeuralMp3({ key, region, ssml: slowSpeech.ssml, spokenCharacters: slowSpeech.spokenCharacters });
     if (slow.ok) {
       await admin.storage.from(LISTENING_BUCKET).upload(slowPath, slow.audio, { contentType: 'audio/mpeg', upsert: true });
@@ -607,16 +632,23 @@ export async function insertListeningBankItem(
   audio: Uint8Array,
   cap: number,
   slowAudio?: Uint8Array | null,
+  voicePair?: number,
 ): Promise<RefillInsertResult> {
   if (!canBankListeningLesson(lesson)) return 'invalid';
   const hash = listeningContentHash(lesson);
   const audioPath = listeningAudioPath(hash);
-  const speech = savedListeningSpeech({ format: lesson.format, story: lesson.story, dialogue: lesson.dialogue });
+  const storedPair = lesson.format === 'dialogue' ? storedDialogueVoicePair(voicePair) : null;
+  const speech = savedListeningSpeech({
+    format: lesson.format,
+    story: lesson.story,
+    dialogue: lesson.dialogue,
+    ...(storedPair != null ? { voicePair: storedPair } : {}),
+  });
   const payload = listeningBankPayload(lesson);
   const plannedSlowPath = slowAudio && speech
     ? savedListeningCachePath(speech, { slow: true, profileSpeed: 1 })
     : '';
-  if (!listeningLessonFromBankPayload(payload, listeningDimensions(lesson, audioPath, plannedSlowPath || undefined), {
+  if (!listeningLessonFromBankPayload(payload, listeningDimensions(lesson, audioPath, plannedSlowPath || undefined, storedPair ?? undefined), {
     level: lesson.level,
     format: lesson.format,
     topic: lesson.topicValue,
@@ -632,7 +664,7 @@ export async function insertListeningBankItem(
     slowUploaded = await uploadListeningAudio(admin, plannedSlowPath, slowAudio);
     if (slowUploaded === 'ok' || slowUploaded === 'exists') audioSlowPath = plannedSlowPath;
   }
-  const dimensions = listeningDimensions(lesson, audioPath, audioSlowPath || undefined);
+  const dimensions = listeningDimensions(lesson, audioPath, audioSlowPath || undefined, storedPair ?? undefined);
   const inserted = await admin.from('exercise_bank').insert({
     kind: 'listening',
     level: lesson.level,

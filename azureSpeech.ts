@@ -7,6 +7,28 @@ export const AZURE_TTS_OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 export const AZURE_VOICE_FEMALE = 'en-US-AvaMultilingualNeural';
 export const AZURE_VOICE_MALE = 'en-US-AndrewMultilingualNeural';
 
+/** Woman + man Azure voices for one 2-person dialogue. Pair 0 is the original Ava and Andrew. */
+export type DialogueVoicePair = {
+  female: string;
+  male: string;
+};
+
+/**
+ * Approved dialogue casts. A new conversation picks one pair at random and keeps
+ * it for every turn and for the slower file of that same lesson.
+ */
+export const DIALOGUE_VOICE_PAIRS: readonly DialogueVoicePair[] = [
+  { female: AZURE_VOICE_FEMALE, male: AZURE_VOICE_MALE },
+  { female: 'en-US-EmmaMultilingualNeural', male: 'en-US-BrandonMultilingualNeural' },
+  { female: 'en-GB-AdaMultilingualNeural', male: 'en-GB-OllieMultilingualNeural' },
+  { female: 'en-AU-Cyanspark:DragonHDOmniLatestNeural', male: 'en-AU-WilliamMultilingualNeural' },
+  { female: 'en-GB-Sonia:DragonHDLatestNeural', male: 'en-US-AdamMultilingualNeural' },
+  { female: 'en-US-PhoebeMultilingualNeural', male: 'en-GB-Ryan:DragonHDLatestNeural' },
+];
+
+/** Missing or unknown stored indexes stay on Ava and Andrew, matching already-recorded audio. */
+export const DEFAULT_DIALOGUE_VOICE_PAIR = 0;
+
 /** Slower Azure audio is spoken at 75% of the normal pace. The player does not stretch the file. */
 export const AZURE_SLOW_OF_NORMAL = 0.75;
 export const AZURE_VOICE_FIRST = AZURE_VOICE_FEMALE;
@@ -19,6 +41,8 @@ export type ListeningSpeech = {
   format: 'text' | 'dialogue';
   story: string;
   dialogue: DialogueTurn[];
+  /** Index into DIALOGUE_VOICE_PAIRS. Dialogues without this keep Ava and Andrew. */
+  voicePair?: number;
 };
 
 export type AzureSpeechSuccess = {
@@ -66,25 +90,57 @@ export function spokenCharacterCount(lines: readonly string[]): number {
   return lines.reduce((total, line) => total + line.length, 0);
 }
 
-/** Ava for a woman, Andrew for a man. A known name wins over a mismatched gender field. */
-export function azureVoiceForTurn(turn: { speaker: string; gender?: SpeakerGender | null }): string {
+/** A stored pair index, or null when the lesson never recorded one. */
+export function storedDialogueVoicePair(value: unknown): number | null {
+  const index = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isInteger(index) || index < 0 || index >= DIALOGUE_VOICE_PAIRS.length) return null;
+  return index;
+}
+
+/** Pair for this index. Unknown values use Ava and Andrew. */
+export function dialogueVoicePair(index: unknown = DEFAULT_DIALOGUE_VOICE_PAIR): DialogueVoicePair {
+  return DIALOGUE_VOICE_PAIRS[storedDialogueVoicePair(index) ?? DEFAULT_DIALOGUE_VOICE_PAIR];
+}
+
+/** One of the six approved pairs, chosen at random for a newly spoken dialogue. */
+export function pickDialogueVoicePair(random: () => number = Math.random): number {
+  const roll = random();
+  if (!Number.isFinite(roll) || roll <= 0) return 0;
+  return Math.min(DIALOGUE_VOICE_PAIRS.length - 1, Math.floor(roll * DIALOGUE_VOICE_PAIRS.length));
+}
+
+/** Attach a pair to dialogue speech. Text lessons ignore it. */
+export function listeningSpeechWithVoicePair(speech: ListeningSpeech, voicePair: unknown): ListeningSpeech {
+  if (speech.format !== 'dialogue') return speech;
+  const stored = storedDialogueVoicePair(voicePair);
+  if (stored == null) return speech;
+  return { ...speech, voicePair: stored };
+}
+
+/** The pair's woman voice, or its man voice. A known name wins over a mismatched gender field. */
+export function azureVoiceForTurn(
+  turn: { speaker: string; gender?: SpeakerGender | null },
+  voicePair?: unknown,
+): string {
   const listed = speakerFromName(turn.speaker);
   const gender = listed?.gender ?? (turn.gender === 'male' ? 'male' : 'female');
-  return gender === 'male' ? AZURE_VOICE_MALE : AZURE_VOICE_FEMALE;
+  const pair = dialogueVoicePair(voicePair);
+  return gender === 'male' ? pair.male : pair.female;
 }
 
 /** Distinct speakers in speaking order, with the Azure voice that matches each name. */
-export function dialogueVoiceCast(dialogue: readonly { speaker: string; gender?: SpeakerGender | null }[]): { speaker: string; gender: SpeakerGender; voice: string }[] {
+export function dialogueVoiceCast(
+  dialogue: readonly { speaker: string; gender?: SpeakerGender | null }[],
+  voicePair?: unknown,
+): { speaker: string; gender: SpeakerGender; voice: string }[] {
   const cast: { speaker: string; gender: SpeakerGender; voice: string }[] = [];
   for (const turn of dialogue) {
     const name = spokenLine(turn.speaker);
     if (!name || cast.some((speaker) => speaker.speaker.toLowerCase() === name.toLowerCase())) continue;
-    const voice = azureVoiceForTurn({ speaker: name, gender: turn.gender });
-    cast.push({
-      speaker: name,
-      gender: voice === AZURE_VOICE_MALE ? 'male' : 'female',
-      voice,
-    });
+    const listed = speakerFromName(name);
+    const gender: SpeakerGender = listed?.gender ?? (turn.gender === 'male' ? 'male' : 'female');
+    const voice = azureVoiceForTurn({ speaker: name, gender: turn.gender }, voicePair);
+    cast.push({ speaker: name, gender, voice });
   }
   return cast;
 }
@@ -112,8 +168,8 @@ export function azureProsodyRate(percent: number): string | null {
 }
 
 /**
- * One SSML document. A story is Ava. A conversation uses Ava or Andrew from the
- * speaker's gender, so a woman who speaks second is still Ava.
+ * One SSML document. A story is Ava. A conversation uses the lesson's voice pair
+ * from the speaker's gender, so a woman who speaks second still gets the woman voice.
  * A slower file wraps the words in prosody so Azure speaks more slowly.
  */
 export function buildListeningSsml(
@@ -134,7 +190,7 @@ export function buildListeningSsml(
       if (!said || !name) return;
       lines.push(said);
       const pause = index < turns.length - 1 ? '<break time="350ms"/>' : '';
-      parts.push(`<voice name="${azureVoiceForTurn(turn)}">${voiced(`${escapeSsml(said)}${pause}`)}</voice>`);
+      parts.push(`<voice name="${azureVoiceForTurn(turn, speech.voicePair)}">${voiced(`${escapeSsml(said)}${pause}`)}</voice>`);
     });
     return {
       ssml: wrapSsml(parts.join('')),

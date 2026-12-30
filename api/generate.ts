@@ -46,7 +46,7 @@ import {
   type GrammarSet,
 } from '../grammarSet';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { buildListeningSsml, listeningProfileSpeed, synthesizeNeuralMp3 } from '../azureSpeech.ts';
+import { buildListeningSsml, listeningProfileSpeed, pickDialogueVoicePair, synthesizeNeuralMp3 } from '../azureSpeech.ts';
 import {
   grammarUsesBank,
   isListeningFormat,
@@ -1344,6 +1344,7 @@ async function createListeningLesson(
           quiz: claimed.lesson.quiz,
           audioUrl: audioUrl ?? '',
           ...(audioSlowUrl ? { audioSlowUrl } : {}),
+          ...(claimed.lesson.format === 'dialogue' ? { voicePair: claimed.voicePair } : {}),
           ...(charged.lessonsUsed == null ? {} : { lessonsUsed: charged.lessonsUsed }),
         }),
       };
@@ -1365,10 +1366,12 @@ async function createListeningLesson(
   if (!produced.ok) return practiceFailure(headers, 'story', produced.problems, produced.preview);
 
   let audioBase64 = '';
+  const voicePair = params.format === 'dialogue' ? pickDialogueVoicePair() : undefined;
   const speech = buildListeningSsml({
     format: params.format === 'dialogue' ? 'dialogue' : 'text',
     story: produced.lesson.story,
     dialogue: produced.lesson.dialogue,
+    ...(voicePair != null ? { voicePair } : {}),
   }, { profileSpeed: params.playbackSpeed ?? 1 });
   const env = runtimeEnv();
   const audio = await synthesizeNeuralMp3({
@@ -1411,6 +1414,7 @@ async function createListeningLesson(
       format: params.format,
       dialogue: produced.lesson.dialogue,
       ...(params.format === 'dialogue' ? { spokenLines: speech.lines } : {}),
+      ...(voicePair != null ? { voicePair } : {}),
       ...(audioBase64 ? { audioBase64 } : {}),
       ...(charged.lessonsUsed == null ? {} : { lessonsUsed: charged.lessonsUsed }),
     }),

@@ -1,4 +1,4 @@
-import { buildListeningSsml, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { buildListeningSsml, pickDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { pickDialogueSpeakers } from './dialogue.ts';
 import { produceGrammar, producePractice, type LessonParams } from './api/generate.ts';
 import {
@@ -171,7 +171,7 @@ async function produceListeningLesson(
   slot: ListeningSlot,
   deadline: number,
   log: (entry: AttemptLog) => Promise<void>,
-): Promise<{ lesson: NonNullable<ReturnType<typeof assembleListeningLesson>>; audio: Uint8Array; slowAudio: Uint8Array | null } | null> {
+): Promise<{ lesson: NonNullable<ReturnType<typeof assembleListeningLesson>>; audio: Uint8Array; slowAudio: Uint8Array | null; voicePair?: number } | null> {
   const started = Date.now();
   const speakers = slot.format === 'dialogue' ? pickDialogueSpeakers() : [];
   const base = { level: slot.level, format: slot.format, topic: slot.topic };
@@ -244,10 +244,12 @@ async function produceListeningLesson(
       return null;
     }
     const speechStarted = Date.now();
+    const voicePair = lesson.format === 'dialogue' ? pickDialogueVoicePair() : undefined;
     const speech = buildListeningSsml({
       format: lesson.format,
       story: lesson.story,
       dialogue: lesson.dialogue,
+      ...(voicePair != null ? { voicePair } : {}),
     });
     const audio = await synthesizeNeuralMp3({
       key: readEnvValue(env, 'AZURE_SPEECH_KEY'),
@@ -269,6 +271,7 @@ async function produceListeningLesson(
       format: lesson.format,
       story: lesson.story,
       dialogue: lesson.dialogue,
+      ...(voicePair != null ? { voicePair } : {}),
     }, { slow: true, profileSpeed: 1 });
     const slow = await synthesizeNeuralMp3({
       key: readEnvValue(env, 'AZURE_SPEECH_KEY'),
@@ -292,7 +295,7 @@ async function produceListeningLesson(
       problems: quiz.lesson.problems.slice(0, 2).join(' | '),
       durationMs: Date.now() - started,
     });
-    return { lesson, audio: audio.audio, slowAudio: slow.ok ? slow.audio : null };
+    return { lesson, audio: audio.audio, slowAudio: slow.ok ? slow.audio : null, ...(voicePair != null ? { voicePair } : {}) };
   } catch (error) {
     if (isRefillPause(error)) throw error;
     const busy = /429|503|resource_exhausted|story service is busy/i.test(geminiProblemText(error));
@@ -524,7 +527,7 @@ export async function handleRefill(event: HandlerEvent) {
             });
             return 'invalid';
           }
-          const saved = await insertListeningBankItem(admin, produced.lesson, produced.audio, cap, produced.slowAudio);
+          const saved = await insertListeningBankItem(admin, produced.lesson, produced.audio, cap, produced.slowAudio, produced.voicePair);
           if (saved === 'inserted') counts.set(listeningSlotKey(slot), (counts.get(listeningSlotKey(slot)) ?? 0) + 1);
           if (saved !== 'inserted') {
             await log({
