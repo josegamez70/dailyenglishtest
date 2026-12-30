@@ -4,14 +4,20 @@ import { readFileSync } from 'node:fs';
 import { AZURE_TTS_OUTPUT_FORMAT, AZURE_VOICE_FEMALE, AZURE_VOICE_MALE } from '../azureSpeech.ts';
 import {
   AZURE_NEURAL_FREE_PER_MINUTE,
+  DAILY_SITUATION_ATTEMPT_CAP,
   DAILY_SITUATION_AUDIO_CHUNK,
   DAILY_SITUATION_AUDIO_GAP_MS,
+  DAILY_SITUATION_GENERATE_DEADLINE_MS,
+  DAILY_SITUATION_PENDING_MS,
   archiveExampleLabel,
   archivedDailyExample,
   chooseDailyPlace,
   dailyPlaceCards,
+  dailySituationAttemptsLeft,
   dailySituationCorrections,
   dailySituationEnsureAction,
+  dailySituationKeptProblems,
+  dailySituationMayWrite,
   dailySituationProblems,
   dailySituationPrompt,
   dailySituationRetryDue,
@@ -244,7 +250,8 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(schedule, /madridSituationRetryHour|06:05 in Madrid/);
   assert.match(schedule, /DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL[\s\S]*URL/);
   assert.match(background, /attempts: 3/);
-  assert.match(background, /retrySkipped: true/);
+  assert.match(background, /dailySituationMayWrite/);
+  assert.match(background, /claimAudioLock/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
   assert.match(background, /DAILY_SITUATION_AUDIO_CHUNK/);
@@ -260,8 +267,13 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(audio.includes('AIza'), false);
   assert.equal(client.includes('AZURE_SPEECH_KEY'), false);
   assert.match(api, /ensureDailySituation/);
+  assert.match(api, /dailySituationMayWrite/);
+  assert.match(api, /readDailySituation/);
   assert.match(store, /dailySituationEnsureAction/);
   assert.match(store, /eq\('source', 'skipped'\)/);
+  assert.match(store, /payload->>runId/);
+  assert.match(store, /dailySituationRetryDue/);
+  assert.ok(DAILY_SITUATION_PENDING_MS > DAILY_SITUATION_GENERATE_DEADLINE_MS);
   assert.match(page, /Today's situation/);
   assert.match(page, /Examples/);
   assert.match(page, /TRAINING/);
@@ -400,6 +412,17 @@ test('vocabulary checks accept case and a simple plural, and still require the w
   assert.equal(vocabularyWordAppears('The PREREQUISITE is a form.', 'prerequisite'), true);
   assert.equal(vocabularyWordAppears('Bring the booking.', 'booking'), true);
   assert.equal(vocabularyWordAppears('Bring the receipt.', 'Prerequisite'), false);
+  assert.equal(vocabularyWordAppears('This is new.', 'news'), false);
+  assert.equal(vocabularyWordAppears('The news is late.', 'news'), true);
+  assert.equal(vocabularyWordAppears('They booked the room.', 'book'), true);
+  assert.deepEqual(dailySituationKeptProblems([
+    'nodes', 'endings', 'questions', 'path', 'quiz', 'start', 'meanings', 'unreachable',
+    'word Prerequisite', 'word booking',
+  ]).filter((item) => item.startsWith('word ')), ['word Prerequisite', 'word booking']);
+  assert.match(dailySituationCorrections([
+    'nodes', 'endings', 'questions', 'path', 'quiz', 'start', 'meanings', 'unreachable',
+    'word Prerequisite', 'word booking',
+  ])[0] ?? '', /Prerequisite, booking/);
   const parsed = parseDailySituation(sampleRaw(), { day: DAY, level: 'B1', placeId: 'hotel', avoidMissions: [] });
   assert.ok(parsed.scenario);
   const plural = {
@@ -415,7 +438,6 @@ test('a same-day retry keeps a generated visit and only retries a skipped one', 
   assert.equal(dailySituationEnsureAction({ source: 'generated', retryAt: '2026-12-30T00:10:00Z', now }), 'keep');
   assert.equal(dailySituationEnsureAction({
     source: 'generated',
-    retrySkipped: true,
     retryAt: '2026-12-30T00:10:00Z',
     now,
   }), 'keep');
@@ -431,10 +453,17 @@ test('a same-day retry keeps a generated visit and only retries a skipped one', 
   }), 'retry-skipped');
   assert.equal(dailySituationEnsureAction({
     source: 'skipped',
-    retrySkipped: true,
     retryAt: '2026-12-30T09:58:00Z',
     now,
-  }), 'retry-skipped');
+  }), 'keep');
+  assert.equal(dailySituationEnsureAction({
+    source: 'skipped',
+    retryAt: '2026-12-30T09:20:00Z',
+    attemptCount: DAILY_SITUATION_ATTEMPT_CAP,
+    now,
+  }), 'keep');
+  assert.equal(dailySituationAttemptsLeft(7, 3), 2);
+  assert.equal(dailySituationAttemptsLeft(9, 3), 0);
   assert.equal(dailySituationEnsureAction({ source: null, now }), 'generate');
   assert.equal(dailySituationEnsureAction({ source: 'pending', now }), 'generate');
   assert.equal(dailySituationRetryDue('2026-12-30T09:50:00Z', now), false);
@@ -448,8 +477,44 @@ test('a same-day retry keeps a generated visit and only retries a skipped one', 
   const schedule = readFileSync(new URL('../api/daily-situation-schedule.ts', import.meta.url), 'utf8');
   assert.match(store, /if \(action === 'keep' && saved\) return/);
   assert.match(store, /\.eq\('source', 'skipped'\)/);
-  assert.equal(store.includes(".eq('source', 'generated')\n    .select"), false);
+  assert.match(store, /saveOwned/);
+  assert.match(store, /priorProblems: claimed.priorProblems/);
+  assert.match(store, /claimAudioLock/);
+  assert.equal(store.includes('retrySkipped'), false);
   assert.match(schedule, /Netlify scheduled functions/);
+  assert.equal(dailySituationMayWrite({ CONTEXT: 'production', URL: 'https://dailyenglishtest.es' }), true);
+  assert.equal(dailySituationMayWrite({
+    CONTEXT: 'production',
+    DEPLOY_URL: 'https://6b34c3b6837526370f65cd09--dailyenglishtest.netlify.app',
+    URL: 'https://dailyenglishtest.netlify.app',
+  }), true);
+  assert.equal(dailySituationMayWrite({ CONTEXT: 'deploy-preview' }), false);
+  assert.equal(dailySituationMayWrite({ CONTEXT: 'branch-deploy' }), false);
+  assert.equal(dailySituationMayWrite({
+    CONTEXT: 'production',
+    DEPLOY_PRIME_URL: 'https://deploy-preview-256--dailyenglishtest.netlify.app',
+  }), false);
+  assert.equal(dailySituationMayWrite({}, 'https://deploy-preview-256--dailyenglishtest.netlify.app'), false);
+});
+
+test('a later run starts with the previous validation corrections', async () => {
+  const prompts: string[] = [];
+  const generated = await generateDailySituation({
+    level: 'C1',
+    day: DAY,
+    recentPlaces: [],
+    avoidMissions: ['Ask about a class.'],
+    attempts: 1,
+    priorProblems: ['word Prerequisite', 'questions'],
+    complete: async (prompt) => {
+      prompts.push(prompt);
+      return sampleRaw();
+    },
+  });
+  assert.equal(generated.ok, true);
+  assert.match(prompts[0] ?? '', /Your previous script failed validation/);
+  assert.match(prompts[0] ?? '', /Include these exact words literally in the dialogue lines: Prerequisite/);
+  assert.match(prompts[0] ?? '', /Make at least three character lines questions/);
 });
 
 test('archive loading still ignores skipped and today rows after the retry change', () => {

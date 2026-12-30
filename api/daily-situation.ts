@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
-import { isMadridDay, withPlacePhotos } from '../dailySituation.ts';
-import { audioLockFresh, ensureDailySituation, listArchivedDailySituations, readArchivedDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
+import { dailySituationMayWrite, isMadridDay, withPlacePhotos } from '../dailySituation.ts';
+import { audioLockFresh, ensureDailySituation, listArchivedDailySituations, readArchivedDailySituation, readDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
 import { situationClips } from '../dailySituation.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';
@@ -179,14 +179,17 @@ export default async (req: Request) => {
   if (finished.missing) {
     return json(200, { ok: true, signedIn: true, missing: true, day, level, situation: null, finished: null });
   }
-  const ensured = await ensureDailySituation({
-    admin,
-    day,
-    level,
-    apiKey: geminiKey(env),
-    attempts: 2,
-    deadline: Date.now() + 18000,
-  });
+  const mayWrite = dailySituationMayWrite(env, req.url);
+  const ensured = mayWrite
+    ? await ensureDailySituation({
+      admin,
+      day,
+      level,
+      apiKey: geminiKey(env),
+      attempts: 2,
+      deadline: Date.now() + 18000,
+    })
+    : { ...(await readDailySituation(admin, day, level)), created: false, attempts: [] };
   if (ensured.missing) {
     return json(200, { ok: true, signedIn: true, missing: true, day, level, situation: null, finished: null });
   }
@@ -194,7 +197,7 @@ export default async (req: Request) => {
   const scenario = situation?.scenario;
   const needsAudio = Boolean(situation && scenario && situationClips(scenario).some((clip) => !situation.clips[clip.key]));
   let audioJob: 'accepted' | 'skipped' | 'failed' | 'waiting' = 'waiting';
-  if (situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
+  if (mayWrite && situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
     // Accept the job only. The lock is written when recording actually starts.
     audioJob = await startDailySituationJob(env, req.url, level);
   }

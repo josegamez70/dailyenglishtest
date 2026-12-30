@@ -4,7 +4,13 @@ import { freshWindow } from './challengeFresh.ts';
 import { generateLessonJson } from './api/generate.ts';
 import {
   archivedDailyExample,
+  DAILY_SITUATION_ATTEMPT_CAP,
+  DAILY_SITUATION_PENDING_MS,
+  dailySituationAttemptCount,
+  dailySituationAttemptsLeft,
   dailySituationEnsureAction,
+  dailySituationKeptProblems,
+  dailySituationRetryDue,
   generateDailySituation,
   sortArchivedDailyExamples,
   type ArchivedDailyExample,
@@ -21,6 +27,8 @@ export type StoredDailySituation = {
   clips: Record<string, string>;
   audioStartedAt: string | null;
   retryAt: string;
+  attemptCount: number;
+  problems: string[];
 };
 
 type Row = {
@@ -29,8 +37,18 @@ type Row = {
   created_at: string;
 };
 
-const PENDING_MS = 45_000;
+const PENDING_MS = DAILY_SITUATION_PENDING_MS;
 const AUDIO_LOCK_MS = 15 * 60_000;
+
+function newRunId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function problemsOf(payload: Record<string, unknown>): string[] {
+  return Array.isArray(payload.problems)
+    ? dailySituationKeptProblems(payload.problems.filter((item): item is string => typeof item === 'string'))
+    : [];
+}
 
 function payloadOf(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? value as Record<string, unknown> : {};
@@ -50,7 +68,18 @@ export function storedDailySituation(day: string, level: SituationLevel, row: Ro
     clips,
     audioStartedAt: typeof payload.audioStartedAt === 'string' ? payload.audioStartedAt : null,
     retryAt: typeof payload.retryAt === 'string' ? payload.retryAt : row.created_at,
+    attemptCount: dailySituationAttemptCount(payload.attemptCount),
+    problems: problemsOf(payload),
   };
+}
+
+export async function readDailySituation(admin: SupabaseClient, day: string, level: SituationLevel): Promise<{
+  situation: StoredDailySituation | null;
+  missing: boolean;
+}> {
+  const current = await readRow(admin, day, level);
+  if (current.missing) return { situation: null, missing: true };
+  return { situation: storedDailySituation(day, level, current.row), missing: false };
 }
 
 async function readRow(admin: SupabaseClient, day: string, level: string): Promise<{ row: Row | null; missing: boolean }> {
@@ -64,35 +93,69 @@ async function readRow(admin: SupabaseClient, day: string, level: string): Promi
   return { row: (result.data ?? null) as Row | null, missing: false };
 }
 
-async function claim(admin: SupabaseClient, day: string, level: string): Promise<'owner' | 'busy' | 'missing'> {
+type ClaimResult = {
+  status: 'owner' | 'busy' | 'missing';
+  runId: string;
+  priorProblems: string[];
+  attemptCount: number;
+};
+
+async function claim(admin: SupabaseClient, day: string, level: string): Promise<ClaimResult> {
+  const runId = newRunId();
   const inserted = await admin.from('daily_situations').insert({
     madrid_day: day,
     level,
     source: 'pending',
-    payload: {},
+    payload: { runId, attemptCount: 0 },
   }).select('madrid_day');
-  if (!inserted.error) return 'owner';
-  if (bankUnavailable(inserted.error)) return 'missing';
+  if (!inserted.error) return { status: 'owner', runId, priorProblems: [], attemptCount: 0 };
+  if (bankUnavailable(inserted.error)) return { status: 'missing', runId: '', priorProblems: [], attemptCount: 0 };
+  const current = await readRow(admin, day, level);
+  if (current.missing) return { status: 'missing', runId: '', priorProblems: [], attemptCount: 0 };
+  const payload = payloadOf(current.row?.payload);
+  const priorProblems = problemsOf(payload);
+  const attemptCount = dailySituationAttemptCount(payload.attemptCount);
   const stale = new Date(Date.now() - PENDING_MS).toISOString();
-  const taken = await admin
-    .from('daily_situations')
-    .update({ created_at: new Date().toISOString() })
-    .eq('madrid_day', day)
-    .eq('level', level)
-    .eq('source', 'pending')
-    .lt('created_at', stale)
-    .select('madrid_day');
-  if (taken.error) return bankUnavailable(taken.error) ? 'missing' : 'busy';
-  if (Array.isArray(taken.data) && taken.data.length > 0) return 'owner';
-  const retried = await admin
-    .from('daily_situations')
-    .update({ source: 'pending', payload: {}, created_at: new Date().toISOString() })
-    .eq('madrid_day', day)
-    .eq('level', level)
-    .eq('source', 'skipped')
-    .select('madrid_day');
-  if (retried.error) return bankUnavailable(retried.error) ? 'missing' : 'busy';
-  return Array.isArray(retried.data) && retried.data.length > 0 ? 'owner' : 'busy';
+  if (current.row?.source === 'pending') {
+    const taken = await admin
+      .from('daily_situations')
+      .update({
+        created_at: new Date().toISOString(),
+        payload: { ...payload, runId, attemptCount, problems: priorProblems },
+      })
+      .eq('madrid_day', day)
+      .eq('level', level)
+      .eq('source', 'pending')
+      .lt('created_at', stale)
+      .select('madrid_day');
+    if (taken.error) return { status: bankUnavailable(taken.error) ? 'missing' : 'busy', runId: '', priorProblems: [], attemptCount };
+    if (Array.isArray(taken.data) && taken.data.length > 0) {
+      return { status: 'owner', runId, priorProblems, attemptCount };
+    }
+    return { status: 'busy', runId: '', priorProblems: [], attemptCount };
+  }
+  if (current.row?.source === 'skipped') {
+    const retryAt = typeof payload.retryAt === 'string' ? payload.retryAt : current.row.created_at;
+    if (!dailySituationRetryDue(retryAt) || dailySituationAttemptsLeft(attemptCount) < 1) {
+      return { status: 'busy', runId: '', priorProblems, attemptCount };
+    }
+    const retried = await admin
+      .from('daily_situations')
+      .update({
+        source: 'pending',
+        created_at: new Date().toISOString(),
+        payload: { runId, attemptCount, problems: priorProblems, retryAt },
+      })
+      .eq('madrid_day', day)
+      .eq('level', level)
+      .eq('source', 'skipped')
+      .select('madrid_day');
+    if (retried.error) return { status: bankUnavailable(retried.error) ? 'missing' : 'busy', runId: '', priorProblems: [], attemptCount };
+    if (Array.isArray(retried.data) && retried.data.length > 0) {
+      return { status: 'owner', runId, priorProblems, attemptCount };
+    }
+  }
+  return { status: 'busy', runId: '', priorProblems: [], attemptCount };
 }
 
 async function recentStored(admin: SupabaseClient, day: string, level: string): Promise<{ places: string[]; takenToday: string[]; missions: string[] }> {
@@ -117,12 +180,32 @@ async function recentStored(admin: SupabaseClient, day: string, level: string): 
   return { places, takenToday, missions };
 }
 
-async function save(admin: SupabaseClient, day: string, level: string, source: 'generated' | 'skipped', payload: Record<string, unknown>): Promise<void> {
-  await admin
+async function saveOwned(
+  admin: SupabaseClient,
+  day: string,
+  level: string,
+  runId: string,
+  source: 'generated' | 'skipped',
+  payload: Record<string, unknown>,
+): Promise<boolean> {
+  const saved = await admin
     .from('daily_situations')
     .update({ source, payload })
     .eq('madrid_day', day)
-    .eq('level', level);
+    .eq('level', level)
+    .eq('source', 'pending')
+    .filter('payload->>runId', 'eq', runId)
+    .select('madrid_day');
+  return !saved.error && Array.isArray(saved.data) && saved.data.length > 0;
+}
+
+async function saveGenerated(admin: SupabaseClient, day: string, level: string, payload: Record<string, unknown>): Promise<void> {
+  await admin
+    .from('daily_situations')
+    .update({ source: 'generated', payload })
+    .eq('madrid_day', day)
+    .eq('level', level)
+    .eq('source', 'generated');
 }
 
 /** One shared visit for the day and level. A pending row keeps a second request from generating too. */
@@ -133,7 +216,6 @@ export async function ensureDailySituation(input: {
   apiKey: string;
   attempts?: number;
   deadline: number;
-  retrySkipped?: boolean;
 }): Promise<{ situation: StoredDailySituation | null; missing: boolean; created: boolean; attempts: DailyAttempt[] }> {
   const current = await readRow(input.admin, input.day, input.level);
   if (current.missing) return { situation: null, missing: true, created: false, attempts: [] };
@@ -141,31 +223,56 @@ export async function ensureDailySituation(input: {
   const action = dailySituationEnsureAction({
     source: saved?.source ?? current.row?.source ?? null,
     retryAt: saved?.retryAt,
-    retrySkipped: input.retrySkipped,
+    attemptCount: saved?.attemptCount ?? dailySituationAttemptCount(payloadOf(current.row?.payload).attemptCount),
   });
   if (action === 'keep' && saved) return { situation: saved, missing: false, created: false, attempts: [] };
   if (!input.apiKey) return { situation: saved, missing: false, created: false, attempts: [] };
-  const owner = await claim(input.admin, input.day, input.level);
-  if (owner === 'missing') return { situation: null, missing: true, created: false, attempts: [] };
-  if (owner === 'busy') {
+  const claimed = await claim(input.admin, input.day, input.level);
+  if (claimed.status === 'missing') return { situation: null, missing: true, created: false, attempts: [] };
+  if (claimed.status === 'busy') {
     const again = await readRow(input.admin, input.day, input.level);
     return { situation: storedDailySituation(input.day, input.level, again.row), missing: again.missing, created: false, attempts: [] };
   }
   const recent = await recentStored(input.admin, input.day, input.level);
-  const generated = await generateDailySituation({
-    level: input.level,
-    day: input.day,
-    recentPlaces: recent.places,
-    takenToday: recent.takenToday,
-    avoidMissions: recent.missions,
-    attempts: input.attempts,
-    complete: (prompt) => generateLessonJson(input.apiKey, prompt, input.deadline),
-  });
+  const attempts = dailySituationAttemptsLeft(claimed.attemptCount, input.attempts);
+  const generated = attempts > 0
+    ? await generateDailySituation({
+      level: input.level,
+      day: input.day,
+      recentPlaces: recent.places,
+      takenToday: recent.takenToday,
+      avoidMissions: recent.missions,
+      attempts,
+      priorProblems: claimed.priorProblems,
+      complete: (prompt) => generateLessonJson(input.apiKey, prompt, input.deadline),
+    })
+    : { ok: false as const, problems: claimed.priorProblems, attempts: [] };
+  const attemptCount = Math.min(DAILY_SITUATION_ATTEMPT_CAP, claimed.attemptCount + generated.attempts.length);
   if (!generated.ok) {
     const retryAt = new Date().toISOString();
-    await save(input.admin, input.day, input.level, 'skipped', { problems: generated.problems, attempts: generated.attempts, retryAt });
+    const wrote = await saveOwned(input.admin, input.day, input.level, claimed.runId, 'skipped', {
+      problems: generated.problems,
+      attempts: generated.attempts,
+      attemptCount,
+      retryAt,
+    });
+    if (!wrote) {
+      const again = await readRow(input.admin, input.day, input.level);
+      return { situation: storedDailySituation(input.day, input.level, again.row), missing: again.missing, created: false, attempts: generated.attempts };
+    }
     return {
-      situation: { day: input.day, level: input.level, source: 'skipped', scenario: null, placeId: '', clips: {}, audioStartedAt: null, retryAt },
+      situation: {
+        day: input.day,
+        level: input.level,
+        source: 'skipped',
+        scenario: null,
+        placeId: '',
+        clips: {},
+        audioStartedAt: null,
+        retryAt,
+        attemptCount,
+        problems: generated.problems,
+      },
       missing: false,
       created: true,
       attempts: generated.attempts,
@@ -176,8 +283,13 @@ export async function ensureDailySituation(input: {
     scenario: generated.scenario,
     clips: {},
     audioStartedAt: null,
+    attemptCount,
   };
-  await save(input.admin, input.day, input.level, 'generated', payload);
+  const wrote = await saveOwned(input.admin, input.day, input.level, claimed.runId, 'generated', payload);
+  if (!wrote) {
+    const again = await readRow(input.admin, input.day, input.level);
+    return { situation: storedDailySituation(input.day, input.level, again.row), missing: again.missing, created: false, attempts: generated.attempts };
+  }
   return {
     situation: {
       day: input.day,
@@ -188,6 +300,8 @@ export async function ensureDailySituation(input: {
       clips: {},
       audioStartedAt: null,
       retryAt: '',
+      attemptCount,
+      problems: [],
     },
     missing: false,
     created: true,
@@ -201,32 +315,50 @@ export function audioLockFresh(startedAt: string | null, now = Date.now()): bool
   return Number.isFinite(at) && now - at < AUDIO_LOCK_MS;
 }
 
-export async function markAudioStarted(admin: SupabaseClient, situation: StoredDailySituation): Promise<void> {
+/** Take the recording lock only when no fresh run already holds it. */
+export async function claimAudioLock(admin: SupabaseClient, situation: StoredDailySituation): Promise<boolean> {
   const current = await readRow(admin, situation.day, situation.level);
-  const payload = payloadOf(current.row?.payload);
-  await save(admin, situation.day, situation.level, 'generated', {
+  if (current.row?.source !== 'generated') return false;
+  const payload = payloadOf(current.row.payload);
+  const started = typeof payload.audioStartedAt === 'string' ? payload.audioStartedAt : null;
+  if (audioLockFresh(started)) return false;
+  const audioRunId = newRunId();
+  const audioStartedAt = new Date().toISOString();
+  await saveGenerated(admin, situation.day, situation.level, {
     ...payload,
-    audioStartedAt: new Date().toISOString(),
+    audioStartedAt,
+    audioRunId,
   });
+  const again = await readRow(admin, situation.day, situation.level);
+  const next = payloadOf(again.row?.payload);
+  if (next.audioRunId !== audioRunId) return false;
+  situation.audioStartedAt = audioStartedAt;
+  return true;
+}
+
+export async function markAudioStarted(admin: SupabaseClient, situation: StoredDailySituation): Promise<boolean> {
+  return claimAudioLock(admin, situation);
 }
 
 /** A run that saved no clips must not block the next attempt. */
 export async function clearAudioStarted(admin: SupabaseClient, situation: StoredDailySituation): Promise<void> {
   const current = await readRow(admin, situation.day, situation.level);
   const payload = payloadOf(current.row?.payload);
-  await save(admin, situation.day, situation.level, 'generated', {
+  await saveGenerated(admin, situation.day, situation.level, {
     ...payload,
     audioStartedAt: null,
+    audioRunId: null,
   });
 }
 
 export async function saveSituationClip(admin: SupabaseClient, situation: StoredDailySituation, key: string, url: string): Promise<void> {
   const current = await readRow(admin, situation.day, situation.level);
-  const payload = payloadOf(current.row?.payload);
+  if (current.row?.source !== 'generated') return;
+  const payload = payloadOf(current.row.payload);
   const clips = payload.clips && typeof payload.clips === 'object' ? { ...(payload.clips as Record<string, string>) } : {};
   clips[key] = url;
   situation.clips[key] = url;
-  await save(admin, situation.day, situation.level, 'generated', { ...payload, clips });
+  await saveGenerated(admin, situation.day, situation.level, { ...payload, clips });
 }
 
 type ArchiveRow = {

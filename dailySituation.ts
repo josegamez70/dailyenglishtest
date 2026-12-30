@@ -18,10 +18,14 @@ export const DAILY_SITUATION_AUDIO_GAP_MS = 3_500;
 export const DAILY_SITUATION_AUDIO_CHUNK = 24;
 export const DAILY_SITUATION_ATTEMPTS = 3;
 export const DAILY_SITUATION_BUCKET = 'daily-situations';
-/** A skipped visit waits this long before a page request tries again. The later schedule may retry sooner. */
+/** A skipped visit waits this long before any caller may try again. */
 export const DAILY_SITUATION_RETRY_MS = 30 * 60 * 1000;
-/** The background job may retry a skipped visit after this short pause. */
-export const DAILY_SITUATION_JOB_RETRY_MS = 90_000;
+/** Pending takeover must outlast the 50 s generator deadline, with margin. */
+export const DAILY_SITUATION_PENDING_MS = 120_000;
+/** Stop generating a day+level after this many model attempts. */
+export const DAILY_SITUATION_ATTEMPT_CAP = 9;
+/** Background generation deadline. The pending window stays longer than this. */
+export const DAILY_SITUATION_GENERATE_DEADLINE_MS = 50_000;
 
 const EXAMPLE_PLACES = new Set(['bank', 'restaurant', 'airport']);
 const QUALITIES: ReplyQuality[] = ['correct', 'partial', 'wrong'];
@@ -203,17 +207,23 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Case, a simple plural, or a matching singular still count as the same vocabulary word. */
+/**
+ * Exact word plus regular inflections only.
+ * The required word is never shortened, so `news` is not satisfied by `new`.
+ */
 export function vocabularyWordForms(word: string): string[] {
   const clean = word.replace(/\s+/g, ' ').trim();
   if (!clean) return [];
   const forms = new Set<string>([clean]);
-  if (/[^aeiou]y$/i.test(clean)) forms.add(`${clean.slice(0, -1)}ies`);
-  else if (/(?:s|x|z|ch|sh)$/i.test(clean)) forms.add(`${clean}es`);
-  else if (!/s$/i.test(clean)) forms.add(`${clean}s`);
-  if (/ies$/i.test(clean) && clean.length > 3) forms.add(`${clean.slice(0, -3)}y`);
-  else if (/(?:ses|xes|zes|ches|shes)$/i.test(clean) && clean.length > 3) forms.add(clean.slice(0, -2));
-  else if (/s$/i.test(clean) && !/ss$/i.test(clean) && clean.length > 3) forms.add(clean.slice(0, -1));
+  if (/[^aeiou]y$/i.test(clean)) {
+    forms.add(`${clean.slice(0, -1)}ies`);
+    forms.add(`${clean.slice(0, -1)}ied`);
+  } else {
+    forms.add(`${clean}s`);
+    if (/(?:s|x|z|ch|sh)$/i.test(clean)) forms.add(`${clean}es`);
+  }
+  forms.add(`${clean}ed`);
+  forms.add(`${clean}ing`);
   return [...forms];
 }
 
@@ -270,6 +280,49 @@ export function dailySituationRetryDue(retryAt: string | undefined, now = Date.n
   return !Number.isFinite(then) || now - then >= waitMs;
 }
 
+export function dailySituationAttemptCount(value: unknown): number {
+  const count = typeof value === 'number' ? value : Number(value);
+  return Number.isInteger(count) && count > 0 ? count : 0;
+}
+
+export function dailySituationAttemptsLeft(attemptCount: number, requested = DAILY_SITUATION_ATTEMPTS): number {
+  return Math.max(0, Math.min(requested, DAILY_SITUATION_ATTEMPT_CAP - dailySituationAttemptCount(attemptCount)));
+}
+
+/** Keep every missing vocabulary word. Other problems may follow. */
+export function dailySituationKeptProblems(problems: readonly string[]): string[] {
+  const words = problems.filter((item) => item.startsWith('word '));
+  const rest = problems.filter((item) => item && !item.startsWith('word '));
+  return [...words, ...rest];
+}
+
+function previewHost(value: string): boolean {
+  try {
+    return new URL(value).hostname.toLowerCase().includes('deploy-preview-');
+  } catch {
+    return /deploy-preview-/i.test(value);
+  }
+}
+
+/**
+ * Deploy previews and other non-production contexts may read a stored visit.
+ * They must not generate, retry, or start audio jobs against the shared database.
+ * Unique production deploy URLs look like `<id>--site.netlify.app`, so only
+ * `deploy-preview-` hosts and CONTEXT decide this.
+ */
+export function dailySituationMayWrite(env: {
+  CONTEXT?: string;
+  DEPLOY_PRIME_URL?: string;
+  DEPLOY_URL?: string;
+  URL?: string;
+}, requestUrl = ''): boolean {
+  const context = (env.CONTEXT ?? '').trim().toLowerCase();
+  if (context === 'deploy-preview' || context === 'branch-deploy') return false;
+  if (context && context !== 'production' && context !== 'dev') return false;
+  if ([requestUrl, env.DEPLOY_PRIME_URL ?? ''].some((value) => value && previewHost(value))) return false;
+  return true;
+}
+
 function madridHour(now: Date): string {
   return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Madrid',
@@ -296,15 +349,13 @@ export function dailySituationScheduleShouldRun(now = new Date()): boolean {
 export function dailySituationEnsureAction(input: {
   source: string | null | undefined;
   retryAt?: string;
-  retrySkipped?: boolean;
+  attemptCount?: number;
   now?: number;
 }): 'keep' | 'retry-skipped' | 'generate' {
   if (input.source === 'generated') return 'keep';
   if (input.source === 'skipped') {
-    const now = input.now ?? Date.now();
-    const due = dailySituationRetryDue(input.retryAt, now)
-      || (input.retrySkipped === true && dailySituationRetryDue(input.retryAt, now, DAILY_SITUATION_JOB_RETRY_MS));
-    return due ? 'retry-skipped' : 'keep';
+    if (dailySituationAttemptsLeft(input.attemptCount ?? 0) < 1) return 'keep';
+    return dailySituationRetryDue(input.retryAt, input.now ?? Date.now()) ? 'retry-skipped' : 'keep';
   }
   return 'generate';
 }
@@ -519,12 +570,13 @@ export async function generateDailySituation(input: {
   avoidMissions: readonly string[];
   complete: (prompt: string) => Promise<string>;
   attempts?: number;
+  priorProblems?: readonly string[];
 }): Promise<{ ok: true; scenario: SituationScenario; placeId: string; attempts: DailyAttempt[] } | { ok: false; problems: string[]; attempts: DailyAttempt[] }> {
   const place = chooseDailyPlace(input.day, input.level, input.recentPlaces, input.takenToday ?? []);
   if (!place) return { ok: false, problems: ['place'], attempts: [] };
   const attempts = input.attempts ?? DAILY_SITUATION_ATTEMPTS;
   const tried: DailyAttempt[] = [];
-  let problems: string[] = [];
+  let problems: string[] = dailySituationKeptProblems(input.priorProblems ?? []);
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     let raw = '';
     try {
@@ -547,7 +599,7 @@ export async function generateDailySituation(input: {
       avoidMissions: input.avoidMissions,
     });
     if (!parsed.scenario) {
-      problems = parsed.problems.slice(0, 8);
+      problems = dailySituationKeptProblems(parsed.problems);
       tried.push({ attempt: attempt + 1, ok: false, problems });
       continue;
     }

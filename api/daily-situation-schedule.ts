@@ -1,4 +1,4 @@
-import { dailySituationScheduleShouldRun } from '../dailySituation.ts';
+import { dailySituationMayWrite, dailySituationScheduleShouldRun } from '../dailySituation.ts';
 import { dailyChallengeJobOk } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv, type EnvMap } from '../taskMail.ts';
 
@@ -18,7 +18,7 @@ export async function startDailySituationJob(env: EnvMap, requestUrl = '', level
   const configured = siteOrigin(readEnvValue(env, 'DEPLOY_PRIME_URL') || readEnvValue(env, 'DEPLOY_URL') || readEnvValue(env, 'URL'));
   const requested = siteOrigin(requestUrl);
   const base = /netlify\.app$|dailyenglishtest/i.test(requested) ? requested : configured;
-  if (!secret || !base || !dailyChallengeJobOk(secret, env)) return 'skipped';
+  if (!secret || !base || !dailyChallengeJobOk(secret, env) || !dailySituationMayWrite(env, requestUrl || base)) return 'skipped';
   try {
     const response = await fetch(`${base}/.netlify/functions/daily-situation-generate-background`, {
       method: 'POST',
@@ -44,6 +44,7 @@ export async function startDailySituationJob(env: EnvMap, requestUrl = '', level
 export default async () => {
   if (!dailySituationScheduleShouldRun()) return new Response(JSON.stringify({ ok: true, skipped: true }));
   const env = runtimeEnv();
+  if (!dailySituationMayWrite(env)) return new Response(JSON.stringify({ ok: true, skipped: true }));
   try {
     await startDailySituationJob(env);
   } catch (error) {
