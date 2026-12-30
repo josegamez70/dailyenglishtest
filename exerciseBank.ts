@@ -647,7 +647,7 @@ export function dialogueAudioNeedsRespeak(
   return dialogueSpeechNeedsRebuild(turns ?? []);
 }
 
-export function listeningDimensions(lesson: ListeningLesson, audioPath: string, audioSlowPath?: string) {
+export function listeningDimensions(lesson: ListeningLesson, audioPath: string, audioSlowPath?: string, voicePair?: number) {
   return {
     topic: lesson.topicValue,
     wordCount: lesson.wordCount,
@@ -655,6 +655,7 @@ export function listeningDimensions(lesson: ListeningLesson, audioPath: string, 
     audioPath,
     ...(lesson.format === 'dialogue' ? { speechRevision: LISTENING_SPEECH_REVISION } : {}),
     ...(audioSlowPath ? { audioSlowPath } : {}),
+    ...(lesson.format === 'dialogue' && typeof voicePair === 'number' ? { voicePair } : {}),
   };
 }
 

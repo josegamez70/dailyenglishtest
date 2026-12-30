@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildListeningSsml, type ListeningSpeech } from './azureSpeech.ts';
+import { buildListeningSsml, listeningSpeechWithVoicePair, storedDialogueVoicePair, type ListeningSpeech } from './azureSpeech.ts';
 import { speakerFromName, type DialogueTurn, type SpeakerGender } from './dialogue.ts';
 import { isListeningAudioPath, listeningAudioPath } from './exerciseBank.ts';
 
@@ -45,7 +45,19 @@ export function savedListeningSpeech(lesson: Record<string, unknown>): Listening
     : [];
   const dialogue = fromField.length ? fromField : turnsFromLines(story);
   if (!dialogue.length) return null;
-  return { format: 'dialogue', story, dialogue };
+  const speech: ListeningSpeech = { format: 'dialogue', story, dialogue };
+  return listeningSpeechWithVoicePair(speech, lesson.voicePair);
+}
+
+/** Bank payload plus the pair stored on the row, so a missing slow file matches the original cast. */
+export function bankListeningSpeech(payload: unknown, dimensions: unknown): ListeningSpeech | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const body = payload as Record<string, unknown>;
+  const dims = dimensions && typeof dimensions === 'object' && !Array.isArray(dimensions)
+    ? dimensions as Record<string, unknown>
+    : {};
+  const voicePair = storedDialogueVoicePair(dims.voicePair) ?? storedDialogueVoicePair(body.voicePair);
+  return savedListeningSpeech(voicePair == null ? body : { ...body, voicePair });
 }
 
 /** Same spoken ssml is the same private-bucket object, so a replay does not synthesize again. */

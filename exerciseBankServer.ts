@@ -33,7 +33,7 @@ import {
   type RefillInsertResult,
 } from './exerciseBank.ts';
 import { savedListeningCachePath, savedListeningSpeech } from './savedListeningAudio.ts';
-import { buildListeningSsml, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { buildListeningSsml, storedDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { readEnvValue, runtimeEnv } from './taskMail.ts';
 import type { DialogueTurn } from './dialogue.ts';
 import type { GrammarRequest, GrammarSet } from './grammarSet.ts';
@@ -507,7 +507,15 @@ export async function respeakStaleDialogue(
   const key = readEnvValue(env, 'AZURE_SPEECH_KEY');
   const region = readEnvValue(env, 'AZURE_SPEECH_REGION');
   if (!key || !region || !isBankId(row.id)) return 'skipped';
-  const speech = buildListeningSsml({ format: 'dialogue', story: '', dialogue: turns });
+  const storedPair = storedDialogueVoicePair(
+    row.dimensions && typeof row.dimensions === 'object' ? (row.dimensions as { voicePair?: unknown }).voicePair : undefined,
+  );
+  const speech = buildListeningSsml({
+    format: 'dialogue',
+    story: '',
+    dialogue: turns,
+    ...(storedPair != null ? { voicePair: storedPair } : {}),
+  });
   if (!speech.lines.length) return 'skipped';
   console.log(JSON.stringify({ stage: 'dialogue_respeak', id: row.id, spokenLines: speech.lines }));
   const audio = await synthesizeNeuralMp3({ key, region, ssml: speech.ssml, spokenCharacters: speech.spokenCharacters });
@@ -522,7 +530,12 @@ export async function respeakStaleDialogue(
   if (replaced.error) return 'failed';
   const slowPath = audioSlowPathFromDimensions(dimensions);
   if (slowPath) {
-    const slowSpeech = buildListeningSsml({ format: 'dialogue', story: '', dialogue: turns }, { slow: true, profileSpeed: 1 });
+    const slowSpeech = buildListeningSsml({
+      format: 'dialogue',
+      story: '',
+      dialogue: turns,
+      ...(storedPair != null ? { voicePair: storedPair } : {}),
+    }, { slow: true, profileSpeed: 1 });
     const slow = await synthesizeNeuralMp3({ key, region, ssml: slowSpeech.ssml, spokenCharacters: slowSpeech.spokenCharacters });
     if (slow.ok) {
       await admin.storage.from(LISTENING_BUCKET).upload(slowPath, slow.audio, { contentType: 'audio/mpeg', upsert: true });
@@ -607,16 +620,23 @@ export async function insertListeningBankItem(
   audio: Uint8Array,
   cap: number,
   slowAudio?: Uint8Array | null,
+  voicePair?: number,
 ): Promise<RefillInsertResult> {
   if (!canBankListeningLesson(lesson)) return 'invalid';
   const hash = listeningContentHash(lesson);
   const audioPath = listeningAudioPath(hash);
-  const speech = savedListeningSpeech({ format: lesson.format, story: lesson.story, dialogue: lesson.dialogue });
+  const storedPair = lesson.format === 'dialogue' ? storedDialogueVoicePair(voicePair) : null;
+  const speech = savedListeningSpeech({
+    format: lesson.format,
+    story: lesson.story,
+    dialogue: lesson.dialogue,
+    ...(storedPair != null ? { voicePair: storedPair } : {}),
+  });
   const payload = listeningBankPayload(lesson);
   const plannedSlowPath = slowAudio && speech
     ? savedListeningCachePath(speech, { slow: true, profileSpeed: 1 })
     : '';
-  if (!listeningLessonFromBankPayload(payload, listeningDimensions(lesson, audioPath, plannedSlowPath || undefined), {
+  if (!listeningLessonFromBankPayload(payload, listeningDimensions(lesson, audioPath, plannedSlowPath || undefined, storedPair ?? undefined), {
     level: lesson.level,
     format: lesson.format,
     topic: lesson.topicValue,
@@ -632,7 +652,7 @@ export async function insertListeningBankItem(
     slowUploaded = await uploadListeningAudio(admin, plannedSlowPath, slowAudio);
     if (slowUploaded === 'ok' || slowUploaded === 'exists') audioSlowPath = plannedSlowPath;
   }
-  const dimensions = listeningDimensions(lesson, audioPath, audioSlowPath || undefined);
+  const dimensions = listeningDimensions(lesson, audioPath, audioSlowPath || undefined, storedPair ?? undefined);
   const inserted = await admin.from('exercise_bank').insert({
     kind: 'listening',
     level: lesson.level,

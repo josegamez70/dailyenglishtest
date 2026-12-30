@@ -7,7 +7,7 @@ import {
   uploadListeningAudio,
   userWasServedBankItem,
 } from '../exerciseBankServer.ts';
-import { savedListeningCachePath, savedListeningSpeech, storedSavedAudioPath } from '../savedListeningAudio.ts';
+import { bankListeningSpeech, savedListeningCachePath, savedListeningSpeech, storedSavedAudioPath } from '../savedListeningAudio.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 
 type HandlerEvent = {
@@ -102,10 +102,7 @@ export const handler = async (event: HandlerEvent) => {
       const audioUrl = await signListeningAudio(admin, ready);
       if (audioUrl) return json(200, { ok: true, audioUrl, source: 'bank' });
     }
-    const payload = row.data?.payload && typeof row.data.payload === 'object'
-      ? row.data.payload as Record<string, unknown>
-      : null;
-    const speech = payload ? savedListeningSpeech(payload) : null;
+    const speech = bankListeningSpeech(row.data?.payload, dimensions);
     if (row.data?.kind === 'listening' && speech) {
       const spoken = await speakSlow(env, speech, 1);
       if (!spoken) return json(200, { ok: false, fallback: 'browser' });
@@ -151,6 +148,7 @@ export const handler = async (event: HandlerEvent) => {
     format: body.format,
     story: String(body.story ?? '').slice(0, 6000),
     dialogue: body.dialogue,
+    voicePair: body.voicePair,
   });
   if (!speech) return json(400, { ok: false, fallback: 'browser' });
   const spoken = await speakSlow(env, speech, speed);
