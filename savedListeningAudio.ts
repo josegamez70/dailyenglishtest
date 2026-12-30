@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildListeningSsml, listeningSpeechWithVoicePair, storedDialogueVoicePair, type ListeningSpeech } from './azureSpeech.ts';
+import { buildListeningSsml, listeningSpeechWithVoicePair, storedListeningVoice, type ListeningSpeech } from './azureSpeech.ts';
 import { speakerFromName, type DialogueTurn, type SpeakerGender } from './dialogue.ts';
 import { isListeningAudioPath, listeningAudioPath } from './exerciseBank.ts';
 
@@ -33,7 +33,7 @@ export function savedListeningSpeech(lesson: Record<string, unknown>): Listening
   const story = String(lesson.story ?? '').trim();
   if (format === 'text') {
     if (!clean(story)) return null;
-    return { format: 'text', story, dialogue: [] };
+    return listeningSpeechWithVoicePair({ format: 'text', story, dialogue: [] }, lesson.voicePair);
   }
   const fromField = Array.isArray(lesson.dialogue)
     ? lesson.dialogue.flatMap((item) => {
@@ -56,7 +56,8 @@ export function bankListeningSpeech(payload: unknown, dimensions: unknown): List
   const dims = dimensions && typeof dimensions === 'object' && !Array.isArray(dimensions)
     ? dimensions as Record<string, unknown>
     : {};
-  const voicePair = storedDialogueVoicePair(dims.voicePair) ?? storedDialogueVoicePair(body.voicePair);
+  const format = body.format === 'dialogue' ? 'dialogue' : 'text';
+  const voicePair = storedListeningVoice(format, dims.voicePair) ?? storedListeningVoice(format, body.voicePair);
   return savedListeningSpeech(voicePair == null ? body : { ...body, voicePair });
 }
 

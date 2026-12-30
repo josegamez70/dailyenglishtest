@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AZURE_VOICE_FEMALE, AZURE_VOICE_MALE, DIALOGUE_VOICE_PAIRS, buildListeningSsml } from '../azureSpeech.ts';
+import { AZURE_VOICE_FEMALE, AZURE_VOICE_MALE, DIALOGUE_VOICE_PAIRS, MONOLOGUE_VOICES, buildListeningSsml } from '../azureSpeech.ts';
 import { bankListeningSpeech, savedListeningCachePath, savedListeningSpeech, storedSavedAudioPath } from '../savedListeningAudio.ts';
 
 test('a saved dialogue keeps each speaker on the matching Azure voice', () => {
@@ -86,13 +86,57 @@ test('a saved text lesson is spoken as one story', () => {
     story: 'Anna walked to the market.',
     dialogue: [],
   });
+  const spoken = buildListeningSsml(speech!);
+  assert.match(spoken.ssml, new RegExp(`<voice name="${AZURE_VOICE_FEMALE}">`));
+});
+
+test('a stored monologue voice is reused for the normal and slow saved files', () => {
+  const lesson = {
+    mode: 'listening',
+    format: 'text',
+    story: 'Anna walked to the market.',
+    dialogue: [],
+    voicePair: 7,
+  };
+  const speech = savedListeningSpeech(lesson);
+  assert.ok(speech);
+  if (!speech) return;
+  assert.equal(speech.voicePair, 7);
+  const voice = MONOLOGUE_VOICES[7].name;
+  const normal = buildListeningSsml(speech);
+  const slow = buildListeningSsml(speech, { slow: true });
+  assert.match(normal.ssml, new RegExp(`<voice name="${voice}">Anna walked to the market\\.</voice>`));
+  assert.equal(slow.ssml.includes(voice), true);
+  assert.notEqual(savedListeningCachePath(speech), savedListeningCachePath({ ...speech, voicePair: 0 }));
+  const fromBank = bankListeningSpeech({
+    format: 'text',
+    story: lesson.story,
+    dialogue: [],
+  }, { voicePair: 7 });
+  assert.equal(fromBank?.voicePair, 7);
+  const bankSlow = buildListeningSsml(fromBank!, { slow: true });
+  assert.equal(bankSlow.ssml.includes(voice), true);
+  const legacy = bankListeningSpeech({
+    format: 'text',
+    story: lesson.story,
+    dialogue: [],
+  }, {});
+  assert.equal(legacy?.voicePair, undefined);
+  const legacySpeech = buildListeningSsml(legacy!);
+  assert.match(legacySpeech.ssml, new RegExp(`<voice name="${AZURE_VOICE_FEMALE}">`));
+  const dialogueIndexOnStory = savedListeningSpeech({ ...lesson, voicePair: 4 });
+  assert.equal(dialogueIndexOnStory?.voicePair, 4);
 });
 
 test('a bank-served dialogue keeps its stored pair on the client, the saved lesson, and slow regeneration', async () => {
-  const { voicePairFromDimensions } = await import('../exerciseBankServer.ts');
+  const { voicePairFromDimensions, listeningVoiceFromDimensions } = await import('../exerciseBankServer.ts');
   assert.equal(voicePairFromDimensions({ voicePair: 3 }), 3);
   assert.equal(voicePairFromDimensions({}), 0);
   assert.equal(voicePairFromDimensions(null), 0);
+  assert.equal(listeningVoiceFromDimensions('text', { voicePair: 7 }), 7);
+  assert.equal(listeningVoiceFromDimensions('text', {}), 0);
+  assert.equal(listeningVoiceFromDimensions('text', null), 0);
+  assert.equal(listeningVoiceFromDimensions('dialogue', { voicePair: 3 }), 3);
   const bankSpeech = bankListeningSpeech({
     format: 'dialogue',
     story: 'James: The train is late.\nAnna: We can wait inside.',
@@ -139,10 +183,15 @@ test('opening a saved listening lesson asks for Azure audio', () => {
   assert.match(slow, /bankListeningSpeech/);
   assert.match(slow, /voicePair: body.voicePair/);
   const generate = readFileSync(new URL('../api/generate.ts', import.meta.url), 'utf8');
-  assert.match(generate, /pickDialogueVoicePair/);
+  assert.match(generate, /pickListeningVoice/);
   const refill = readFileSync(new URL('../exerciseBankRefill.ts', import.meta.url), 'utf8');
-  assert.match(refill, /pickDialogueVoicePair/);
+  assert.match(refill, /pickListeningVoice/);
   assert.match(refill, /voicePair/);
+  const challenge = readFileSync(new URL('../api/daily-challenge.ts', import.meta.url), 'utf8');
+  assert.match(challenge, /listeningVoiceFromDimensions\(lesson\.format, row\.dimensions\)/);
+  const taskAudio = readFileSync(new URL('../taskListeningAudio.ts', import.meta.url), 'utf8');
+  assert.match(taskAudio, /pickMonologueVoiceIndex/);
+  assert.match(taskAudio, /speech\.voicePair != null \? \{ voicePair: speech\.voicePair \}/);
   const screen = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(screen, /listeningSlowAudio/);
   assert.match(screen, /playbackRate = 1/);

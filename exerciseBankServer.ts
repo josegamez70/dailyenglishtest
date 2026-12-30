@@ -33,7 +33,7 @@ import {
   type RefillInsertResult,
 } from './exerciseBank.ts';
 import { savedListeningCachePath, savedListeningSpeech } from './savedListeningAudio.ts';
-import { DEFAULT_DIALOGUE_VOICE_PAIR, buildListeningSsml, storedDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { DEFAULT_DIALOGUE_VOICE_PAIR, DEFAULT_MONOLOGUE_VOICE, buildListeningSsml, storedDialogueVoicePair, storedListeningVoice, storedMonologueVoiceIndex, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { readEnvValue, runtimeEnv } from './taskMail.ts';
 import type { DialogueTurn } from './dialogue.ts';
 import type { GrammarRequest, GrammarSet } from './grammarSet.ts';
@@ -402,6 +402,13 @@ export function voicePairFromDimensions(dimensions: unknown): number {
   return storedDialogueVoicePair((dimensions as { voicePair?: unknown }).voicePair) ?? DEFAULT_DIALOGUE_VOICE_PAIR;
 }
 
+/** Voice stored on a listening bank row. Older stories without one stay on Ava. */
+export function listeningVoiceFromDimensions(format: string, dimensions: unknown): number {
+  if (format !== 'text') return voicePairFromDimensions(dimensions);
+  if (!dimensions || typeof dimensions !== 'object') return DEFAULT_MONOLOGUE_VOICE;
+  return storedMonologueVoiceIndex((dimensions as { voicePair?: unknown }).voicePair) ?? DEFAULT_MONOLOGUE_VOICE;
+}
+
 async function deleteListeningObjects(admin: SupabaseClient, paths: string[]): Promise<void> {
   const clean = paths.filter(isListeningAudioPath);
   if (!clean.length) return;
@@ -484,7 +491,7 @@ export async function claimListeningFromBank(
       lesson,
       audioPath,
       audioSlowPath: audioSlowPathFromDimensions(dimensions),
-      voicePair: voicePairFromDimensions(dimensions),
+      voicePair: listeningVoiceFromDimensions(lesson.format, dimensions),
     };
   }
   return null;
@@ -637,7 +644,7 @@ export async function insertListeningBankItem(
   if (!canBankListeningLesson(lesson)) return 'invalid';
   const hash = listeningContentHash(lesson);
   const audioPath = listeningAudioPath(hash);
-  const storedPair = lesson.format === 'dialogue' ? storedDialogueVoicePair(voicePair) : null;
+  const storedPair = storedListeningVoice(lesson.format, voicePair);
   const speech = savedListeningSpeech({
     format: lesson.format,
     story: lesson.story,

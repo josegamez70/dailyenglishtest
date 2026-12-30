@@ -9,14 +9,20 @@ import {
   AZURE_VOICE_MALE,
   AZURE_VOICE_SECOND,
   DIALOGUE_VOICE_PAIRS,
+  MONOLOGUE_VOICES,
   azureSpeechEndpoint,
   azureVoiceForTurn,
   buildListeningSsml,
   dialogueVoiceCast,
   dialogueVoicePair,
+  monologueNarratorGender,
+  monologueVoiceName,
   pickDialogueVoicePair,
+  pickListeningVoice,
+  pickMonologueVoiceIndex,
   spokenCharacterCount,
   storedDialogueVoicePair,
+  storedMonologueVoiceIndex,
   synthesizeNeuralMp3,
 } from '../azureSpeech.ts';
 
@@ -233,10 +239,69 @@ test('each dialogue pair maps woman lines and man lines, and slow speech keeps t
     format: 'text',
     story: 'Anna walked to the market.',
     dialogue: [],
-    voicePair: 5,
   });
   assert.match(monologue.ssml, new RegExp(`<voice name="${AZURE_VOICE_FEMALE}">`));
   assert.equal(monologue.ssml.includes(DIALOGUE_VOICE_PAIRS[5].female), false);
+});
+
+test('monologue voices are the twelve dialogue names, and a missing index stays on Ava', () => {
+  assert.equal(MONOLOGUE_VOICES.length, 12);
+  assert.deepEqual(MONOLOGUE_VOICES.map((voice) => voice.name), DIALOGUE_VOICE_PAIRS.flatMap((pair) => [pair.female, pair.male]));
+  assert.equal(MONOLOGUE_VOICES[0].name, AZURE_VOICE_FEMALE);
+  assert.equal(MONOLOGUE_VOICES[0].gender, 'female');
+  assert.equal(MONOLOGUE_VOICES[1].name, AZURE_VOICE_MALE);
+  assert.equal(MONOLOGUE_VOICES[1].gender, 'male');
+  assert.equal(storedMonologueVoiceIndex(undefined), null);
+  assert.equal(storedMonologueVoiceIndex(12), null);
+  assert.equal(storedMonologueVoiceIndex(5), 5);
+  assert.equal(monologueVoiceName(undefined), AZURE_VOICE_FEMALE);
+  assert.equal(monologueVoiceName(11), DIALOGUE_VOICE_PAIRS[5].male);
+  assert.equal(pickMonologueVoiceIndex(() => 0), 0);
+  assert.equal(pickMonologueVoiceIndex(() => 0.99), 11);
+  const seen = new Set<number>();
+  for (let step = 0; step < 12; step += 1) seen.add(pickMonologueVoiceIndex(() => (step + 0.1) / 12));
+  assert.equal(seen.size, 12);
+  assert.equal(pickListeningVoice('dialogue', '', null, () => 0.2), 1);
+});
+
+test('a gendered first-person narrator picks from that gender, otherwise any monologue voice', () => {
+  assert.equal(monologueNarratorGender('Anna walked to the market.'), null);
+  assert.equal(monologueNarratorGender('I walked to the market and bought bread.'), null);
+  assert.equal(monologueNarratorGender('I am a woman and I live near the station.'), 'female');
+  assert.equal(monologueNarratorGender("I'm a man. I work at the bakery."), 'male');
+  assert.equal(monologueNarratorGender('My name is James. I missed the early train.'), 'male');
+  assert.equal(monologueNarratorGender('My name is Anna. I take the bus to school.'), 'female');
+  assert.equal(monologueNarratorGender('The guide is a woman.', { narratorGender: 'male' }), 'male');
+  const female = new Set<number>();
+  const male = new Set<number>();
+  for (let step = 0; step < 6; step += 1) {
+    female.add(pickMonologueVoiceIndex(() => (step + 0.1) / 6, 'female'));
+    male.add(pickMonologueVoiceIndex(() => (step + 0.1) / 6, 'male'));
+  }
+  assert.deepEqual([...female].sort((a, b) => a - b), [0, 2, 4, 6, 8, 10]);
+  assert.deepEqual([...male].sort((a, b) => a - b), [1, 3, 5, 7, 9, 11]);
+  assert.equal(MONOLOGUE_VOICES[pickListeningVoice('text', 'I am a woman. I like the quiet library.', null, () => 0.99)].gender, 'female');
+  assert.equal(MONOLOGUE_VOICES[pickListeningVoice('text', 'The market opens at eight.', null, () => 0.99)].name, MONOLOGUE_VOICES[11].name);
+});
+
+test('each stored monologue voice is used for normal and slow story speech', () => {
+  for (let index = 0; index < MONOLOGUE_VOICES.length; index += 1) {
+    const voice = MONOLOGUE_VOICES[index].name;
+    const speech = { format: 'text' as const, story: 'Anna walked to the market.', dialogue: [], voicePair: index };
+    const normal = buildListeningSsml(speech);
+    const slow = buildListeningSsml(speech, { slow: true });
+    assert.match(normal.ssml, new RegExp(`<voice name="${voice}">Anna walked to the market\\.</voice>`));
+    assert.equal(slow.ssml.includes(voice), true);
+    assert.equal(slow.ssml.includes('<prosody rate="-25%">'), true);
+    if (index !== 0) assert.equal(normal.ssml.includes(AZURE_VOICE_FEMALE), false);
+  }
+  const unknown = buildListeningSsml({
+    format: 'text',
+    story: 'Anna walked to the market.',
+    dialogue: [],
+    voicePair: 99,
+  });
+  assert.match(unknown.ssml, new RegExp(`<voice name="${AZURE_VOICE_FEMALE}">`));
 });
 
 test('repeated 429s stop instead of calling Azure forever', async () => {

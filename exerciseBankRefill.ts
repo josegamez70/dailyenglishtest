@@ -1,4 +1,4 @@
-import { buildListeningSsml, pickDialogueVoicePair, synthesizeNeuralMp3 } from './azureSpeech.ts';
+import { buildListeningSsml, pickListeningVoice, synthesizeNeuralMp3 } from './azureSpeech.ts';
 import { pickDialogueSpeakers } from './dialogue.ts';
 import { produceGrammar, producePractice, type LessonParams } from './api/generate.ts';
 import {
@@ -244,7 +244,7 @@ async function produceListeningLesson(
       return null;
     }
     const speechStarted = Date.now();
-    const voicePair = lesson.format === 'dialogue' ? pickDialogueVoicePair() : undefined;
+    const voicePair = pickListeningVoice(lesson.format, lesson.story);
     const speech = buildListeningSsml({
       format: lesson.format,
       story: lesson.story,
