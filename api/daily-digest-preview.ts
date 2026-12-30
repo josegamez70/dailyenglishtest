@@ -1,3 +1,4 @@
+import { digestBlocksFromQuery } from '../dailyDigest.ts';
 import { previewDailyDigest } from '../dailyDigestJob.ts';
 import { runtimeEnv, secretMatches } from '../taskMail.ts';
 
@@ -26,6 +27,7 @@ export default async (req: Request) => {
     userId: wantsUser ? userId : undefined,
     email: wantsUser ? email : undefined,
     demo: !wantsUser,
+    blocks: wantsUser ? undefined : digestBlocksFromQuery(url.searchParams),
   });
   if (!rendered.ok) {
     return new Response(rendered.reason ?? 'not_found', { status: 404 });

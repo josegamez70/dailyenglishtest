@@ -27,7 +27,7 @@ import { saveSignupSource } from './signupSourceSave';
 import { saveStashedShareWords } from './shareGuestSave';
 import { FreeLimitNotice } from './components/FreeLimitNotice';
 import { freeAccountBlocked } from './freeLessons';
-import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, taskPackIdFromPath } from './returnPath';
+import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, returnPathname, storedReturnTarget, taskPackIdFromPath } from './returnPath';
 import { seoSlugFromPath } from './data/seoPages';
 import { AppShell, type ShellItem } from './components/AppShell';
 import { BackButton } from './components/BackButton';
@@ -379,7 +379,7 @@ const App: React.FC = () => {
     if (!account.ready) return;
     if (!account.signedIn) {
       if (isAppReturnPath(path)) {
-        try { sessionStorage.setItem(RETURN_PATH_KEY, path); } catch { /* ignore */ }
+        try { sessionStorage.setItem(RETURN_PATH_KEY, storedReturnTarget(window.location)); } catch { /* ignore */ }
       }
       return;
     }
@@ -390,10 +390,10 @@ const App: React.FC = () => {
     } catch {
       return;
     }
-    const next = returnPathAfterSignIn(stored, path);
+    const next = returnPathAfterSignIn(stored, `${path}${window.location.search}${window.location.hash}`);
     if (!next) return;
     window.history.replaceState({}, '', next);
-    setPath(next);
+    setPath(returnPathname(next));
   }, [account.ready, account.signedIn, path]);
 
   useEffect(() => {

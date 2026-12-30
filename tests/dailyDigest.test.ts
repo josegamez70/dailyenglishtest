@@ -33,6 +33,7 @@ function person(overrides: Partial<DigestRecipient> = {}): DigestRecipient {
     frequency: 'daily',
     packsPerDay: 1,
     packs: [{ slot: 1, status: 'ready' }],
+    blocks: { tasks: true, vhs: true, situations: true, scoreboard: true },
     ...overrides,
   };
 }
@@ -106,6 +107,7 @@ test('the rendered digest matches the approved blocks, UTM tags, and stays under
   assert.match(mail.html, /Play today's Daily Challenge/);
   assert.match(mail.html, /This is practice. It is not a certificate and it does not promise a higher exam score./);
   assert.match(mail.html, /Unsubscribe from the daily email/);
+  assert.match(mail.html, /Choose what you receive/);
   assert.match(mail.html, /Manage Task packs/);
   assert.match(mail.html, /Email settings/);
   assert.match(mail.html, /color-scheme" content="light only"/);
