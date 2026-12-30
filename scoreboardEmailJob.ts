@@ -200,6 +200,7 @@ export async function planScoreboardEmailJob(env: EnvMap = runtimeEnv()): Promis
 
 export async function deliverScoreboardEmails(env: EnvMap = runtimeEnv()): Promise<ScoreboardEmailPlan & { sent: number }> {
   const plan = await planScoreboardEmailJob(env);
+  if (readEnvValue(env, 'DAILY_DIGEST_ENABLED') === 'true') return { ...plan, wouldSend: false, sent: 0 };
   if (!scoreboardEmailsEnabled(env)) return { ...plan, enabled: false, wouldSend: false, sent: 0 };
   const settings = readSmtpSettings(env);
   const base = appBaseUrl(env);

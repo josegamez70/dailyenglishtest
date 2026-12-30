@@ -11,6 +11,7 @@ import {
   listeningBankQuery,
 } from './exerciseBank.ts';
 import { claimGrammarFromBank, claimListeningFromBank, releaseGrammarBankItem } from './exerciseBankServer.ts';
+import { dailyDigestEnabled } from './dailyDigest.ts';
 import { readEnvValue, runtimeEnv, secretMatches, sendTaskReminder, type EnvMap } from './taskMail.ts';
 import { storeTaskListeningAudio } from './taskListeningAudio.ts';
 import {
@@ -241,6 +242,7 @@ async function maybeEmailDay(
   const open = packs.filter((pack) => pack.status !== 'ready' && pack.status !== 'blocked');
   if (packs.length < wanted || open.length || !ready.length || ready.some((pack) => pack.emailedAt)) return;
   if (!settings.emailReminders) return;
+  if (dailyDigestEnabled(runtimeEnv())) return;
   const token = await ensureToken(admin, userId);
   if (!token) return;
   const user = await admin.auth.admin.getUserById(userId);
@@ -602,7 +604,8 @@ export async function generateDuePacks(limit = 3): Promise<{ worked: number; rem
     }
     const readyUnsent = rows.some((row) => String(row.status) === 'ready' && !row.emailed_at);
     const finished = rows.filter((row) => String(row.status) === 'ready' || String(row.status) === 'blocked').length >= wanted && !needsWork;
-    if (!needsWork && !(finished && readyUnsent && parsed.emailReminders)) continue;
+    const digestOn = dailyDigestEnabled(runtimeEnv());
+    if (!needsWork && !(finished && readyUnsent && parsed.emailReminders && !digestOn)) continue;
     due.push(userId);
   }
   let worked = 0;
