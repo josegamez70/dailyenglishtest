@@ -1,51 +1,62 @@
 import { createClient } from '@supabase/supabase-js';
 import { todayMadrid } from '../dailyChallenge.ts';
 import { recordDailySituationAudio } from '../dailySituationAudio.ts';
-import { DAILY_SITUATION_AUDIO_CHUNK, DAILY_SITUATION_GENERATE_DEADLINE_MS, dailySituationMayWrite, situationClips } from '../dailySituation.ts';
+import { BAKED_DAILY_SITUATION_CONTEXT } from '../dailySituationDeployContext.ts';
+import {
+  DAILY_SITUATION_AUDIO_CHUNK,
+  DAILY_SITUATION_GENERATE_DEADLINE_MS,
+  dailySituationDeployContext,
+  dailySituationMayWrite,
+  logDailySituationWriteBlocked,
+  situationClips,
+} from '../dailySituation.ts';
 import { claimAudioLock, clearAudioStarted, ensureDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
 import { dailyChallengeJobOk, geminiKey } from '../dailyChallengeStore.ts';
 import { readEnvValue, runtimeEnv } from '../taskMail.ts';
 import type { SituationLevel } from '../situations/types.ts';
 import { startDailySituationJob } from './daily-situation-schedule.ts';
 
-type HandlerEvent = {
-  httpMethod?: string;
-  headers?: Record<string, string | undefined> | null;
-  body?: string | null;
+type DailySituationHandlerContext = {
+  deploy?: { context?: string };
 };
-
-function header(event: HandlerEvent, name: string): string {
-  const headers = event.headers ?? {};
-  return headers[name] || headers[name.toLowerCase()] || headers[name.toUpperCase()] || '';
-}
 
 function audioMissing(situation: StoredDailySituation): boolean {
   if (!situation.scenario) return false;
   return situationClips(situation.scenario).some((clip) => !situation.clips[clip.key]);
 }
 
+function requestHostUrl(req: Request): string {
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
+  return host ? `https://${host}` : '';
+}
+
 /**
  * Saves today's three scripts, then records one visit.
  * Any clips still missing start another background run. The learner is not on this call.
  */
-export const handler = async (event: HandlerEvent) => {
+export default async (req: Request, context: DailySituationHandlerContext = {}) => {
   const env = runtimeEnv();
-  if (!dailyChallengeJobOk(header(event, 'x-daily-situation-secret'), env)) {
-    return { statusCode: 401, body: 'unauthorized' };
+  if (!dailyChallengeJobOk(req.headers.get('x-daily-situation-secret') ?? '', env)) {
+    return new Response('unauthorized', { status: 401 });
   }
-  const host = header(event, 'x-forwarded-host') || header(event, 'host');
-  if (!dailySituationMayWrite(env, host ? `https://${host}` : '')) {
-    return { statusCode: 202, body: '' };
+  const deployContext = dailySituationDeployContext({
+    handlerContext: context.deploy?.context,
+    bakedContext: BAKED_DAILY_SITUATION_CONTEXT,
+  });
+  const requestUrl = requestHostUrl(req);
+  if (!dailySituationMayWrite({ deployContext, URL: readEnvValue(env, 'URL') }, requestUrl)) {
+    logDailySituationWriteBlocked({ deployContext, requestUrl, source: 'background' });
+    return new Response('', { status: 202 });
   }
   const apiKey = geminiKey(env);
   const url = readEnvValue(env, 'SUPABASE_URL') || readEnvValue(env, 'VITE_SUPABASE_URL');
   const key = readEnvValue(env, 'SUPABASE_SERVICE_ROLE_KEY');
-  if (!url || !key) return { statusCode: 200, body: JSON.stringify({ ok: false, problems: ['no database'] }) };
+  if (!url || !key) return new Response(JSON.stringify({ ok: false, problems: ['no database'] }), { status: 200 });
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const day = todayMadrid();
   let requested: SituationLevel = 'B1';
   try {
-    const parsed = JSON.parse(event.body || '{}') as { level?: string };
+    const parsed = await req.json() as { level?: string };
     if (parsed.level === 'B2' || parsed.level === 'C1') requested = parsed.level;
   } catch {
     requested = 'B1';
@@ -96,13 +107,15 @@ export const handler = async (event: HandlerEvent) => {
     if (result.remaining > 0) more = true;
   }
   if (more && recorded > 0) {
-    const host = header(event, 'x-forwarded-host') || header(event, 'host');
-    const origin = host ? `https://${host}` : '';
     try {
-      await startDailySituationJob(env, origin);
+      await startDailySituationJob(env, requestUrl, '', deployContext);
     } catch (error) {
       console.error('daily situation follow-up failed', error instanceof Error ? error.message : 'error');
     }
   }
-  return { statusCode: 202, body: '' };
+  return new Response('', { status: 202 });
+};
+
+export const config = {
+  background: true,
 };

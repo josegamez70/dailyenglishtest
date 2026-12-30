@@ -17,6 +17,7 @@ import {
   dailySituationCorrections,
   dailySituationEnsureAction,
   dailySituationKeptProblems,
+  dailySituationDeployContext,
   dailySituationMayWrite,
   claimDailySituationAudioLock,
   dailySituationAudioLockFresh,
@@ -253,7 +254,10 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.match(schedule, /readEnvValue\(env, 'URL'\)[\s\S]*DEPLOY_PRIME_URL[\s\S]*DEPLOY_URL/);
   assert.match(background, /attempts: 3/);
   assert.match(background, /dailySituationMayWrite/);
+  assert.match(background, /context\.deploy\?\.context/);
+  assert.match(background, /x-forwarded-host/);
   assert.match(background, /claimAudioLock/);
+  assert.match(background, /export default async \(req: Request, context/);
   assert.match(background, /generateLessonJson|ensureDailySituation/);
   assert.match(background, /recordDailySituationAudio/);
   assert.match(background, /DAILY_SITUATION_AUDIO_CHUNK/);
@@ -261,7 +265,7 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(schedule.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('synthesizeNeuralMp3'), false);
   assert.equal(api.includes('recordDailySituationAudio'), false);
-  assert.match(api, /await startDailySituationJob\(env, req\.url, level\)/);
+  assert.match(api, /await startDailySituationJob\(env, req\.url, level, deployContext\)/);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.ok(DAILY_SITUATION_AUDIO_CHUNK * 3 * DAILY_SITUATION_AUDIO_GAP_MS < 15 * 60 * 1000);
   assert.match(audio, /synthesizeNeuralMp3/);
@@ -270,7 +274,10 @@ test('the daily situation job, page, and migration stay additive', () => {
   assert.equal(client.includes('AZURE_SPEECH_KEY'), false);
   assert.match(api, /ensureDailySituation/);
   assert.match(api, /dailySituationMayWrite/);
+  assert.match(api, /context\.deploy\?\.context/);
   assert.match(api, /readDailySituation/);
+  assert.match(schedule, /context\.deploy\?\.context/);
+  assert.match(schedule, /https:\/\/dailyenglishtest\.es/);
   assert.match(store, /dailySituationEnsureAction/);
   assert.match(store, /eq\('source', 'skipped'\)/);
   assert.match(store, /payload->>runId/);
@@ -484,31 +491,41 @@ test('a same-day retry keeps a generated visit and only retries a skipped one', 
   assert.match(store, /claimAudioLock/);
   assert.equal(store.includes('retrySkipped'), false);
   assert.match(schedule, /Netlify scheduled functions/);
-  assert.equal(dailySituationMayWrite({ CONTEXT: 'production', URL: 'https://dailyenglishtest.es' }), true);
+  assert.equal(dailySituationDeployContext({ handlerContext: 'production' }), 'production');
+  assert.equal(dailySituationDeployContext({ bakedContext: 'production' }), 'production');
+  assert.equal(dailySituationDeployContext({ handlerContext: 'deploy-preview', bakedContext: 'production' }), 'deploy-preview');
+  assert.equal(dailySituationDeployContext({}), '');
+  const runtimeEnv = { URL: 'https://dailyenglishtest.es' };
+  assert.equal('CONTEXT' in runtimeEnv, false);
   assert.equal(dailySituationMayWrite({
-    CONTEXT: 'production',
-    URL: 'https://dailyenglishtest.es',
+    deployContext: dailySituationDeployContext({ handlerContext: 'production' }),
+    URL: runtimeEnv.URL,
+  }), true);
+  assert.equal(dailySituationMayWrite({
+    deployContext: dailySituationDeployContext({ bakedContext: 'production' }),
+    URL: runtimeEnv.URL,
   }, 'https://dailyenglishtest.es/api/daily-situation'), true);
   assert.equal(dailySituationMayWrite({
-    CONTEXT: 'production',
-    URL: 'https://dailyenglishtest.es',
+    deployContext: 'production',
+    URL: runtimeEnv.URL,
   }, 'https://www.dailyenglishtest.es/situations'), true);
   assert.equal(dailySituationMayWrite({
-    CONTEXT: 'production',
-    URL: 'https://dailyenglishtest.es',
+    deployContext: 'production',
+    URL: runtimeEnv.URL,
   }, 'https://6b34c54c83969cddd5d4a8f8--dailyenglishtest.netlify.app/.netlify/functions/daily-situation'), false);
   assert.equal(dailySituationMayWrite({
-    CONTEXT: 'production',
-    URL: 'https://dailyenglishtest.es',
+    deployContext: 'production',
+    URL: runtimeEnv.URL,
   }, 'https://cursor-daily-situation-retry-af54--dailyenglishtest.netlify.app/'), false);
   assert.equal(dailySituationMayWrite({
-    CONTEXT: 'production',
-    URL: 'https://dailyenglishtest.es',
+    deployContext: 'production',
+    URL: runtimeEnv.URL,
   }, 'https://dailyenglishtest.netlify.app/'), false);
-  assert.equal(dailySituationMayWrite({ CONTEXT: 'deploy-preview', URL: 'https://dailyenglishtest.es' }), false);
-  assert.equal(dailySituationMayWrite({ CONTEXT: 'branch-deploy', URL: 'https://dailyenglishtest.es' }), false);
-  assert.equal(dailySituationMayWrite({ URL: 'https://dailyenglishtest.es' }, 'https://dailyenglishtest.es/'), false);
+  assert.equal(dailySituationMayWrite({ deployContext: 'deploy-preview', URL: runtimeEnv.URL }), false);
+  assert.equal(dailySituationMayWrite({ deployContext: 'branch-deploy', URL: runtimeEnv.URL }), false);
+  assert.equal(dailySituationMayWrite({ URL: runtimeEnv.URL }, 'https://dailyenglishtest.es/'), false);
   assert.equal(dailySituationMayWrite({}), false);
+  assert.match(store, /payload->>audioRunId/);
   assert.match(store, /payload->>audioStartedAt\.is\.null/);
   assert.match(store, /\.select\('madrid_day'\)/);
 });
@@ -528,6 +545,7 @@ test('only one concurrent audio lock claim succeeds', async () => {
   const store = readFileSync(new URL('../dailySituationStore.ts', import.meta.url), 'utf8');
   assert.match(store, /\.or\(`payload->>audioStartedAt\.is\.null,payload->>audioStartedAt\.lt\.\$\{audioLockExpiredBefore\(now\)\}`\)/);
   assert.match(store, /\.select\('madrid_day'\)/);
+  assert.match(store, /payload.audioRunId !== situation.audioRunId/);
 });
 
 test('a later run starts with the previous validation corrections', async () => {

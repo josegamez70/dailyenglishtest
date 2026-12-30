@@ -329,20 +329,48 @@ export function claimDailySituationAudioLock(state: { audioStartedAt: string | n
   return true;
 }
 
-/**
- * Writes are allowlisted. Missing CONTEXT, any non-production CONTEXT,
- * any *.netlify.app host, and any `--` deploy host stay read-only.
- * A call with no request host needs CONTEXT === production.
- */
-export function dailySituationMayWrite(env: {
-  CONTEXT?: string;
-  DEPLOY_PRIME_URL?: string;
-  DEPLOY_URL?: string;
+export type DailySituationDeployInfo = {
+  deployContext?: string;
   URL?: string;
-}, requestUrl = ''): boolean {
-  if ((env.CONTEXT ?? '').trim() !== 'production') return false;
+};
+
+/** Handler context wins. A baked build-time value is the fallback. Unknown stays empty. */
+export function dailySituationDeployContext(input: {
+  handlerContext?: string;
+  bakedContext?: string;
+}): string {
+  const handler = (input.handlerContext ?? '').trim();
+  if (handler) return handler;
+  return (input.bakedContext ?? '').trim();
+}
+
+export function dailySituationRequestHost(requestUrl = ''): string {
+  return requestHost(requestUrl);
+}
+
+/**
+ * Writes are allowlisted. Unknown or non-production deploy context,
+ * any *.netlify.app host, and any `--` deploy host stay read-only.
+ * A call with no request host needs deploy context production.
+ * Do not read process.env.CONTEXT: that build-time value is not available to functions at runtime.
+ */
+export function dailySituationMayWrite(info: DailySituationDeployInfo, requestUrl = ''): boolean {
+  if ((info.deployContext ?? '').trim() !== 'production') return false;
   if (!requestUrl.trim()) return true;
-  return allowedProductionHost(requestHost(requestUrl), env.URL ?? '');
+  return allowedProductionHost(requestHost(requestUrl), info.URL ?? '');
+}
+
+export function logDailySituationWriteBlocked(input: {
+  deployContext?: string;
+  requestUrl?: string;
+  source: string;
+}): void {
+  console.log(JSON.stringify({
+    dailySituation: 'write_blocked',
+    source: input.source,
+    deployContext: (input.deployContext ?? '').trim() || 'unknown',
+    host: dailySituationRequestHost(input.requestUrl ?? '') || '',
+  }));
 }
 
 function madridHour(now: Date): string {

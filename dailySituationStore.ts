@@ -28,6 +28,7 @@ export type StoredDailySituation = {
   placeId: string;
   clips: Record<string, string>;
   audioStartedAt: string | null;
+  audioRunId: string | null;
   retryAt: string;
   attemptCount: number;
   problems: string[];
@@ -69,6 +70,7 @@ export function storedDailySituation(day: string, level: SituationLevel, row: Ro
     placeId: typeof payload.placeId === 'string' ? payload.placeId : '',
     clips,
     audioStartedAt: typeof payload.audioStartedAt === 'string' ? payload.audioStartedAt : null,
+    audioRunId: typeof payload.audioRunId === 'string' ? payload.audioRunId : null,
     retryAt: typeof payload.retryAt === 'string' ? payload.retryAt : row.created_at,
     attemptCount: dailySituationAttemptCount(payload.attemptCount),
     problems: problemsOf(payload),
@@ -271,6 +273,7 @@ export async function ensureDailySituation(input: {
         placeId: '',
         clips: {},
         audioStartedAt: null,
+        audioRunId: null,
         retryAt,
         attemptCount,
         problems: generated.problems,
@@ -301,6 +304,7 @@ export async function ensureDailySituation(input: {
       placeId: generated.placeId,
       clips: {},
       audioStartedAt: null,
+      audioRunId: null,
       retryAt: '',
       attemptCount,
       problems: [],
@@ -342,6 +346,7 @@ export async function claimAudioLock(admin: SupabaseClient, situation: StoredDai
     .select('madrid_day');
   if (claimed.error || !Array.isArray(claimed.data) || claimed.data.length === 0) return false;
   situation.audioStartedAt = audioStartedAt;
+  situation.audioRunId = audioRunId;
   return true;
 }
 
@@ -351,23 +356,41 @@ export async function markAudioStarted(admin: SupabaseClient, situation: StoredD
 
 /** A run that saved no clips must not block the next attempt. */
 export async function clearAudioStarted(admin: SupabaseClient, situation: StoredDailySituation): Promise<void> {
+  if (!situation.audioRunId) return;
   const current = await readRow(admin, situation.day, situation.level);
   const payload = payloadOf(current.row?.payload);
-  await saveGenerated(admin, situation.day, situation.level, {
-    ...payload,
-    audioStartedAt: null,
-    audioRunId: null,
-  });
+  if (payload.audioRunId !== situation.audioRunId) return;
+  await admin
+    .from('daily_situations')
+    .update({
+      payload: {
+        ...payload,
+        audioStartedAt: null,
+        audioRunId: null,
+      },
+    })
+    .eq('madrid_day', situation.day)
+    .eq('level', situation.level)
+    .eq('source', 'generated')
+    .filter('payload->>audioRunId', 'eq', situation.audioRunId);
 }
 
 export async function saveSituationClip(admin: SupabaseClient, situation: StoredDailySituation, key: string, url: string): Promise<void> {
+  if (!situation.audioRunId) return;
   const current = await readRow(admin, situation.day, situation.level);
   if (current.row?.source !== 'generated') return;
   const payload = payloadOf(current.row.payload);
+  if (payload.audioRunId !== situation.audioRunId) return;
   const clips = payload.clips && typeof payload.clips === 'object' ? { ...(payload.clips as Record<string, string>) } : {};
   clips[key] = url;
   situation.clips[key] = url;
-  await saveGenerated(admin, situation.day, situation.level, { ...payload, clips });
+  await admin
+    .from('daily_situations')
+    .update({ payload: { ...payload, clips } })
+    .eq('madrid_day', situation.day)
+    .eq('level', situation.level)
+    .eq('source', 'generated')
+    .filter('payload->>audioRunId', 'eq', situation.audioRunId);
 }
 
 type ArchiveRow = {

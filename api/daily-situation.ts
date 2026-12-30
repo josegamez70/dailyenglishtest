@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { todayMadrid, type ChallengeLevel } from '../dailyChallenge.ts';
-import { dailySituationMayWrite, isMadridDay, withPlacePhotos } from '../dailySituation.ts';
+import { BAKED_DAILY_SITUATION_CONTEXT } from '../dailySituationDeployContext.ts';
+import { dailySituationDeployContext, dailySituationMayWrite, isMadridDay, logDailySituationWriteBlocked, withPlacePhotos } from '../dailySituation.ts';
 import { audioLockFresh, ensureDailySituation, listArchivedDailySituations, readArchivedDailySituation, readDailySituation, type StoredDailySituation } from '../dailySituationStore.ts';
 import { situationClips } from '../dailySituation.ts';
 import { geminiKey } from '../dailyChallengeStore.ts';
@@ -81,9 +82,17 @@ async function archiveResponse(admin: SupabaseClient, today: string, body: { act
   return json(200, { ok: true, missing: false, day: today, examples: listed.examples, count: listed.examples.length });
 }
 
-export default async (req: Request) => {
+type DailySituationHandlerContext = {
+  deploy?: { context?: string };
+};
+
+export default async (req: Request, context: DailySituationHandlerContext = {}) => {
   if (req.method !== 'POST' && req.method !== 'GET') return json(405, { ok: false });
   const env = runtimeEnv();
+  const deployContext = dailySituationDeployContext({
+    handlerContext: context.deploy?.context,
+    bakedContext: BAKED_DAILY_SITUATION_CONTEXT,
+  });
   const url = readEnvValue(env, 'SUPABASE_URL') || readEnvValue(env, 'VITE_SUPABASE_URL');
   const key = readEnvValue(env, 'SUPABASE_SERVICE_ROLE_KEY');
   const today = todayMadrid();
@@ -179,7 +188,8 @@ export default async (req: Request) => {
   if (finished.missing) {
     return json(200, { ok: true, signedIn: true, missing: true, day, level, situation: null, finished: null });
   }
-  const mayWrite = dailySituationMayWrite(env, req.url);
+  const mayWrite = dailySituationMayWrite({ deployContext, URL: readEnvValue(env, 'URL') }, req.url);
+  if (!mayWrite) logDailySituationWriteBlocked({ deployContext, requestUrl: req.url, source: 'page' });
   const ensured = mayWrite
     ? await ensureDailySituation({
       admin,
@@ -199,7 +209,7 @@ export default async (req: Request) => {
   let audioJob: 'accepted' | 'skipped' | 'failed' | 'waiting' = 'waiting';
   if (mayWrite && situation && needsAudio && (ensured.created || !audioLockFresh(situation.audioStartedAt))) {
     // Accept the job only. The lock is written when recording actually starts.
-    audioJob = await startDailySituationJob(env, req.url, level);
+    audioJob = await startDailySituationJob(env, req.url, level, deployContext);
   }
   const done = finished.attempt;
   return json(200, {
