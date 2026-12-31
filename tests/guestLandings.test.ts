@@ -81,15 +81,22 @@ test('signed-out /situations and /task-packs show Spanish guest landings before 
   assert.match(landings, /export function SituationsGuestLanding/);
   assert.match(landings, /export function TaskPacksGuestLanding/);
   assert.match(landings, /Real Life Situations/);
-  assert.match(landings, /Cada día hay un diálogo de la vida real en tu nivel \(B1, B2 o C1\)\. Escuchas el audio, eliges tus respuestas y practicas el vocabulario de la visita\./);
-  assert.match(landings, /También puedes abrir las 12 categorías de ejemplo\. Al terminar ves cuántas respuestas fueron las más claras\./);
-  assert.match(landings, /Abres el briefing, eliges TRAINING, CHALLENGE o EXPERT, y practicas el diálogo con audio\./);
+  assert.match(landings, /Cada día encontrarás un diálogo de la vida real adaptado a tu nivel \(B1, B2 o C1\)\. Escucha el audio, elige tus respuestas y revisa al final el vocabulario de la situación\./);
+  assert.match(landings, /También puedes practicar con ejemplos de 12 categorías\. Al final verás cuántas de tus respuestas fueron las más naturales\./);
+  assert.match(landings, /Lee la descripción de la misión, elige el modo TRAINING, CHALLENGE o EXPERT y practica el diálogo con audio\. Las situaciones diarias se añaden al día siguiente a su categoría\./);
+  assert.match(landings, /Diálogos de la vida real de nivel B1, con audio y vocabulario, en los que eliges tus respuestas\./);
+  assert.match(landings, /Diálogos de la vida real de nivel B2, con audio y vocabulario, en los que eliges tus respuestas\./);
+  assert.match(landings, /Diálogos de la vida real de nivel C1, con audio y vocabulario, en los que eliges tus respuestas\./);
   assert.match(landings, /Quiero practicar Real Life Situations/);
   assert.match(landings, /<h1 className="mascot-header-copy text-left text-3xl font-bold leading-\[1\.1\] tracking-tight text-\[#172033\] dark:text-white sm:text-5xl">\s*Task packs\s*<\/h1>/);
-  assert.match(landings, /Cada pack trae Reading, Listening y Grammar en tu nivel \(B1, B2 o C1\)\. Si activas el correo, te llega un aviso cuando hay un pack nuevo\./);
-  assert.match(landings, /Abres la tarjeta del pack y haces las actividades\. Vocabulary builder aparece cuando está activado\./);
-  assert.match(landings, /Se conservan los packs de los últimos 5 días\. Abrir un pack no gasta otra lección\./);
-  assert.match(landings, /Quiero abrir Task packs/);
+  assert.match(landings, /Cada pack incluye un ejercicio de Reading, otro de Listening y otro de Grammar de tu nivel \(B1, B2 o C1\)\. Abre la tarjeta del pack para hacer las actividades\./);
+  assert.match(landings, /Si tienes activado el correo diario, cada día a las 08:00 \(hora de Madrid\) recibirás “Your English for today” con tus Task packs y otros apartados, que puedes elegir en Profile\./);
+  assert.match(landings, /En Tasks eliges si quieres recibir packs cada día o cada semana\. Con la opción diaria, puedes elegir entre 1 y 3 packs al día; con la semanal, recibes un pack\. Se conservan los packs de los últimos 5 días en los que se crearon packs\. Abrir un pack no consume lecciones\./);
+  assert.match(landings, /Reading, Listening y Grammar de nivel B1\./);
+  assert.match(landings, /Reading, Listening y Grammar de nivel B2\./);
+  assert.match(landings, /Reading, Listening y Grammar de nivel C1\./);
+  assert.match(landings, /Quiero practicar con Task packs/);
+  assert.match(landings, /En Daily English Test practicas inglés\. No es una entidad oficial de certificación de B1, B2 o C1 y no expide certificados\./);
   assert.match(landings, /Te enviamos un enlace para entrar\. Sin contraseña\./);
   assert.match(landings, /cassie-saludo/);
   assert.equal(landings.includes('ping-y-pong'), false);
@@ -100,9 +107,9 @@ test('signed-out /situations and /task-packs show Spanish guest landings before 
   const situationsLanding = landings.slice(landings.indexOf('export function SituationsGuestLanding'));
   const packsLanding = landings.slice(landings.indexOf('export function TaskPacksGuestLanding'));
   assert.ok(situationsLanding.indexOf('Real Life Situations') < situationsLanding.indexOf('<SignInBox'));
-  assert.ok(situationsLanding.indexOf('Escuchas el audio') < situationsLanding.indexOf('<SignInBox'));
+  assert.ok(situationsLanding.indexOf('Escucha el audio') < situationsLanding.indexOf('<SignInBox'));
   assert.ok(packsLanding.indexOf('Task packs') < packsLanding.indexOf('<SignInBox'));
-  assert.ok(packsLanding.indexOf('Cada pack trae Reading') < packsLanding.indexOf('<SignInBox'));
+  assert.ok(packsLanding.indexOf('Cada pack incluye un ejercicio de Reading') < packsLanding.indexOf('<SignInBox'));
 });
 
 test('the signed-in challenge board stays closed to anonymous database callers', () => {

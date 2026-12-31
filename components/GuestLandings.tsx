@@ -189,15 +189,15 @@ export function DailyChallengeGuestLanding() {
 const GUEST_HINT = 'Te enviamos un enlace para entrar. Sin contraseña.';
 
 const SITUATION_LEVELS: { id: ChallengeLevel; title: string; text: string }[] = [
-  { id: 'B1', title: 'B1', text: 'Diálogos de la vida real de nivel B1, con audio, vocabulario y respuestas para elegir.' },
-  { id: 'B2', title: 'B2', text: 'Diálogos de la vida real de nivel B2, con audio, vocabulario y respuestas para elegir.' },
-  { id: 'C1', title: 'C1', text: 'Diálogos de la vida real de nivel C1, con audio, vocabulario y respuestas para elegir.' },
+  { id: 'B1', title: 'B1', text: 'Diálogos de la vida real de nivel B1, con audio y vocabulario, en los que eliges tus respuestas.' },
+  { id: 'B2', title: 'B2', text: 'Diálogos de la vida real de nivel B2, con audio y vocabulario, en los que eliges tus respuestas.' },
+  { id: 'C1', title: 'C1', text: 'Diálogos de la vida real de nivel C1, con audio y vocabulario, en los que eliges tus respuestas.' },
 ];
 
 const PACK_LEVELS: { id: ChallengeLevel; title: string; text: string }[] = [
-  { id: 'B1', title: 'B1', text: 'Reading, listening y grammar de nivel B1.' },
-  { id: 'B2', title: 'B2', text: 'Reading, listening y grammar de nivel B2.' },
-  { id: 'C1', title: 'C1', text: 'Reading, listening y grammar de nivel C1.' },
+  { id: 'B1', title: 'B1', text: 'Reading, Listening y Grammar de nivel B1.' },
+  { id: 'B2', title: 'B2', text: 'Reading, Listening y Grammar de nivel B2.' },
+  { id: 'C1', title: 'C1', text: 'Reading, Listening y Grammar de nivel C1.' },
 ];
 
 function GuestLevelCards({ levels }: { levels: { id: ChallengeLevel; title: string; text: string }[] }) {
@@ -228,7 +228,7 @@ function GuestHowItWorks({ children }: { children: string }) {
 function GuestDisclaimer() {
   return (
     <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300">
-      Daily English Test es práctica de inglés. No es un certificador oficial de B1, B2 o C1 y no concede certificados.
+      En Daily English Test practicas inglés. No es una entidad oficial de certificación de B1, B2 o C1 y no expide certificados.
     </p>
   );
 }
@@ -253,16 +253,16 @@ export function SituationsGuestLanding() {
           </h1>
         </div>
         <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
-          Cada día hay un diálogo de la vida real en tu nivel (B1, B2 o C1). Escuchas el audio, eliges tus respuestas y practicas el vocabulario de la visita.
+          Cada día encontrarás un diálogo de la vida real adaptado a tu nivel (B1, B2 o C1). Escucha el audio, elige tus respuestas y revisa al final el vocabulario de la situación.
         </p>
         <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
-          También puedes abrir las 12 categorías de ejemplo. Al terminar ves cuántas respuestas fueron las más claras.
+          También puedes practicar con ejemplos de 12 categorías. Al final verás cuántas de tus respuestas fueron las más naturales.
         </p>
       </section>
 
       <GuestLevelCards levels={SITUATION_LEVELS} />
       <GuestHowItWorks>
-        Abres el briefing, eliges TRAINING, CHALLENGE o EXPERT, y practicas el diálogo con audio. Las situaciones diarias anteriores pasan a la categoría correspondiente al día siguiente.
+        Lee la descripción de la misión, elige el modo TRAINING, CHALLENGE o EXPERT y practica el diálogo con audio. Las situaciones diarias se añaden al día siguiente a su categoría.
       </GuestHowItWorks>
 
       <div className="mt-8">
@@ -297,23 +297,23 @@ export function TaskPacksGuestLanding() {
           </h1>
         </div>
         <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
-          Cada pack trae Reading, Listening y Grammar en tu nivel (B1, B2 o C1). Si activas el correo, te llega un aviso cuando hay un pack nuevo.
+          Cada pack incluye un ejercicio de Reading, otro de Listening y otro de Grammar de tu nivel (B1, B2 o C1). Abre la tarjeta del pack para hacer las actividades.
         </p>
         <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
-          Abres la tarjeta del pack y haces las actividades. Vocabulary builder aparece cuando está activado.
+          Si tienes activado el correo diario, cada día a las 08:00 (hora de Madrid) recibirás “Your English for today” con tus Task packs y otros apartados, que puedes elegir en Profile.
         </p>
       </section>
 
       <GuestLevelCards levels={PACK_LEVELS} />
       <GuestHowItWorks>
-        En Tasks eliges si el pack llega cada día o cada semana, y cuántos packs quieres al día. Se conservan los packs de los últimos 5 días. Abrir un pack no gasta otra lección.
+        En Tasks eliges si quieres recibir packs cada día o cada semana. Con la opción diaria, puedes elegir entre 1 y 3 packs al día; con la semanal, recibes un pack. Se conservan los packs de los últimos 5 días en los que se crearon packs. Abrir un pack no consume lecciones.
       </GuestHowItWorks>
 
       <div className="mt-8">
         <SignInBox
           locale="es"
           hint={GUEST_HINT}
-          submitLabel="Quiero abrir Task packs"
+          submitLabel="Quiero practicar con Task packs"
         />
       </div>
       <GuestDisclaimer />
