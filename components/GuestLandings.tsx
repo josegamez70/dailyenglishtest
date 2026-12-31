@@ -185,3 +185,138 @@ export function DailyChallengeGuestLanding() {
     </main>
   );
 }
+
+const GUEST_HINT = 'Te enviamos un enlace para entrar. Sin contraseña.';
+
+const SITUATION_LEVELS: { id: ChallengeLevel; title: string; text: string }[] = [
+  { id: 'B1', title: 'B1', text: 'Diálogos de la vida real de nivel B1, con audio y vocabulario, en los que eliges tus respuestas.' },
+  { id: 'B2', title: 'B2', text: 'Diálogos de la vida real de nivel B2, con audio y vocabulario, en los que eliges tus respuestas.' },
+  { id: 'C1', title: 'C1', text: 'Diálogos de la vida real de nivel C1, con audio y vocabulario, en los que eliges tus respuestas.' },
+];
+
+const PACK_LEVELS: { id: ChallengeLevel; title: string; text: string }[] = [
+  { id: 'B1', title: 'B1', text: 'Reading, Listening y Grammar de nivel B1.' },
+  { id: 'B2', title: 'B2', text: 'Reading, Listening y Grammar de nivel B2.' },
+  { id: 'C1', title: 'C1', text: 'Reading, Listening y Grammar de nivel C1.' },
+];
+
+function GuestLevelCards({ levels }: { levels: { id: ChallengeLevel; title: string; text: string }[] }) {
+  return (
+    <ul className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+      {levels.map((level) => (
+        <li
+          key={level.id}
+          className="rounded-2xl border border-slate-300 bg-white p-6 text-left dark:border-slate-400/30 dark:bg-[#22304a]"
+        >
+          <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">{level.title}</p>
+          <p className="mt-2 text-base leading-relaxed text-slate-600 dark:text-slate-300">{level.text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GuestHowItWorks({ children }: { children: string }) {
+  return (
+    <section className="mt-8 rounded-2xl border border-slate-300 bg-white p-6 dark:border-slate-400/30 dark:bg-[#22304a]">
+      <h2 className="text-xl font-bold text-[#172033] dark:text-white">Cómo funciona</h2>
+      <p className="mt-2 text-base leading-relaxed text-slate-600 dark:text-slate-300">{children}</p>
+    </section>
+  );
+}
+
+function GuestDisclaimer() {
+  return (
+    <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300">
+      En Daily English Test practicas inglés. No es una entidad oficial de certificación de B1, B2 o C1 y no expide certificados.
+    </p>
+  );
+}
+
+export function SituationsGuestLanding() {
+  useSpanishDocument('Real Life Situations · Daily English Test');
+  return (
+    <main className="w-full max-w-2xl md:max-w-3xl">
+      <section className="px-1 pt-5 text-center sm:pt-8">
+        <img
+          src="/logo-det-512.webp"
+          alt="Daily English Test"
+          width={512}
+          height={512}
+          decoding="async"
+          className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
+        />
+        <div className="mascot-header mx-auto max-w-lg">
+          <Mascot id="cassie-saludo" size="sm" loading="eager" />
+          <h1 className="mascot-header-copy text-left text-3xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
+            Real Life Situations
+          </h1>
+        </div>
+        <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          Cada día encontrarás un diálogo de la vida real adaptado a tu nivel (B1, B2 o C1). Escucha el audio, elige tus respuestas y revisa al final el vocabulario de la situación.
+        </p>
+        <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          También puedes practicar con ejemplos de 12 categorías. Al final verás cuántas de tus respuestas fueron las más naturales.
+        </p>
+      </section>
+
+      <GuestLevelCards levels={SITUATION_LEVELS} />
+      <GuestHowItWorks>
+        Lee la descripción de la misión, elige el modo TRAINING, CHALLENGE o EXPERT y practica el diálogo con audio. Las situaciones diarias se añaden al día siguiente a su categoría.
+      </GuestHowItWorks>
+
+      <div className="mt-8">
+        <SignInBox
+          locale="es"
+          hint={GUEST_HINT}
+          submitLabel="Quiero practicar Real Life Situations"
+        />
+      </div>
+      <GuestDisclaimer />
+    </main>
+  );
+}
+
+export function TaskPacksGuestLanding() {
+  useSpanishDocument('Task packs · Daily English Test');
+  return (
+    <main className="w-full max-w-2xl md:max-w-3xl">
+      <section className="px-1 pt-5 text-center sm:pt-8">
+        <img
+          src="/logo-det-512.webp"
+          alt="Daily English Test"
+          width={512}
+          height={512}
+          decoding="async"
+          className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
+        />
+        <div className="mascot-header mx-auto max-w-lg">
+          <Mascot id="cassie-saludo" size="sm" loading="eager" />
+          <h1 className="mascot-header-copy text-left text-3xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
+            Task packs
+          </h1>
+        </div>
+        <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          Cada pack incluye un ejercicio de Reading, otro de Listening y otro de Grammar de tu nivel (B1, B2 o C1). Abre la tarjeta del pack para hacer las actividades.
+        </p>
+        <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          Si tienes activado el correo diario, cada día a las 08:00 (hora de Madrid) recibirás “Your English for today” con tus Task packs y otros apartados, que puedes elegir en Profile.
+        </p>
+      </section>
+
+      <GuestLevelCards levels={PACK_LEVELS} />
+      <GuestHowItWorks>
+        En Tasks eliges si quieres recibir packs cada día o cada semana. Con la opción diaria, puedes elegir entre 1 y 3 packs al día; con la semanal, recibes un pack. Se conservan los packs de los últimos 5 días en los que se crearon packs. Abrir un pack no consume lecciones.
+      </GuestHowItWorks>
+
+      <div className="mt-8">
+        <SignInBox
+          locale="es"
+          hint={GUEST_HINT}
+          submitLabel="Quiero practicar con Task packs"
+        />
+      </div>
+      <GuestDisclaimer />
+    </main>
+  );
+}

@@ -2,6 +2,7 @@
 export const APP_RETURN_PATHS = new Set([
   '/task-packs',
   '/daily-challenge',
+  '/situations',
   '/tasks',
   '/grammar',
   '/saved',
