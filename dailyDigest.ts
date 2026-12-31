@@ -607,6 +607,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
 <title>${escapeHtml(subject)} · Daily English Test</title>
 <style>
   table { max-width:100% !important; }
+  .email-shell { max-width:600px !important; }
   img { max-width:100% !important; height:auto; }
   @media only screen and (max-width: 480px) {
     .stack { display:block !important; width:100% !important; box-sizing:border-box; }
@@ -714,7 +715,7 @@ function scoreRowHtml(row: DigestScoreRow, index: number): string {
   const weight = index === 0 ? '700' : '400';
   return `<tr>
       <td style="padding:5px 0;font-family:${FONT};font-size:15px;width:24px;">${medal}</td>
-      <td style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;font-weight:${weight};">${escapeHtml(row.alias)}</td>
+      <td style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;font-weight:${weight};overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(row.alias)}</td>
       <td align="right" style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;white-space:nowrap;">${row.percent}%</td>
       <td align="right" style="padding:5px 0 5px 4px;font-family:${FONT};font-size:14px;color:#475569;white-space:nowrap;">${escapeHtml(formatDuration(row.seconds))}</td>
     </tr>`;
@@ -746,7 +747,7 @@ function practiceRowHtml(row: DigestPracticeRow, index: number): string {
   const doneLabel = row.done === 1 ? '1 exercise' : `${row.done} exercises`;
   return `<tr>
       <td style="padding:5px 0;font-family:${FONT};font-size:15px;width:24px;">${medal}</td>
-      <td style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;font-weight:${weight};">${escapeHtml(row.alias)}</td>
+      <td style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;font-weight:${weight};overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(row.alias)}</td>
       <td align="right" style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;white-space:nowrap;">${escapeHtml(doneLabel)}</td>
       <td align="right" style="padding:5px 0 5px 4px;font-family:${FONT};font-size:14px;color:#475569;white-space:nowrap;">${row.percent}%</td>
     </tr>`;

@@ -95,6 +95,8 @@ test('the rendered digest matches the approved blocks, UTM tags, and stays under
   assert.match(mail.html, /white-space:nowrap/);
   assert.match(mail.html, /hero-logo-cell/);
   assert.match(mail.html, /max-width:100%/);
+  assert.match(mail.html, /\.email-shell \{ max-width:600px !important; \}/);
+  assert.match(mail.html, /overflow-wrap:anywhere;word-break:break-word/);
   assert.match(mail.html, /\/email\/logo\.png/);
   assert.match(mail.html, /\/email\/cassie-saludo\.png/);
   assert.match(mail.html, /Pack 1 · Reading: School \/ College · Listening: Science · Grammar: Phrasal verbs/);
