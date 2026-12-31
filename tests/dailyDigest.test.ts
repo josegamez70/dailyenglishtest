@@ -11,6 +11,8 @@ import {
   digestRecipientEligible,
   digestSendDecision,
   digestUrl,
+  digestScoreboardAlias,
+  rankDigestPracticeScoreboard,
   rankDigestScoreboard,
   sampleDailyDigest,
   signDigestToken,
@@ -104,6 +106,10 @@ test('the rendered digest matches the approved blocks, UTM tags, and stays under
   assert.match(mail.html, /Open Real Life Situations/);
   assert.match(mail.html, /@ejemplo_lucia/);
   assert.match(mail.html, /See the live scoreboard/);
+  assert.match(mail.html, /Yesterday's practice scoreboard/);
+  assert.match(mail.html, /most exercises, then higher percent/);
+  assert.match(mail.html, /See yesterday's practice scoreboard/);
+  assert.match(mail.html, /6 exercises/);
   assert.match(mail.html, /Play today's Daily Challenge/);
   assert.match(mail.html, /This is practice. It is not a certificate and it does not promise a higher exam score./);
   assert.match(mail.html, /Unsubscribe from the daily email/);
@@ -128,6 +134,7 @@ test('the rendered digest matches the approved blocks, UTM tags, and stays under
     packs: null,
     situations: [{ level: 'B2', title: 'At the Pharmacy', placeId: 'pharmacy', imageAlt: 'A pharmacy counter.' }],
     scoreboard: { B1: [], B2: [], C1: [] },
+    practiceScoreboard: { B1: [], B2: [], C1: [] },
   });
   assert.match(empty.html, /Open Task packs to see today's reading, listening, and grammar/);
   assert.equal(empty.html.includes('Pack 1'), false);
@@ -136,7 +143,106 @@ test('the rendered digest matches the approved blocks, UTM tags, and stays under
   assert.match(empty.html, /No one finished B1 yesterday/);
   assert.match(empty.html, /No one finished B2 yesterday/);
   assert.match(empty.html, /No one finished C1 yesterday/);
+  assert.match(empty.html, /No one practised B1 yesterday/);
+  assert.match(empty.html, /No one practised B2 yesterday/);
+  assert.match(empty.html, /No one practised C1 yesterday/);
   assert.ok(digestHtmlBytes(empty.html) < DAILY_DIGEST_HTML_LIMIT);
+  const omitted = dailyDigestMessage({
+    ...sampleDailyDigest(),
+    practiceScoreboard: null,
+  });
+  assert.match(omitted.html, /Yesterday's Daily Challenge scoreboard/);
+  assert.equal(omitted.html.includes("Yesterday's practice scoreboard"), false);
+  assert.equal(omitted.text.includes("Yesterday's practice scoreboard"), false);
+  assert.ok(digestHtmlBytes(omitted.html) < DAILY_DIGEST_HTML_LIMIT);
+});
+
+test('practice ranking uses yesterday Madrid results, top 3 per level, and volume then percent', () => {
+  const day = '2026-12-30';
+  const board = rankDigestPracticeScoreboard([
+    {
+      userId: 'more',
+      alias: '@more',
+      attempts: [
+        { mode: 'reading', score: 4, total: 5, createdAt: '2026-12-30T10:00:00Z', level: 'B1' },
+        { mode: 'listening', score: 4, total: 5, createdAt: '2026-12-30T11:00:00Z', level: 'B1' },
+        { mode: 'grammar', score: 4, total: 5, createdAt: '2026-12-30T12:00:00Z', level: 'B1' },
+        { mode: 'reading', score: 5, total: 5, createdAt: '2026-12-30T13:00:00Z', level: 'B1' },
+      ],
+    },
+    {
+      userId: 'high',
+      alias: '@high',
+      attempts: [
+        { mode: 'reading', score: 5, total: 5, createdAt: '2026-12-30T10:00:00Z', level: 'B1' },
+        { mode: 'listening', score: 5, total: 5, createdAt: '2026-12-30T11:00:00Z', level: 'B1' },
+      ],
+    },
+    {
+      userId: 'low',
+      alias: '@low',
+      attempts: [
+        { mode: 'reading', score: 1, total: 5, createdAt: '2026-12-30T10:00:00Z', level: 'B1' },
+      ],
+    },
+    {
+      userId: 'fourth',
+      alias: '@fourth',
+      attempts: [
+        { mode: 'grammar', score: 2, total: 5, createdAt: '2026-12-30T10:00:00Z', level: 'B1' },
+      ],
+    },
+    {
+      userId: 'other-day',
+      alias: '@other',
+      attempts: [
+        { mode: 'reading', score: 5, total: 5, createdAt: '2026-12-29T10:00:00Z', level: 'B1' },
+        { mode: 'listening', score: 5, total: 5, createdAt: '2026-12-29T11:00:00Z', level: 'B1' },
+        { mode: 'grammar', score: 5, total: 5, createdAt: '2026-12-29T12:00:00Z', level: 'B1' },
+      ],
+    },
+    {
+      userId: 'blank',
+      alias: '@blank',
+      attempts: [
+        { mode: 'reading', score: 5, total: 5, createdAt: '2026-12-30T10:00:00Z', level: '' },
+      ],
+    },
+    {
+      userId: 'c1',
+      alias: '@c1',
+      attempts: [
+        { mode: 'reading', score: 4, total: 5, createdAt: '2026-12-30T22:30:00Z', level: 'C1' },
+      ],
+    },
+  ], day);
+  assert.deepEqual(board.B1.map((row) => row.alias), ['@more', '@high', '@fourth']);
+  assert.equal(board.B1[0]?.done, 4);
+  assert.equal(board.B1[1]?.percent, 100);
+  assert.equal(board.B1[2]?.percent, 40);
+  assert.equal(board.B1.some((row) => row.alias === '@low'), false);
+  assert.equal(board.B1.some((row) => row.alias === '@other'), false);
+  assert.equal(board.B1.some((row) => row.alias === '@blank'), false);
+  assert.deepEqual(board.B2, []);
+  assert.equal(board.C1[0]?.alias, '@c1');
+  assert.equal(digestScoreboardAlias({
+    handle: 'lucia',
+    scoreboardAlias: 'Lucia Alias',
+    displayName: 'Lucia Display',
+    userId: 'abcd1234',
+  }), '@lucia');
+  assert.equal(digestScoreboardAlias({
+    handle: '',
+    scoreboardAlias: 'Chosen alias',
+    displayName: 'Display',
+    userId: 'abcd1234',
+  }), 'Chosen alias');
+  assert.equal(digestScoreboardAlias({
+    handle: '',
+    scoreboardAlias: '',
+    displayName: 'learner@mail.test',
+    userId: 'abcd1234',
+  }), 'Learner ABCD');
 });
 
 test('scoreboard ranking keeps the top 3 and a signed digest token round-trips', () => {
@@ -195,6 +301,9 @@ test('turning the digest on stops the old reminder and scoreboard emails, and un
   assert.match(job, /daily_digest_sends/);
   assert.match(ready, /keeping the old emails/);
   assert.match(job, /allowMissingSchema: true/);
+  assert.match(job, /loadPracticeScoreboard/);
+  assert.match(job, /practice scoreboard omitted/);
+  assert.match(job, /practiceScoreboard: input.shared.practiceScoreboard/);
   assert.equal(job.includes("update({ enabled: false"), false);
   assert.match(job, /daily_digest_opt_out: true/);
   const unsub = readFileSync(new URL('../api/daily-digest-unsubscribe.ts', import.meta.url), 'utf8');

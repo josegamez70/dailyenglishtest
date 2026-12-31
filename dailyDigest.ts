@@ -3,9 +3,15 @@ import { TOPICS } from './constants.ts';
 import { formatDuration, presentChallenge, type ChallengeLevel } from './dailyChallenge.ts';
 import { tapeCoverId } from './data/vhsTapes.ts';
 import { profileHandle } from './profileHandle.ts';
-import { weightedPercent } from './scoreboard.ts';
+import {
+  presentBoard,
+  rowFromAttempts,
+  weightedPercent,
+  type BoardLevel,
+  type ScoreAttempt,
+} from './scoreboard.ts';
 import { SITUATION_CARDS } from './situations/catalog.ts';
-import { TASK_PERIOD_ZONE, type TaskFrequency } from './tasks.ts';
+import { madridDayKey, TASK_PERIOD_ZONE, type TaskFrequency } from './tasks.ts';
 import { readEnvValue, type EnvMap } from './taskMail.ts';
 import {
   DIGEST_BLOCKS_ON,
@@ -64,6 +70,25 @@ export type DigestScoreboard = {
   C1: DigestScoreRow[];
 };
 
+/** Yesterday's regular Reading, Listening, and Grammar practice. */
+export type DigestPracticeRow = {
+  alias: string;
+  done: number;
+  percent: number;
+};
+
+export type DigestPracticeScoreboard = {
+  B1: DigestPracticeRow[];
+  B2: DigestPracticeRow[];
+  C1: DigestPracticeRow[];
+};
+
+export type DigestPracticePerson = {
+  userId: string;
+  alias: string;
+  attempts: readonly ScoreAttempt[];
+};
+
 export type DigestChallengePerson = {
   userId: string;
   alias: string;
@@ -82,6 +107,8 @@ export type DailyDigestInput = {
   vhs: DigestVhs | null;
   situations: DigestSituation[];
   scoreboard: DigestScoreboard;
+  /** Null omits the practice section after a query error. Empty levels still render. */
+  practiceScoreboard?: DigestPracticeScoreboard | null;
   blocks?: DigestBlocks;
 };
 
@@ -305,6 +332,36 @@ export function rankDigestScoreboard(people: readonly DigestChallengePerson[]): 
   return board;
 }
 
+/**
+ * Same ranking as the in-app Retro Scoreboard default: Most exercises, then higher percent.
+ * The site groups that board by B1, B2, and C1, so this keeps the top 3 per level.
+ * A blank or unknown lesson level stays out, matching scoreboard_board_level.
+ */
+export function rankDigestPracticeScoreboard(
+  people: readonly DigestPracticePerson[],
+  day: string,
+): DigestPracticeScoreboard {
+  const board: DigestPracticeScoreboard = { B1: [], B2: [], C1: [] };
+  for (const level of LEVELS) {
+    const rows = people.map((person) => {
+      const filtered = person.attempts.filter((attempt) => madridDayKey(new Date(attempt.createdAt)) === day);
+      return rowFromAttempts(person.userId, filtered, 'all', new Date(), false, level as BoardLevel);
+    });
+    const ranked = presentBoard(rows, 1, 'volume').top.slice(0, 3);
+    board[level] = ranked.flatMap((row) => {
+      const person = people.find((item) => item.userId === row.alias);
+      if (!person) return [];
+      const percent = weightedPercent(row.totalCorrect, row.totalAnswered);
+      return [{
+        alias: person.alias,
+        done: row.totalDone,
+        percent: percent ?? 0,
+      }];
+    });
+  }
+  return board;
+}
+
 export function situationEmailImage(placeId: string): string {
   const id = placeId === 'bank' ? 'bank-teller' : placeId;
   return `/email/situations/${id}.jpg`;
@@ -366,6 +423,23 @@ export function sampleDailyDigest(baseUrl = DEFAULT_ASSET_BASE): DailyDigestInpu
         { alias: '@ejemplo_elena', percent: 80, seconds: 362 },
       ],
     },
+    practiceScoreboard: {
+      B1: [
+        { alias: '@ejemplo_lucia', done: 6, percent: 92 },
+        { alias: '@ejemplo_mario', done: 5, percent: 88 },
+        { alias: '@ejemplo_ana', done: 4, percent: 95 },
+      ],
+      B2: [
+        { alias: '@ejemplo_carla', done: 5, percent: 90 },
+        { alias: '@ejemplo_david', done: 4, percent: 85 },
+        { alias: '@ejemplo_sara', done: 3, percent: 80 },
+      ],
+      C1: [
+        { alias: '@jmgamez75', done: 7, percent: 94 },
+        { alias: '@ejemplo_pablo', done: 4, percent: 88 },
+        { alias: '@ejemplo_elena', done: 3, percent: 83 },
+      ],
+    },
     blocks: { ...DIGEST_BLOCKS_ON },
   };
 }
@@ -392,6 +466,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
   const vhsUrl = digestUrl(base, '/videoclub', 'videoclub');
   const situationsUrl = digestUrl(base, '/situations', 'situations');
   const boardUrl = digestUrl(base, '/scoreboard', 'scoreboard');
+  const practiceUrl = digestUrl(base, '/scoreboard?period=yesterday', 'practice_scoreboard');
   const challengeUrl = digestUrl(base, '/daily-challenge', 'scoreboard_daily_challenge');
   const settingsUrl = digestUrl(base, '/tasks', 'footer_settings');
   const chooseUrl = digestChooseUrl(base);
@@ -479,7 +554,18 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
     </tr></table>
   </td></tr>
   <tr><td class="px" style="padding:12px 24px 0 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;"><a href="${escapeHtml(boardUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">See the live scoreboard</a></td></tr></table></td></tr>
-  <tr><td class="px" style="padding:10px 24px 20px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#475569;">Want to appear here tomorrow? <a href="${escapeHtml(challengeUrl)}" style="color:#1d4ed8;">Play today's Daily Challenge</a>.</td></tr>` : '';
+  <tr><td class="px" style="padding:10px 24px ${input.practiceScoreboard ? '8' : '20'}px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#475569;">Want to appear here tomorrow? <a href="${escapeHtml(challengeUrl)}" style="color:#1d4ed8;">Play today's Daily Challenge</a>.</td></tr>
+  ${input.practiceScoreboard ? `
+  <tr><td class="px" style="padding:16px 24px 6px 24px;">
+    <p style="margin:0;font-family:${FONT};font-size:18px;font-weight:800;color:#0f172a;">Yesterday's practice scoreboard</p>
+    <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">Top 3 per level · most exercises, then higher percent.</p>
+  </td></tr>
+  <tr><td style="padding:4px 20px 0 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      ${LEVELS.map((level) => practiceLevelCard(level, input.practiceScoreboard?.[level] ?? [])).join('')}
+    </tr></table>
+  </td></tr>
+  <tr><td class="px" style="padding:12px 24px 20px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;"><a href="${escapeHtml(practiceUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">See yesterday's practice scoreboard</a></td></tr></table></td></tr>` : ''}` : '';
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -550,6 +636,14 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
       `Play today's Daily Challenge: ${challengeUrl}`,
       '',
     );
+    if (input.practiceScoreboard) {
+      textParts.push(
+        "Yesterday's practice scoreboard",
+        ...LEVELS.flatMap((level) => practiceScoreboardText(level, input.practiceScoreboard?.[level] ?? [])),
+        `See yesterday's practice scoreboard: ${practiceUrl}`,
+        '',
+      );
+    }
   }
   textParts.push(
     'This is practice. It is not a certificate and it does not promise a higher exam score.',
@@ -593,6 +687,38 @@ function scoreRowHtml(row: DigestScoreRow, index: number): string {
 function scoreboardText(level: ChallengeLevel, rows: readonly DigestScoreRow[]): string[] {
   if (!rows.length) return [level, `No one finished ${level} yesterday`];
   return [level, ...rows.map((row, index) => `${index + 1}. ${row.alias} ${row.percent}% ${formatDuration(row.seconds)}`)];
+}
+
+function practiceLevelCard(level: ChallengeLevel, rows: readonly DigestPracticeRow[]): string {
+  const color = level === 'B1' ? '#0f766e' : level === 'B2' ? '#1d4ed8' : '#7c3aed';
+  const body = rows.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.map((row, index) => practiceRowHtml(row, index)).join('')}</table>`
+    : `<p style="margin:8px 0 6px 0;font-family:${FONT};font-size:13px;line-height:1.4;color:#475569;">No one practised ${level} yesterday</p>`;
+  return `<td class="stack" width="33%" valign="top" style="padding:6px 4px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-top:4px solid ${color};border-radius:10px;background:#ffffff;">
+      <tr><td style="padding:10px 10px 6px 10px;">
+        <p style="margin:0 0 4px 0;"><span style="display:inline-block;background:${color};color:#ffffff;font-family:${FONT};font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.5px;">${level}</span></p>
+        ${body}
+      </td></tr>
+    </table>
+  </td>`;
+}
+
+function practiceRowHtml(row: DigestPracticeRow, index: number): string {
+  const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉';
+  const weight = index === 0 ? '700' : '400';
+  const doneLabel = row.done === 1 ? '1 exercise' : `${row.done} exercises`;
+  return `<tr>
+      <td style="padding:5px 0;font-family:${FONT};font-size:15px;width:24px;">${medal}</td>
+      <td style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;font-weight:${weight};">${escapeHtml(row.alias)}</td>
+      <td align="right" style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;white-space:nowrap;">${escapeHtml(doneLabel)}</td>
+      <td align="right" style="padding:5px 0 5px 4px;font-family:${FONT};font-size:14px;color:#475569;white-space:nowrap;">${row.percent}%</td>
+    </tr>`;
+}
+
+function practiceScoreboardText(level: ChallengeLevel, rows: readonly DigestPracticeRow[]): string[] {
+  if (!rows.length) return [level, `No one practised ${level} yesterday`];
+  return [level, ...rows.map((row, index) => `${index + 1}. ${row.alias} ${row.done} ${row.done === 1 ? 'exercise' : 'exercises'} ${row.percent}%`)];
 }
 
 function escapeHtml(value: string): string {

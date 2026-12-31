@@ -15,6 +15,7 @@ import {
   packSummaries,
   placeAlt,
   placeTitle,
+  rankDigestPracticeScoreboard,
   rankDigestScoreboard,
   sampleDailyDigest,
   signDigestToken,
@@ -23,10 +24,13 @@ import {
   type DigestBlocks,
   type DigestChallengePerson,
   type DigestPhase,
+  type DigestPracticePerson,
+  type DigestPracticeScoreboard,
   type DigestRecipient,
   type DigestSituation,
   type DigestVhs,
 } from './dailyDigest.ts';
+import type { ScoreAttempt } from './scoreboard.ts';
 import { elapsedSeconds } from './dailyChallenge.ts';
 import { fallbackDailyTape } from './dailyVhs.ts';
 import { readDailyVhsTape } from './dailyVhsStore.ts';
@@ -99,6 +103,7 @@ async function loadShared(admin: SupabaseClient, day: string, yesterday: string)
   vhs: DigestVhs | null;
   situations: DigestSituation[];
   challenges: DigestChallengePerson[];
+  practiceScoreboard: DigestPracticeScoreboard | null;
   missing: boolean;
 }> {
   const [tape, b1, b2, c1, attempts, profiles] = await Promise.all([
@@ -160,12 +165,94 @@ async function loadShared(admin: SupabaseClient, day: string, yesterday: string)
       });
     }
   }
+  const practiceScoreboard = await loadPracticeScoreboard(admin, yesterday, profileById);
   return {
     vhs,
     situations,
     challenges,
+    practiceScoreboard,
     missing: tape.missing || b1.missing || Boolean(profiles.error),
   };
+}
+
+function utcWindowForMadridDay(day: string): { start: string; end: string } {
+  const start = new Date(`${shiftMadridDay(day, -1)}T00:00:00.000Z`);
+  const end = new Date(`${shiftMadridDay(day, 2)}T00:00:00.000Z`);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+/** Query errors omit the practice section. They must not stop the digest. */
+async function loadPracticeScoreboard(
+  admin: SupabaseClient,
+  yesterday: string,
+  profileById: Map<string, { display_name?: unknown; handle?: unknown; scoreboard_alias?: unknown }>,
+): Promise<DigestPracticeScoreboard | null> {
+  try {
+    const window = utcWindowForMadridDay(yesterday);
+    const attemptsByUser = new Map<string, ScoreAttempt[]>();
+    const pageSize = 1000;
+    for (let from = 0; from < 20000; from += pageSize) {
+      let page = await admin
+        .from('test_results')
+        .select('user_id, mode, score, total, created_at, level')
+        .in('mode', ['reading', 'listening', 'grammar'])
+        .gte('created_at', window.start)
+        .lt('created_at', window.end)
+        .range(from, from + pageSize - 1);
+      if (page.error) {
+        page = await admin
+          .from('test_results')
+          .select('user_id, score, total, created_at, level')
+          .gte('created_at', window.start)
+          .lt('created_at', window.end)
+          .range(from, from + pageSize - 1);
+      }
+      if (page.error) return null;
+      const rows = page.data ?? [];
+      for (const row of rows) {
+        const record = row as {
+          user_id?: unknown;
+          mode?: unknown;
+          score?: unknown;
+          total?: unknown;
+          created_at?: unknown;
+          level?: unknown;
+        };
+        const userId = String(record.user_id ?? '');
+        const mode = record.mode === 'reading' || record.mode === 'listening' || record.mode === 'grammar' ? record.mode : null;
+        const createdAt = String(record.created_at ?? '');
+        if (!userId || !mode || !createdAt) continue;
+        if (madridDayKey(new Date(createdAt)) !== yesterday) continue;
+        const list = attemptsByUser.get(userId) ?? [];
+        list.push({
+          mode,
+          score: Number(record.score ?? 0),
+          total: Number(record.total ?? 0),
+          createdAt,
+          level: String(record.level ?? ''),
+        });
+        attemptsByUser.set(userId, list);
+      }
+      if (rows.length < pageSize) break;
+    }
+    const people: DigestPracticePerson[] = [...attemptsByUser.entries()].map(([userId, attempts]) => {
+      const profile = profileById.get(userId);
+      return {
+        userId,
+        alias: digestScoreboardAlias({
+          handle: String(profile?.handle ?? ''),
+          scoreboardAlias: String(profile?.scoreboard_alias ?? ''),
+          displayName: String(profile?.display_name ?? ''),
+          userId,
+        }),
+        attempts,
+      };
+    });
+    return rankDigestPracticeScoreboard(people, yesterday);
+  } catch (error) {
+    console.error('daily digest practice scoreboard omitted', error instanceof Error ? error.message : 'query_failed');
+    return null;
+  }
 }
 
 async function loadPeople(
@@ -248,7 +335,7 @@ function renderFor(input: {
   person?: DigestRecipient;
   genericPacks: boolean;
   blocks?: DigestBlocks;
-  shared: { vhs: DigestVhs | null; situations: DigestSituation[]; challenges: DigestChallengePerson[] };
+  shared: { vhs: DigestVhs | null; situations: DigestSituation[]; challenges: DigestChallengePerson[]; practiceScoreboard: DigestPracticeScoreboard | null };
 }): { subject: string; html: string; text: string } {
   const packs = input.genericPacks || !input.person ? null : packSummaries(input.person.packs);
   const payload: DailyDigestInput = {
@@ -260,6 +347,7 @@ function renderFor(input: {
     vhs: input.shared.vhs,
     situations: input.shared.situations,
     scoreboard: rankDigestScoreboard(input.shared.challenges),
+    practiceScoreboard: input.shared.practiceScoreboard,
     blocks: input.blocks ?? input.person?.blocks ?? DIGEST_BLOCKS_ON,
   };
   return dailyDigestMessage(payload);
@@ -361,7 +449,7 @@ async function sendOne(input: {
   admin: SupabaseClient;
   person: DigestRecipient;
   day: string;
-  shared: { vhs: DigestVhs | null; situations: DigestSituation[]; challenges: DigestChallengePerson[] };
+  shared: { vhs: DigestVhs | null; situations: DigestSituation[]; challenges: DigestChallengePerson[]; practiceScoreboard: DigestPracticeScoreboard | null };
   genericPacks: boolean;
   recordSend: boolean;
 }): Promise<boolean> {
