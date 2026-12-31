@@ -185,3 +185,138 @@ export function DailyChallengeGuestLanding() {
     </main>
   );
 }
+
+const GUEST_HINT = 'Te enviamos un enlace para entrar. Sin contraseña.';
+
+const SITUATION_LEVELS: { id: ChallengeLevel; title: string; text: string }[] = [
+  { id: 'B1', title: 'B1', text: 'Diálogos de la vida real de nivel B1, con audio, vocabulario y respuestas para elegir.' },
+  { id: 'B2', title: 'B2', text: 'Diálogos de la vida real de nivel B2, con audio, vocabulario y respuestas para elegir.' },
+  { id: 'C1', title: 'C1', text: 'Diálogos de la vida real de nivel C1, con audio, vocabulario y respuestas para elegir.' },
+];
+
+const PACK_LEVELS: { id: ChallengeLevel; title: string; text: string }[] = [
+  { id: 'B1', title: 'B1', text: 'Reading, listening y grammar de nivel B1.' },
+  { id: 'B2', title: 'B2', text: 'Reading, listening y grammar de nivel B2.' },
+  { id: 'C1', title: 'C1', text: 'Reading, listening y grammar de nivel C1.' },
+];
+
+function GuestLevelCards({ levels }: { levels: { id: ChallengeLevel; title: string; text: string }[] }) {
+  return (
+    <ul className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+      {levels.map((level) => (
+        <li
+          key={level.id}
+          className="rounded-2xl border border-slate-300 bg-white p-6 text-left dark:border-slate-400/30 dark:bg-[#22304a]"
+        >
+          <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">{level.title}</p>
+          <p className="mt-2 text-base leading-relaxed text-slate-600 dark:text-slate-300">{level.text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GuestHowItWorks({ children }: { children: string }) {
+  return (
+    <section className="mt-8 rounded-2xl border border-slate-300 bg-white p-6 dark:border-slate-400/30 dark:bg-[#22304a]">
+      <h2 className="text-xl font-bold text-[#172033] dark:text-white">Cómo funciona</h2>
+      <p className="mt-2 text-base leading-relaxed text-slate-600 dark:text-slate-300">{children}</p>
+    </section>
+  );
+}
+
+function GuestDisclaimer() {
+  return (
+    <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300">
+      Daily English Test es práctica de inglés. No es un certificador oficial de B1, B2 o C1 y no concede certificados.
+    </p>
+  );
+}
+
+export function SituationsGuestLanding() {
+  useSpanishDocument('Real Life Situations · Daily English Test');
+  return (
+    <main className="w-full max-w-2xl md:max-w-3xl">
+      <section className="px-1 pt-5 text-center sm:pt-8">
+        <img
+          src="/logo-det-512.webp"
+          alt="Daily English Test"
+          width={512}
+          height={512}
+          decoding="async"
+          className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
+        />
+        <div className="mascot-header mx-auto max-w-lg">
+          <Mascot id="cassie-saludo" size="sm" loading="eager" />
+          <h1 className="mascot-header-copy text-left text-3xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
+            Real Life Situations
+          </h1>
+        </div>
+        <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          Cada día hay un diálogo de la vida real en tu nivel (B1, B2 o C1). Escuchas el audio, eliges tus respuestas y practicas el vocabulario de la visita.
+        </p>
+        <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          También puedes abrir las 12 categorías de ejemplo. Al terminar ves cuántas respuestas fueron las más claras.
+        </p>
+      </section>
+
+      <GuestLevelCards levels={SITUATION_LEVELS} />
+      <GuestHowItWorks>
+        Abres el briefing, eliges TRAINING, CHALLENGE o EXPERT, y practicas el diálogo con audio. Las situaciones diarias anteriores pasan a la categoría correspondiente al día siguiente.
+      </GuestHowItWorks>
+
+      <div className="mt-8">
+        <SignInBox
+          locale="es"
+          hint={GUEST_HINT}
+          submitLabel="Quiero practicar Real Life Situations"
+        />
+      </div>
+      <GuestDisclaimer />
+    </main>
+  );
+}
+
+export function TaskPacksGuestLanding() {
+  useSpanishDocument('Task packs · Daily English Test');
+  return (
+    <main className="w-full max-w-2xl md:max-w-3xl">
+      <section className="px-1 pt-5 text-center sm:pt-8">
+        <img
+          src="/logo-det-512.webp"
+          alt="Daily English Test"
+          width={512}
+          height={512}
+          decoding="async"
+          className="mx-auto mb-4 h-[160px] w-[160px] sm:mb-6 sm:h-[224px] sm:w-[224px]"
+        />
+        <div className="mascot-header mx-auto max-w-lg">
+          <Mascot id="cassie-saludo" size="sm" loading="eager" />
+          <h1 className="mascot-header-copy text-left text-3xl font-bold leading-[1.1] tracking-tight text-[#172033] dark:text-white sm:text-5xl">
+            Task packs
+          </h1>
+        </div>
+        <p className="mx-auto mt-4 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          Cada pack trae Reading, Listening y Grammar en tu nivel (B1, B2 o C1). Si activas el correo, te llega un aviso cuando hay un pack nuevo.
+        </p>
+        <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300 sm:text-lg">
+          Abres la tarjeta del pack y haces las actividades. Vocabulary builder aparece cuando está activado.
+        </p>
+      </section>
+
+      <GuestLevelCards levels={PACK_LEVELS} />
+      <GuestHowItWorks>
+        En Tasks eliges si el pack llega cada día o cada semana, y cuántos packs quieres al día. Se conservan los packs de los últimos 5 días. Abrir un pack no gasta otra lección.
+      </GuestHowItWorks>
+
+      <div className="mt-8">
+        <SignInBox
+          locale="es"
+          hint={GUEST_HINT}
+          submitLabel="Quiero abrir Task packs"
+        />
+      </div>
+      <GuestDisclaimer />
+    </main>
+  );
+}

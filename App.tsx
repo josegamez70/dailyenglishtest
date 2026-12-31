@@ -78,7 +78,7 @@ import { helpPageFromPath } from './helpContent';
 import { learnerHelpPageFromPath } from './learnerHelp';
 import { SiteFooter, legalPageFromPath } from './components/LegalPages';
 import { AuthLoading, Landing, focusSignIn } from './components/Landing';
-import { DailyChallengeGuestLanding } from './components/GuestLandings';
+import { DailyChallengeGuestLanding, SituationsGuestLanding, TaskPacksGuestLanding } from './components/GuestLandings';
 import { UsernameGate } from './components/UsernameGate';
 import { LevelGate } from './components/LevelGate';
 import { ExpiredPilotNotice, PilotAdminPage, PilotRedeemPage } from './components/PilotPages';
@@ -2265,6 +2265,9 @@ const App: React.FC = () => {
 
   const showLanding = !account.signedIn;
   const guestChallenge = showLanding && path === '/daily-challenge';
+  const guestSituations = showLanding && path === '/situations';
+  const guestPacks = showLanding && isTaskPacksPath(path);
+  const guestSpanish = guestChallenge || guestSituations || guestPacks;
   const inAcademy = account.academyRole === 'owner' || account.academyRole === 'student';
   const statusText = planStatusText(account.plan, account.lessonsLeft, account.academyRole === 'student');
   const inviteCode = (() => {
@@ -2332,11 +2335,11 @@ const App: React.FC = () => {
         </div>
       )}
       {!account.signedIn && view !== 'story' && (
-        <header className={`mb-2 w-full mx-auto ${showLanding ? (guestChallenge ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl') : 'max-w-4xl'}`}>
+        <header className={`mb-2 w-full mx-auto ${showLanding ? (guestSpanish ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl') : 'max-w-4xl'}`}>
           <div className="flex items-center gap-2 sm:gap-4">
             <a
               href="/"
-              aria-label={guestChallenge ? 'Ir al inicio' : 'Go to home'}
+              aria-label={guestSpanish ? 'Ir al inicio' : 'Go to home'}
               className="home-logo flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg no-underline sm:gap-3"
             >
               <UKFlagIcon className={`shrink-0 rounded-lg shadow-md ${showLanding ? 'h-10 w-10 sm:h-12 sm:w-12' : 'h-14 w-14 sm:h-20 sm:w-20'}`} />
@@ -2375,7 +2378,7 @@ const App: React.FC = () => {
                   onClick={() => focusSignIn()}
                   className="min-h-11 rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white hover:bg-blue-800 sm:px-4 sm:text-base"
                 >
-                  {guestChallenge ? 'Entrar' : 'Sign in'}
+                  {guestSpanish ? 'Entrar' : 'Sign in'}
                 </button>
               )}
               {view === 'config' && (
@@ -2385,7 +2388,7 @@ const App: React.FC = () => {
                   aria-pressed={darkOn}
                   className="inline-flex min-h-11 shrink-0 items-center rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100 sm:px-4 sm:text-base dark:border-slate-100 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
                 >
-                  {guestChallenge ? (darkOn ? 'Modo claro' : 'Modo oscuro') : (darkOn ? 'Light mode' : 'Dark mode')}
+                  {guestSpanish ? (darkOn ? 'Modo claro' : 'Modo oscuro') : (darkOn ? 'Light mode' : 'Dark mode')}
                 </button>
               )}
             </div>
@@ -2412,12 +2415,12 @@ const App: React.FC = () => {
         {inviteCode && (
           <p
             role="status"
-            className={`mb-4 w-full rounded-lg border-2 border-blue-700 bg-blue-50 px-4 py-3 text-base font-semibold text-slate-900 dark:border-blue-300 dark:bg-blue-950 dark:text-blue-50 ${guestChallenge ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'}`}
+            className={`mb-4 w-full rounded-lg border-2 border-blue-700 bg-blue-50 px-4 py-3 text-base font-semibold text-slate-900 dark:border-blue-300 dark:bg-blue-950 dark:text-blue-50 ${guestSpanish ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'}`}
           >
             {inviteBannerText(inviteName)}
           </p>
         )}
-        {guestChallenge ? <DailyChallengeGuestLanding /> : <Landing />}
+        {guestChallenge ? <DailyChallengeGuestLanding /> : guestSituations ? <SituationsGuestLanding /> : guestPacks ? <TaskPacksGuestLanding /> : <Landing />}
       </>
       ) : (
       <main className="w-full">
@@ -2468,7 +2471,7 @@ const App: React.FC = () => {
         </div>
       </main>
       )}
-      {!account.signedIn && <SiteFooter locale={guestChallenge ? 'es' : 'en'} />}
+      {!account.signedIn && <SiteFooter locale={guestSpanish ? 'es' : 'en'} />}
     </div>
   );
 
