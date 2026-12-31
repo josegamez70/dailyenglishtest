@@ -52,6 +52,12 @@ test('missing block flags stay on, and a preview query can turn blocks off', () 
 });
 
 test('the digest omits disabled blocks and keeps the unsubscribe and choose links', () => {
+  const hidden = dailyDigestMessage({
+    ...sampleDailyDigest(),
+    blocks: { tasks: true, vhs: true, situations: true, scoreboard: false },
+  });
+  assert.equal(hidden.html.includes("Yesterday's Daily Challenge scoreboard"), false);
+  assert.equal(hidden.html.includes("Yesterday's practice scoreboard"), false);
   const mail = dailyDigestMessage({
     ...sampleDailyDigest(),
     blocks: { tasks: false, vhs: true, situations: false, scoreboard: true },
@@ -64,6 +70,7 @@ test('the digest omits disabled blocks and keeps the unsubscribe and choose link
   assert.equal(mail.html.includes('Real Life Situations'), false);
   assert.equal(mail.html.includes('Open Real Life Situations'), false);
   assert.match(mail.html, /Yesterday's Daily Challenge scoreboard/);
+  assert.match(mail.html, /Yesterday's practice scoreboard/);
   assert.match(mail.html, /See the live scoreboard/);
   assert.match(mail.html, /Unsubscribe from the daily email/);
   assert.match(mail.html, /Choose what you receive/);

@@ -6,7 +6,7 @@ const BLOCKS: { key: keyof DigestBlocks; column: 'daily_digest_tasks' | 'daily_d
   { key: 'tasks', column: 'daily_digest_tasks', label: 'Task packs', hint: 'Today\'s reading, listening, and grammar packs.' },
   { key: 'vhs', column: 'daily_digest_vhs', label: 'VHS tape of the day', hint: 'The Video Club scene for today.' },
   { key: 'situations', column: 'daily_digest_situations', label: 'Real Life Situations', hint: 'Today\'s conversations for B1, B2, and C1.' },
-  { key: 'scoreboard', column: 'daily_digest_scoreboard', label: 'Yesterday\'s scoreboard', hint: 'The top 3 Daily Challenge results from yesterday.' },
+  { key: 'scoreboard', column: 'daily_digest_scoreboard', label: 'Yesterday\'s scoreboard', hint: 'The top 3 Daily Challenge and practice results from yesterday.' },
 ];
 
 function SwitchRow({
