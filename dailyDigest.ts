@@ -89,6 +89,35 @@ export type DigestPracticePerson = {
   attempts: readonly ScoreAttempt[];
 };
 
+export const DIGEST_INDIVIDUAL_AUDIENCE = 'individual';
+
+/** Same audience split as scoreboard_board_level: academy first, then owner, otherwise individuals. */
+export function digestAudienceId(
+  userId: string,
+  memberAcademyByUser: ReadonlyMap<string, string>,
+  ownerAcademyByUser: ReadonlyMap<string, string>,
+): string {
+  return memberAcademyByUser.get(userId) || ownerAcademyByUser.get(userId) || DIGEST_INDIVIDUAL_AUDIENCE;
+}
+
+export function digestUsersInAudience(
+  audience: string,
+  userIds: Iterable<string>,
+  memberAcademyByUser: ReadonlyMap<string, string>,
+  ownerAcademyByUser: ReadonlyMap<string, string>,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const userId of userIds) {
+    if (!userId) continue;
+    if (digestAudienceId(userId, memberAcademyByUser, ownerAcademyByUser) === audience) ids.add(userId);
+  }
+  return ids;
+}
+
+function digestRankKey(alias: string, userId: string): string {
+  return `${alias}\t${userId}`;
+}
+
 export type DigestChallengePerson = {
   userId: string;
   alias: string;
@@ -311,7 +340,7 @@ export function rankDigestScoreboard(people: readonly DigestChallengePerson[]): 
   const board: DigestScoreboard = { B1: [], B2: [], C1: [] };
   for (const level of LEVELS) {
     const ranked = presentChallenge(people.filter((person) => person.level === level).map((person) => ({
-      alias: person.userId,
+      alias: digestRankKey(person.alias, person.userId),
       isSelf: false,
       demo: false,
       correct: person.correct,
@@ -319,7 +348,8 @@ export function rankDigestScoreboard(people: readonly DigestChallengePerson[]): 
       seconds: person.seconds,
     }))).top.slice(0, 3);
     board[level] = ranked.flatMap((row) => {
-      const person = people.find((item) => item.userId === row.alias && item.level === level);
+      const userId = row.alias.slice(row.alias.lastIndexOf('\t') + 1);
+      const person = people.find((item) => item.userId === userId && item.level === level);
       if (!person) return [];
       const percent = weightedPercent(person.correct, person.total);
       return [{
@@ -345,11 +375,12 @@ export function rankDigestPracticeScoreboard(
   for (const level of LEVELS) {
     const rows = people.map((person) => {
       const filtered = person.attempts.filter((attempt) => madridDayKey(new Date(attempt.createdAt)) === day);
-      return rowFromAttempts(person.userId, filtered, 'all', new Date(), false, level as BoardLevel);
+      return rowFromAttempts(digestRankKey(person.alias, person.userId), filtered, 'all', new Date(), false, level as BoardLevel);
     });
     const ranked = presentBoard(rows, 1, 'volume').top.slice(0, 3);
     board[level] = ranked.flatMap((row) => {
-      const person = people.find((item) => item.userId === row.alias);
+      const userId = row.alias.slice(row.alias.lastIndexOf('\t') + 1);
+      const person = people.find((item) => item.userId === userId);
       if (!person) return [];
       const percent = weightedPercent(row.totalCorrect, row.totalAnswered);
       return [{
@@ -504,7 +535,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
   <tr><td class="px" style="padding:22px 24px 0 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
       <tr><td style="padding:0;">
-        <a href="${escapeHtml(vhsUrl)}" target="_blank"><img src="${escapeHtml(vhsSrc)}" width="550" height="309" alt="${escapeHtml(vhs?.imageAlt || 'VHS Video Club')}" style="display:block;width:100%;max-width:550px;height:auto;border:0;border-radius:10px 10px 0 0;background:#e2e8f0;color:#0f172a;font-family:${FONT};font-size:16px;"></a>
+        <a href="${escapeHtml(vhsUrl)}" target="_blank"><img src="${escapeHtml(vhsSrc)}" width="550" height="309" alt="${escapeHtml(vhs?.imageAlt || 'VHS Video Club')}" style="display:block;width:100%;max-width:100%;height:auto;border:0;border-radius:10px 10px 0 0;background:#e2e8f0;color:#0f172a;font-family:${FONT};font-size:16px;"></a>
       </td></tr>
       <tr><td style="padding:16px 16px 18px 16px;">
         <h2 style="margin:0 0 6px 0;font-family:${FONT};font-size:21px;line-height:1.3;font-weight:800;color:#0f172a;">VHS Video Club</h2>
@@ -524,7 +555,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
   <tr><td class="px" style="padding:22px 24px 0 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
       <tr><td style="padding:0;">
-        <a href="${escapeHtml(situationsUrl)}" target="_blank"><img src="${escapeHtml(situationSrc)}" width="550" height="309" alt="${escapeHtml(situationAlt)}" style="display:block;width:100%;max-width:550px;height:auto;border:0;border-radius:10px 10px 0 0;background:#e2e8f0;color:#0f172a;font-family:${FONT};font-size:16px;"></a>
+        <a href="${escapeHtml(situationsUrl)}" target="_blank"><img src="${escapeHtml(situationSrc)}" width="550" height="309" alt="${escapeHtml(situationAlt)}" style="display:block;width:100%;max-width:100%;height:auto;border:0;border-radius:10px 10px 0 0;background:#e2e8f0;color:#0f172a;font-family:${FONT};font-size:16px;"></a>
       </td></tr>
       <tr><td style="padding:16px 16px 18px 16px;">
         <h2 style="margin:0 0 6px 0;font-family:${FONT};font-size:21px;line-height:1.3;font-weight:800;color:#0f172a;">Real Life Situations</h2>
@@ -575,13 +606,18 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
 <meta name="supported-color-schemes" content="light only">
 <title>${escapeHtml(subject)} · Daily English Test</title>
 <style>
+  table { max-width:100% !important; }
+  img { max-width:100% !important; height:auto; }
   @media only screen and (max-width: 480px) {
     .stack { display:block !important; width:100% !important; box-sizing:border-box; }
-    .px { padding-left:16px !important; padding-right:16px !important; }
-    .hero-logo { width:64px !important; height:64px !important; }
-    .hero-mascot { width:80px !important; }
-    .hero-title { font-size:19px !important; }
-    .hero-sub { font-size:13px !important; }
+    .px { padding-left:12px !important; padding-right:12px !important; }
+    .hero-logo-cell { width:52px !important; }
+    .hero-mascot-cell { width:58px !important; }
+    .hero-logo { width:48px !important; height:48px !important; }
+    .hero-mascot { width:54px !important; }
+    .hero-copy { padding-left:8px !important; }
+    .hero-title { font-size:16px !important; }
+    .hero-sub { font-size:11px !important; white-space:nowrap !important; }
   }
 </style>
 </head>
@@ -589,15 +625,15 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(digestPreheader(blocks))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5f9">
 <tr><td align="center" style="padding:16px 8px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;">
+<table role="presentation" class="email-shell" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;">
   <tr><td bgcolor="#1d4ed8" class="px" style="background:#1d4ed8;padding:18px 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td width="96" valign="middle"><img class="hero-logo" src="${escapeHtml(base)}/email/logo.png" width="88" height="88" alt="Daily English Test" style="display:block;border:0;border-radius:50%;"></td>
-      <td valign="middle" style="padding-left:14px;">
+      <td class="hero-logo-cell" width="96" valign="middle"><img class="hero-logo" src="${escapeHtml(base)}/email/logo.png" width="88" height="88" alt="Daily English Test" style="display:block;border:0;border-radius:50%;max-width:100%;height:auto;"></td>
+      <td class="hero-copy" valign="middle" style="padding-left:14px;">
         <p class="hero-title" style="margin:0;font-family:${FONT};font-size:22px;font-weight:800;color:#ffffff;line-height:1.2;">Daily English Test</p>
         <p class="hero-sub" style="margin:4px 0 0 0;font-family:${FONT};font-size:13px;color:#dbeafe;white-space:nowrap;">Your English for today · ${escapeHtml(dateLabel)}</p>
       </td>
-      <td width="120" align="right" valign="bottom"><img class="hero-mascot" src="${escapeHtml(base)}/email/cassie-saludo.png" width="110" alt="Cassie, the Daily English Test mascot, waving hi" style="display:block;border:0;"></td>
+      <td class="hero-mascot-cell" width="120" align="right" valign="bottom"><img class="hero-mascot" src="${escapeHtml(base)}/email/cassie-saludo.png" width="110" alt="Cassie, the Daily English Test mascot, waving hi" style="display:block;border:0;max-width:100%;height:auto;"></td>
     </tr></table>
   </td></tr>${tasksHtml}${vhsHtml}${situationsHtml}${scoreboardHtml}
   <tr><td bgcolor="#f8fafc" class="px" style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;font-family:${FONT};font-size:13px;line-height:1.6;color:#475569;">

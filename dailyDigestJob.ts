@@ -7,11 +7,13 @@ import {
   digestBlocksFromRow,
   digestPacksReady,
   digestPhase,
+  digestAudienceId,
   digestScoreboardAlias,
   digestSendDecision,
   digestUnsubscribeSecret,
   digestUnsubscribeUrl,
   digestUseGenericPacks,
+  digestUsersInAudience,
   packSummaries,
   placeAlt,
   placeTitle,
@@ -20,6 +22,7 @@ import {
   sampleDailyDigest,
   signDigestToken,
   verifyDigestToken,
+  DIGEST_INDIVIDUAL_AUDIENCE,
   type DailyDigestInput,
   type DigestBlocks,
   type DigestChallengePerson,
@@ -27,6 +30,7 @@ import {
   type DigestPracticePerson,
   type DigestPracticeScoreboard,
   type DigestRecipient,
+  type DigestScoreboard,
   type DigestSituation,
   type DigestVhs,
 } from './dailyDigest.ts';
@@ -50,6 +54,23 @@ import { issuedPackCount, madridDayKey, periodKey, settingsFromRow, shiftMadridD
 
 const BATCH_SIZE = 8;
 const BATCH_PAUSE_MS = 400;
+const PRACTICE_PAGE_SIZE = 1000;
+const PRACTICE_HARD_CAP = 100000;
+
+type DigestAudienceBoards = {
+  scoreboard: DigestScoreboard;
+  practiceScoreboard: DigestPracticeScoreboard | null;
+};
+
+type DigestShared = {
+  vhs: DigestVhs | null;
+  situations: DigestSituation[];
+  boardsByAudience: Map<string, DigestAudienceBoards>;
+  memberAcademyByUser: Map<string, string>;
+  ownerAcademyByUser: Map<string, string>;
+  scoreboardReady: boolean;
+  missing: boolean;
+};
 
 export type DigestPlanRow = {
   userId: string;
@@ -99,20 +120,16 @@ async function listAuthUsers(admin: SupabaseClient): Promise<User[]> {
   return users;
 }
 
-async function loadShared(admin: SupabaseClient, day: string, yesterday: string): Promise<{
-  vhs: DigestVhs | null;
-  situations: DigestSituation[];
-  challenges: DigestChallengePerson[];
-  practiceScoreboard: DigestPracticeScoreboard | null;
-  missing: boolean;
-}> {
-  const [tape, b1, b2, c1, attempts, profiles] = await Promise.all([
+async function loadShared(admin: SupabaseClient, day: string, yesterday: string): Promise<DigestShared> {
+  const [tape, b1, b2, c1, attempts, profiles, academies, members] = await Promise.all([
     readDailyVhsTape(admin, day),
     readDailySituation(admin, day, 'B1'),
     readDailySituation(admin, day, 'B2'),
     readDailySituation(admin, day, 'C1'),
     admin.from('daily_challenge_attempts').select('user_id, level, correct, total, started_at, submitted_at').eq('madrid_day', yesterday).not('submitted_at', 'is', null),
     admin.from('profiles').select('id, display_name, handle, scoreboard_alias'),
+    admin.from('academies').select('id, owner_id'),
+    admin.from('academy_members').select('academy_id, user_id'),
   ]);
   const storedTape = tape.tape ?? fallbackDailyTape(day);
   const vhs: DigestVhs = {
@@ -165,13 +182,63 @@ async function loadShared(admin: SupabaseClient, day: string, yesterday: string)
       });
     }
   }
-  const practiceScoreboard = await loadPracticeScoreboard(admin, yesterday, profileById);
+  const scoreboardReady = !academies.error && !members.error;
+  if (!scoreboardReady) {
+    console.error('daily digest scoreboard omitted', academies.error?.message || members.error?.message || 'audience_query_failed');
+  }
+  const memberAcademyByUser = new Map<string, string>();
+  for (const row of members.data ?? []) {
+    const record = row as { academy_id?: unknown; user_id?: unknown };
+    const userId = String(record.user_id ?? '');
+    const academyId = String(record.academy_id ?? '');
+    if (userId && academyId && !memberAcademyByUser.has(userId)) memberAcademyByUser.set(userId, academyId);
+  }
+  const ownerAcademyByUser = new Map<string, string>();
+  for (const row of academies.data ?? []) {
+    const record = row as { id?: unknown; owner_id?: unknown };
+    const academyId = String(record.id ?? '');
+    const ownerId = String(record.owner_id ?? '');
+    if (ownerId && academyId && !ownerAcademyByUser.has(ownerId)) ownerAcademyByUser.set(ownerId, academyId);
+  }
+  const audienceIds = new Set<string>([DIGEST_INDIVIDUAL_AUDIENCE]);
+  for (const userId of [...profileById.keys(), ...memberAcademyByUser.keys(), ...ownerAcademyByUser.keys()]) {
+    audienceIds.add(digestAudienceId(userId, memberAcademyByUser, ownerAcademyByUser));
+  }
+  for (const person of challenges) {
+    audienceIds.add(digestAudienceId(person.userId, memberAcademyByUser, ownerAcademyByUser));
+  }
+  const practicePeople = await loadPracticePeople(admin, yesterday, profileById);
+  const boardsByAudience = new Map<string, DigestAudienceBoards>();
+  if (scoreboardReady) {
+    const knownUsers = new Set([...profileById.keys(), ...challenges.map((person) => person.userId), ...(practicePeople ?? []).map((person) => person.userId)]);
+    for (const audience of audienceIds) {
+      const allowed = digestUsersInAudience(audience, knownUsers, memberAcademyByUser, ownerAcademyByUser);
+      boardsByAudience.set(audience, {
+        scoreboard: rankDigestScoreboard(challenges.filter((person) => allowed.has(person.userId))),
+        practiceScoreboard: practicePeople
+          ? rankDigestPracticeScoreboard(practicePeople.filter((person) => allowed.has(person.userId)), yesterday)
+          : null,
+      });
+    }
+  }
   return {
     vhs,
     situations,
-    challenges,
-    practiceScoreboard,
+    boardsByAudience,
+    memberAcademyByUser,
+    ownerAcademyByUser,
+    scoreboardReady,
     missing: tape.missing || b1.missing || Boolean(profiles.error),
+  };
+}
+
+function boardsFor(shared: DigestShared, userId?: string): DigestAudienceBoards {
+  const audience = userId
+    ? digestAudienceId(userId, shared.memberAcademyByUser, shared.ownerAcademyByUser)
+    : DIGEST_INDIVIDUAL_AUDIENCE;
+  return shared.boardsByAudience.get(audience) ?? {
+    scoreboard: { B1: [], B2: [], C1: [] },
+    practiceScoreboard: shared.scoreboardReady ? { B1: [], B2: [], C1: [] } : null,
   };
 }
 
@@ -182,33 +249,30 @@ function utcWindowForMadridDay(day: string): { start: string; end: string } {
 }
 
 /** Query errors omit the practice section. They must not stop the digest. */
-async function loadPracticeScoreboard(
+async function loadPracticePeople(
   admin: SupabaseClient,
   yesterday: string,
   profileById: Map<string, { display_name?: unknown; handle?: unknown; scoreboard_alias?: unknown }>,
-): Promise<DigestPracticeScoreboard | null> {
+): Promise<DigestPracticePerson[] | null> {
   try {
     const window = utcWindowForMadridDay(yesterday);
     const attemptsByUser = new Map<string, ScoreAttempt[]>();
-    const pageSize = 1000;
-    for (let from = 0; from < 20000; from += pageSize) {
-      let page = await admin
+    let loaded = 0;
+    for (let from = 0; from < PRACTICE_HARD_CAP; from += PRACTICE_PAGE_SIZE) {
+      const page = await admin
         .from('test_results')
-        .select('user_id, mode, score, total, created_at, level')
+        .select('id, user_id, mode, score, total, created_at, level')
         .in('mode', ['reading', 'listening', 'grammar'])
         .gte('created_at', window.start)
         .lt('created_at', window.end)
-        .range(from, from + pageSize - 1);
+        .order('id', { ascending: true })
+        .range(from, from + PRACTICE_PAGE_SIZE - 1);
       if (page.error) {
-        page = await admin
-          .from('test_results')
-          .select('user_id, score, total, created_at, level')
-          .gte('created_at', window.start)
-          .lt('created_at', window.end)
-          .range(from, from + pageSize - 1);
+        console.error('daily digest practice scoreboard omitted', page.error.message || 'query_failed');
+        return null;
       }
-      if (page.error) return null;
       const rows = page.data ?? [];
+      loaded += rows.length;
       for (const row of rows) {
         const record = row as {
           user_id?: unknown;
@@ -233,9 +297,17 @@ async function loadPracticeScoreboard(
         });
         attemptsByUser.set(userId, list);
       }
-      if (rows.length < pageSize) break;
+      if (rows.length < PRACTICE_PAGE_SIZE) break;
+      if (loaded >= PRACTICE_HARD_CAP) {
+        console.error('daily digest practice scoreboard omitted: result cap', PRACTICE_HARD_CAP);
+        return null;
+      }
     }
-    const people: DigestPracticePerson[] = [...attemptsByUser.entries()].map(([userId, attempts]) => {
+    if (loaded >= PRACTICE_HARD_CAP) {
+      console.error('daily digest practice scoreboard omitted: result cap', PRACTICE_HARD_CAP);
+      return null;
+    }
+    return [...attemptsByUser.entries()].map(([userId, attempts]) => {
       const profile = profileById.get(userId);
       return {
         userId,
@@ -248,7 +320,6 @@ async function loadPracticeScoreboard(
         attempts,
       };
     });
-    return rankDigestPracticeScoreboard(people, yesterday);
   } catch (error) {
     console.error('daily digest practice scoreboard omitted', error instanceof Error ? error.message : 'query_failed');
     return null;
@@ -335,9 +406,11 @@ function renderFor(input: {
   person?: DigestRecipient;
   genericPacks: boolean;
   blocks?: DigestBlocks;
-  shared: { vhs: DigestVhs | null; situations: DigestSituation[]; challenges: DigestChallengePerson[]; practiceScoreboard: DigestPracticeScoreboard | null };
+  shared: DigestShared;
 }): { subject: string; html: string; text: string } {
   const packs = input.genericPacks || !input.person ? null : packSummaries(input.person.packs);
+  const boards = boardsFor(input.shared, input.person?.userId);
+  const blocks = input.blocks ?? input.person?.blocks ?? DIGEST_BLOCKS_ON;
   const payload: DailyDigestInput = {
     baseUrl: input.baseUrl,
     day: input.day,
@@ -346,9 +419,9 @@ function renderFor(input: {
     genericPacks: input.genericPacks || !packs?.length,
     vhs: input.shared.vhs,
     situations: input.shared.situations,
-    scoreboard: rankDigestScoreboard(input.shared.challenges),
-    practiceScoreboard: input.shared.practiceScoreboard,
-    blocks: input.blocks ?? input.person?.blocks ?? DIGEST_BLOCKS_ON,
+    scoreboard: boards.scoreboard,
+    practiceScoreboard: boards.practiceScoreboard,
+    blocks: input.shared.scoreboardReady ? blocks : { ...blocks, scoreboard: false },
   };
   return dailyDigestMessage(payload);
 }
@@ -449,7 +522,7 @@ async function sendOne(input: {
   admin: SupabaseClient;
   person: DigestRecipient;
   day: string;
-  shared: { vhs: DigestVhs | null; situations: DigestSituation[]; challenges: DigestChallengePerson[]; practiceScoreboard: DigestPracticeScoreboard | null };
+  shared: DigestShared;
   genericPacks: boolean;
   recordSend: boolean;
 }): Promise<boolean> {
