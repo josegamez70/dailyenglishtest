@@ -19,7 +19,11 @@ test('signed-out landing hero matches the Open Graph brand composition', () => {
   assert.equal(landing.includes('Your English at your own pace'), false);
   assert.match(landing, /B1 · B2 · C1/);
   assert.match(landing, /It is not an official exam board, and it does not guarantee a higher score/);
-  assert.match(landing, /<SignInBox submitLabel="Send link" \/>/);
+  assert.match(landing, /locale="es"/);
+  assert.match(landing, /Te enviamos un enlace para entrar\. Sin contraseña\./);
+  assert.match(landing, /submitLabel="Enviar enlace"/);
+  assert.match(landing, /placeholder="tu correo"/);
+  assert.equal(landing.includes('submitLabel="Send link"'), false);
   assert.match(landing, /href="\/videoclub"/);
   assert.match(landing, /href="\/academy-sign-in"/);
   assert.equal(landing.includes('ping-y-pong'), false);

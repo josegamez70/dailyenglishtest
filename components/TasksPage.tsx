@@ -573,8 +573,10 @@ export function TasksPage({
           </p>
           <div className="mt-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-base font-semibold">Email reminder</p>
-              <p className="text-sm text-slate-700 dark:text-slate-200">A message when a new pack is ready. The email can turn this off.</p>
+              <p className="text-base font-semibold">Daily email</p>
+              <p className="text-sm text-slate-700 dark:text-slate-200">
+                Sends “Your English for today” at 08:00 Madrid. Off pauses that whole email. Choose Task packs and the other parts in <a className="underline" href="/profile?daily-email=1#daily-email">Profile</a>.
+              </p>
             </div>
             <button
               type="button"

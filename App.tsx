@@ -610,7 +610,13 @@ const App: React.FC = () => {
     setPilotExpired(false);
     setSignInOpen(false);
     setSignInPrompt(false);
-    setLoadingNote('Writing the story...');
+    setLoadingNote(
+      contentFormat === 'dialogue'
+        ? 'Preparing your dialogue…'
+        : practiceType === 'listening'
+          ? 'Preparing your listening…'
+          : 'Preparing your text…',
+    );
     setLoadingStartedAt(Date.now());
     setLoadingEstimate(12);
     lessonBankIdRef.current = null;
@@ -715,10 +721,12 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (!welcomeStartRef.current) return;
-    if (practiceType !== 'reading' || config.level !== 'beginner' || config.topic !== 'daily life') return;
+    if (!account.ready || !account.signedIn) return;
+    const wantedLevel = cefrToLessonLevel(account.defaultLevel || config.level);
+    if (practiceType !== 'reading' || contentFormat !== 'text' || config.topic !== 'daily life' || config.level !== wantedLevel) return;
     welcomeStartRef.current = false;
     void handleGenerate();
-  }, [practiceType, config.level, config.topic, config.wordCount, config.questionCount]);
+  }, [practiceType, contentFormat, config.level, config.topic, config.wordCount, config.questionCount, account.ready, account.signedIn, account.defaultLevel]);
 
   const handleAnswerSelect = (answer: string) => {
     if (userAnswers[currentQuestionIndex]) return;
@@ -1500,7 +1508,7 @@ const App: React.FC = () => {
     }`;
 
   const configScreen = (
-    <div className="w-full max-w-2xl mx-auto">
+    <div className="config-setup w-full max-w-2xl mx-auto">
       {account.signedIn && <h1 className="sr-only">Practice English</h1>}
       <div className="mascot-header mb-4">
         <ConfigMascot id={configMascotId(practiceType, contentFormat)} size="sm" />
@@ -2452,7 +2460,13 @@ const App: React.FC = () => {
               setPracticeType('reading');
               setContentFormat('text');
               setCustomTopicText('');
-              setConfig((current) => ({ ...current, level: 'beginner', topic: WILDCARD_TOPIC, wordCount: 60, questionCount: 5 }));
+              setConfig((current) => ({
+                ...current,
+                level: cefrToLessonLevel(account.defaultLevel || current.level),
+                topic: 'daily life',
+                wordCount: 60,
+                questionCount: 5,
+              }));
             }}
             onSkip={() => {
               rememberWelcome(account.userId);

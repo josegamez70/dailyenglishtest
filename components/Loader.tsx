@@ -22,9 +22,9 @@ function progressPercent(elapsedSeconds: number, estimateSeconds: number): numbe
 function phaseMessage(elapsedSeconds: number, estimateSeconds: number, note?: string | null): string {
   if (note) return note;
   const ratio = elapsedSeconds / Math.max(estimateSeconds, 1);
-  if (ratio < 0.35) return 'Writing your story...';
-  if (ratio < 0.75) return 'Writing the questions...';
-  return 'Almost ready...';
+  if (ratio < 0.35) return 'Preparing your text…';
+  if (ratio < 0.75) return 'Writing the questions…';
+  return 'Almost ready…';
 }
 
 const Loader: React.FC<LoaderProps> = ({ startedAt, estimateSeconds, note, onCancel, practiceType = null, format = null }) => {

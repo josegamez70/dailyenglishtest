@@ -105,18 +105,21 @@ const Configurator: React.FC<ConfiguratorProps> = ({ config, setConfig, onGenera
           </p>
         </div>
       )}
-      <button
-        type="button"
-        onClick={onGenerate}
-        disabled={isLoading}
-        aria-busy={isLoading}
-        className={retro
-          ? 'choice-pill retro-generate inline-flex w-full items-center justify-center bg-blue-700 py-3 px-4 text-lg font-bold text-white'
-          : 'choice-pill w-full bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-white font-bold py-3 px-4 rounded-lg text-lg'}
-      >
-        {retro && !isLoading && <span className="retro-play" aria-hidden="true" />}
-        {isLoading ? 'Generating...' : retro ? 'Generate Exercise' : 'Start Learning'}
-      </button>
+      <div className="config-start-spacer" aria-hidden="true" />
+      <div className="config-start-bar">
+        <button
+          type="button"
+          onClick={onGenerate}
+          disabled={isLoading}
+          aria-busy={isLoading}
+          className={retro
+            ? 'choice-pill retro-generate inline-flex w-full items-center justify-center bg-blue-700 py-3 px-4 text-lg font-bold text-white'
+            : 'choice-pill w-full bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-white font-bold py-3 px-4 rounded-lg text-lg'}
+        >
+          {retro && !isLoading && <span className="retro-play" aria-hidden="true" />}
+          {isLoading ? 'Preparing…' : retro ? 'Generate Exercise' : 'Start Learning'}
+        </button>
+      </div>
     </div>
   );
 };
