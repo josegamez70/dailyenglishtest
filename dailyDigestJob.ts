@@ -338,12 +338,15 @@ async function loadPeople(
     admin.from('task_packs').select('id, user_id, period_key, pack_slot, status, frequency'),
     admin.from('task_pack_exercises').select('pack_id, reading, listening, grammar'),
     admin.from('daily_digest_sends').select('user_id').eq('madrid_day', day),
-    admin.from('profiles').select('id, daily_digest_opt_out, daily_digest_tasks, daily_digest_vhs, daily_digest_situations, daily_digest_scoreboard'),
+    admin.from('profiles').select('id, daily_digest_opt_out, daily_digest_tasks, daily_digest_vhs, daily_digest_situations, daily_digest_scoreboard, ui_locale'),
   ]);
   // Block columns are optional. A missing block column must not stop the digest.
-  const profilesAfterBlocks = profilesWithOptOut.error
-    ? await admin.from('profiles').select('id, daily_digest_opt_out')
+  const profilesAfterLocale = profilesWithOptOut.error
+    ? await admin.from('profiles').select('id, daily_digest_opt_out, daily_digest_tasks, daily_digest_vhs, daily_digest_situations, daily_digest_scoreboard')
     : profilesWithOptOut;
+  const profilesAfterBlocks = profilesAfterLocale.error
+    ? await admin.from('profiles').select('id, daily_digest_opt_out')
+    : profilesAfterLocale;
   const optOutMissing = digestSchemaMissing(profilesAfterBlocks.error);
   const sendsMissing = digestSchemaMissing(sends.error);
   const profiles = optOutMissing && options.allowMissingSchema
@@ -354,6 +357,10 @@ async function loadPeople(
   const sent = new Set((sends.error ? [] : sends.data ?? []).map((row) => String((row as { user_id?: unknown }).user_id)));
   const settingsByUser = new Map((settings.data ?? []).map((row) => [String((row as { user_id?: unknown }).user_id), row as Record<string, unknown>]));
   const optOut = new Map((profiles.data ?? []).map((row) => [String((row as { id?: unknown }).id), (row as { daily_digest_opt_out?: unknown }).daily_digest_opt_out === true]));
+  const localeByUser = new Map((profiles.data ?? []).map((row) => {
+    const value = (row as { ui_locale?: unknown }).ui_locale;
+    return [String((row as { id?: unknown }).id), value === 'it' || value === 'es' ? value : null] as const;
+  }));
   const blocksByUser = new Map((profiles.data ?? []).map((row) => [String((row as { id?: unknown }).id), digestBlocksFromRow(row as {
     daily_digest_tasks?: unknown;
     daily_digest_vhs?: unknown;
@@ -394,6 +401,7 @@ async function loadPeople(
       packsPerDay: parsed ? issuedPackCount(parsed) : 1,
       packs: packsByUser.get(user.id) ?? [],
       blocks: blocksByUser.get(user.id) ?? { ...DIGEST_BLOCKS_ON },
+      uiLocale: localeByUser.get(user.id) ?? null,
     };
   });
   return { people, missing: Boolean((sends.error && !options.allowMissingSchema) || (sendsMissing && !options.allowMissingSchema)) };
@@ -422,6 +430,7 @@ function renderFor(input: {
     scoreboard: boards.scoreboard,
     practiceScoreboard: boards.practiceScoreboard,
     blocks: input.shared.scoreboardReady ? blocks : { ...blocks, scoreboard: false },
+    uiLocale: input.person?.uiLocale === 'it' ? 'it' : null,
   };
   return dailyDigestMessage(payload);
 }

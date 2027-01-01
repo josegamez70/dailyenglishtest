@@ -30,11 +30,12 @@ function upsertLink(rel: string, extra: Record<string, string>, href: string) {
 }
 
 function setHreflang(page: LocalizedPage) {
-  const esHref = `${SITE_ORIGIN}${spanishPathFor(page)}`;
+  const originalHref = `${SITE_ORIGIN}${spanishPathFor(page)}`;
   const itHref = `${SITE_ORIGIN}${italianPathForPage(page)}`;
-  upsertLink('alternate', { hreflang: 'es' }, esHref);
+  const originalLang = page === 'legal' || page === 'privacy' || page === 'terms' ? 'en' : 'es';
+  upsertLink('alternate', { hreflang: originalLang }, originalHref);
   upsertLink('alternate', { hreflang: 'it' }, itHref);
-  upsertLink('alternate', { hreflang: 'x-default' }, esHref);
+  upsertLink('alternate', { hreflang: 'x-default' }, originalHref);
 }
 
 /** Italian pages get title, description, og:locale and hreflang. Spanish localized pages get hreflang only. */
@@ -42,6 +43,7 @@ export function applyLocaleHead(locale: UiLocale, pathname: string) {
   const page = localizedPageFromPath(pathname);
   if (!page) return;
   setHreflang(page);
+  if (locale !== 'it' && page !== 'legal' && page !== 'privacy' && page !== 'terms') return;
   if (locale !== 'it') return;
   const meta = PAGE_META.it[page];
   document.documentElement.lang = 'it';

@@ -277,8 +277,6 @@ export function VideoclubGuestLanding({ locale = 'it' }: { locale?: UiLocale }) 
         {copy.videoclub.extra}
       </p>
 
-      <GuestHowItWorks title={copy.videoclub.howTitle}>{copy.videoclub.how}</GuestHowItWorks>
-
       <div className="mt-8">
         <SignInBox
           locale={locale}

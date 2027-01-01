@@ -119,7 +119,7 @@ function isKnownPath(path: string): boolean {
   const clean = path.replace(/\/+$/, '') || '/';
   if (isItalianPath(clean)) {
     const app = stripLocalePrefix(clean);
-    return app === '/' || app === '/daily-challenge' || app === '/situations' || app === '/videoclub' || isTaskPacksPath(clean);
+    return app === '/' || app === '/daily-challenge' || app === '/situations' || app === '/videoclub' || app === '/legal' || app === '/privacy' || app === '/terms' || isTaskPacksPath(clean);
   }
   if (clean === '/' || clean.startsWith('/s/')) return true;
   return [
@@ -2238,7 +2238,7 @@ const App: React.FC = () => {
 
   const legalPage = legalPageFromPath(window.location.pathname);
   if (!isKnownPath(path) && !(import.meta.env.DEV && path.includes('-preview'))) return <NotFound />;
-  if (legalPage) return <Suspense fallback={<PageFallback />}><LegalDocument page={legalPage} /></Suspense>;
+  if (legalPage) return <Suspense fallback={<PageFallback />}><LegalDocument page={legalPage} locale={isItalianPath(path) ? 'it' : 'en'} /></Suspense>;
   if (learnerHelpPageFromPath(window.location.pathname)) return <Suspense fallback={<PageFallback />}><HelpPage audience="learner" /></Suspense>;
   if (helpPageFromPath(window.location.pathname)) return <Suspense fallback={<PageFallback />}><HelpPage /></Suspense>;
   if (import.meta.env.DEV && path.startsWith('/vocabulary-preview')) {

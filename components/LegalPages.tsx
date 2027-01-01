@@ -1,19 +1,25 @@
 import React from 'react';
 import { firstContactCopy } from '../firstContactCopy';
 import { customTopicLimitSentence } from '../freeLessons';
-import type { UiLocale } from '../locale';
+import { legalHref, stripLocalePrefix, type UiLocale } from '../locale';
 import { BackButton } from './BackButton';
+import { ItalianLegalDocument } from './ItalianLegalPages';
 
 export type LegalPageId = 'legal' | 'privacy' | 'terms';
 
 const UPDATED = '7 November 2026';
 
 export function legalPageFromPath(pathname: string): LegalPageId | null {
-  const path = pathname.replace(/\/+$/, '') || '/';
+  const path = stripLocalePrefix(pathname);
   if (path === '/legal') return 'legal';
   if (path === '/privacy') return 'privacy';
   if (path === '/terms') return 'terms';
   return null;
+}
+
+export function legalLocaleFromPath(pathname: string): UiLocale | 'en' {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  return clean === '/it/legal' || clean === '/it/privacy' || clean === '/it/terms' ? 'it' : 'en';
 }
 
 export function SiteFooter({ locale = 'en' }: { locale?: 'en' | UiLocale }) {
@@ -25,11 +31,11 @@ export function SiteFooter({ locale = 'en' }: { locale?: 'en' | UiLocale }) {
         <span aria-hidden="true">·</span>
         <a href="/help" className="inline-flex min-h-11 items-center underline">{localized ? localized.academies : 'For academies'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/legal" className="inline-flex min-h-11 items-center underline">{localized ? localized.legal : 'Legal Notice'}</a>
+        <a href={legalHref('legal', locale)} className="inline-flex min-h-11 items-center underline">{localized ? localized.legal : 'Legal Notice'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/privacy" className="inline-flex min-h-11 items-center underline">{localized ? localized.privacy : 'Privacy'}</a>
+        <a href={legalHref('privacy', locale)} className="inline-flex min-h-11 items-center underline">{localized ? localized.privacy : 'Privacy'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/terms" className="inline-flex min-h-11 items-center underline">{localized ? localized.terms : 'Terms'}</a>
+        <a href={legalHref('terms', locale)} className="inline-flex min-h-11 items-center underline">{localized ? localized.terms : 'Terms'}</a>
       </nav>
       <p className="mt-2">© 2026 Daily English Test</p>
     </footer>
@@ -118,7 +124,7 @@ function LegalNotice() {
 
 function PrivacyPolicy() {
   return (
-    <PageShell title="Privacy Policy" updated="5 December 2026">
+    <PageShell title="Privacy Policy" updated="1 January 2027">
       <p>
         This page explains what personal data Daily English Test uses, why, and what you can ask us to do. It is written in simple English.
       </p>
@@ -138,6 +144,7 @@ function PrivacyPolicy() {
           <li>The lesson settings and text you send so we can create a lesson (level, topic, length, and the story text when we write the quiz).</li>
           <li>Words you tap, which are sent to a dictionary service to show a meaning.</li>
           <li>Where you came from on your first visit, saved once on your account when you sign up.</li>
+          <li>Your interface language preference (Spanish or Italian), so we can show pages and emails in that language.</li>
         </ul>
         <p>
           We do not ask you to type a card number or a VAT number on this site. If you start checkout later, Stripe asks for payment details on Stripe’s own page. We store a Stripe customer id and the subscription status. We do not store the card number.
@@ -268,7 +275,8 @@ function TermsOfUse() {
   );
 }
 
-export function LegalDocument({ page }: { page: LegalPageId }) {
+export function LegalDocument({ page, locale = 'en' }: { page: LegalPageId; locale?: UiLocale | 'en' }) {
+  if (locale === 'it') return <ItalianLegalDocument page={page} />;
   if (page === 'privacy') return <PrivacyPolicy />;
   if (page === 'terms') return <TermsOfUse />;
   return <LegalNotice />;

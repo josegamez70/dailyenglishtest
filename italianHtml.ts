@@ -20,13 +20,17 @@ function replaceTag(html: string, pattern: RegExp, replacement: string): string 
   return pattern.test(html) ? html.replace(pattern, replacement) : html;
 }
 
+function originalHreflang(page: LocalizedPage): 'en' | 'es' {
+  return page === 'legal' || page === 'privacy' || page === 'terms' ? 'en' : 'es';
+}
+
 function hreflangTags(page: LocalizedPage): string {
-  const esHref = `${SITE_ORIGIN}${spanishPathFor(page)}`;
+  const originalHref = `${SITE_ORIGIN}${spanishPathFor(page)}`;
   const itHref = `${SITE_ORIGIN}${italianPathForPage(page)}`;
   return [
-    `<link rel="alternate" hreflang="es" href="${esHref}" />`,
+    `<link rel="alternate" hreflang="${originalHreflang(page)}" href="${originalHref}" />`,
     `<link rel="alternate" hreflang="it" href="${itHref}" />`,
-    `<link rel="alternate" hreflang="x-default" href="${esHref}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${originalHref}" />`,
   ].join('\n    ');
 }
 

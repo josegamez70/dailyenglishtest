@@ -139,6 +139,8 @@ export type DailyDigestInput = {
   /** Null omits the practice section after a query error. Empty levels still render. */
   practiceScoreboard?: DigestPracticeScoreboard | null;
   blocks?: DigestBlocks;
+  /** `it` localizes chrome only. Null, missing, or `es` keeps today's English email byte-for-byte. */
+  uiLocale?: 'es' | 'it' | null;
 };
 
 export type DigestRecipient = {
@@ -153,6 +155,7 @@ export type DigestRecipient = {
   packsPerDay: number;
   packs: { slot: number; status: string; reading?: unknown; listening?: unknown; grammar?: unknown }[];
   blocks: DigestBlocks;
+  uiLocale?: 'es' | 'it' | null;
 };
 
 export type DigestPhase = 'before' | 'ready' | 'retry' | 'force' | 'after';
@@ -180,11 +183,11 @@ export function digestPhase(now = new Date()): DigestPhase {
   return 'after';
 }
 
-export function digestDateLabel(day: string): string {
+export function digestDateLabel(day: string, locale: 'en' | 'it' = 'en'): string {
   const [year, month, date] = day.split('-').map((part) => Number(part));
   if (!year || !month || !date) return day;
   const stamp = new Date(Date.UTC(year, month - 1, date, 12));
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(locale === 'it' ? 'it-IT' : 'en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -193,8 +196,8 @@ export function digestDateLabel(day: string): string {
 }
 
 /** Mockup line: genre, level, scene, and quiz count. */
-export function vhsDigestBlurb(vhs: DigestVhs | null): string {
-  if (!vhs) return 'Open the club to watch today\'s tape.';
+export function vhsDigestBlurb(vhs: DigestVhs | null, locale: 'en' | 'it' = 'en'): string {
+  if (!vhs) return locale === 'it' ? 'Apri il club per guardare la cassetta di oggi.' : 'Open the club to watch today\'s tape.';
   const raw = (vhs.scene || vhs.imageAlt || 'today\'s scene').replace(/\.$/, '').trim();
   const scene = /^a scene\b/i.test(raw)
     ? raw.replace(/^a scene/i, 'A scene')
@@ -203,6 +206,10 @@ export function vhsDigestBlurb(vhs: DigestVhs | null): string {
       : `A scene in ${raw}`;
   const quiz = vhs.quizCount > 0 ? vhs.quizCount : 4;
   const questions = quiz === 1 ? '1 quiz question' : `${quiz} quiz questions`;
+  if (locale === 'it') {
+    const italianQuestions = quiz === 1 ? '1 domanda del quiz' : `${quiz} domande del quiz`;
+    return `${vhs.genre} · ${vhs.level}. ${scene}, poi ${italianQuestions}. Vuoi un altro livello? Sfoglia gli scaffali del club e filtra per B1, B2 o C1.`;
+  }
   return `${vhs.genre} · ${vhs.level}. ${scene}, followed by ${questions}. Want another level? Browse the club shelves and filter by B1, B2 or C1.`;
 }
 
@@ -475,22 +482,107 @@ export function sampleDailyDigest(baseUrl = DEFAULT_ASSET_BASE): DailyDigestInpu
   };
 }
 
-function digestPreheader(blocks: DigestBlocks): string {
+function digestPreheader(blocks: DigestBlocks, locale?: 'es' | 'it' | null): string {
+  const chrome = digestChrome(locale);
   const parts: string[] = [];
   if (blocks.tasks) parts.push('Task packs');
   if (blocks.vhs) parts.push('VHS Video Club');
-  if (blocks.situations) parts.push('today\'s Real Life situation');
-  if (blocks.scoreboard) parts.push('yesterday\'s scoreboard for B1, B2 and C1');
-  if (!parts.length) return 'Your English for today.';
+  if (blocks.situations) parts.push(chrome.preheaderSituation);
+  if (blocks.scoreboard) parts.push(chrome.preheaderBoard);
+  if (!parts.length) return chrome.preheaderEmpty;
   if (parts.length === 1) return `${parts[0]}.`;
-  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`;
+  return `${parts.slice(0, -1).join(', ')} ${chrome.and} ${parts[parts.length - 1]}.`;
+}
+
+function digestChrome(locale: 'es' | 'it' | null | undefined) {
+  if (locale !== 'it') {
+    return {
+      lang: 'en',
+      subject: 'Your English for today',
+      hero: 'Your English for today',
+      packsHeading: 'Your Task packs',
+      packsReady: 'Your packs for today are ready. Each pack has one reading, one listening and one grammar exercise.',
+      packsGeneric: 'Open Task packs to see today\'s reading, listening, and grammar.',
+      openPacks: 'Open Task packs',
+      packsHint: 'You can change your level, number of packs or topics on the',
+      tasksPage: 'Tasks page',
+      vhsLead: 'VHS Video Club is a retro collection of English scenes. Watch or listen to the scene, then practise with a quiz, grammar and vocabulary.',
+      todayExercise: 'Today\'s exercise',
+      todayTape: 'Today\'s tape',
+      openVhs: 'Open VHS Video Club',
+      situationsLead: 'Practise everyday English conversations: listen, choose your replies and complete a mission. Choose your level once you are on the page.',
+      todaySituations: 'Today\'s situations',
+      todayConversations: 'Today\'s conversations',
+      situationsNote: 'Each level has its own conversation today. Sign in to play today\'s situation.',
+      openSituations: 'Open Real Life Situations',
+      challengeBoard: 'Yesterday\'s Daily Challenge scoreboard',
+      challengeRank: 'Top 3 per level · ranked by percent, then by shorter time.',
+      liveBoard: 'See the live scoreboard',
+      appear: 'Want to appear here tomorrow?',
+      playChallenge: 'Play today\'s Daily Challenge',
+      practiceBoard: 'Yesterday\'s practice scoreboard',
+      practiceRank: 'Top 3 per level · most exercises, then higher percent.',
+      practiceSee: 'See yesterday\'s practice scoreboard',
+      practiceNote: 'This is practice. It is not a certificate and it does not promise a higher exam score.',
+      receive: 'You receive this daily email because you have a Daily English Test account.',
+      unsubscribe: 'Unsubscribe from the daily email',
+      choose: 'Choose what you receive',
+      managePacks: 'Manage Task packs',
+      emailSettings: 'Email settings',
+      openTape: 'Open today\'s tape.',
+      preheaderSituation: 'today\'s Real Life situation',
+      preheaderBoard: 'yesterday\'s scoreboard for B1, B2 and C1',
+      preheaderEmpty: 'Your English for today.',
+      and: 'and',
+    };
+  }
+  return {
+    lang: 'it',
+    subject: 'Il tuo inglese di oggi',
+    hero: 'Il tuo inglese di oggi',
+    packsHeading: 'I tuoi Task packs',
+    packsReady: 'I tuoi pack di oggi sono pronti. Ogni pack ha un esercizio di reading, uno di listening e uno di grammar.',
+    packsGeneric: 'Apri i Task packs per vedere reading, listening e grammar di oggi.',
+    openPacks: 'Apri i Task packs',
+    packsHint: 'Puoi cambiare livello, numero di pack o argomenti nella',
+    tasksPage: 'pagina Tasks',
+    vhsLead: 'VHS Video Club è una raccolta rétro di scene in inglese. Guarda o ascolta la scena, poi fai pratica con un quiz, la grammar e il vocabolario.',
+    todayExercise: 'Esercizio di oggi',
+    todayTape: 'Cassetta di oggi',
+    openVhs: 'Apri VHS Video Club',
+    situationsLead: 'Fai pratica con conversazioni di tutti i giorni in inglese: ascolta, scegli le risposte e completa una missione. Scegli il livello quando sei sulla pagina.',
+    todaySituations: 'Situazioni di oggi',
+    todayConversations: 'Conversazioni di oggi',
+    situationsNote: 'Ogni livello ha la sua conversazione di oggi. Entra per fare la situazione di oggi.',
+    openSituations: 'Apri Real Life Situations',
+    challengeBoard: 'Classifica della Daily Challenge di ieri',
+    challengeRank: 'I primi 3 per livello · in ordine di percentuale, poi di tempo più breve.',
+    liveBoard: 'Vedi la classifica live',
+    appear: 'Vuoi comparire qui domani?',
+    playChallenge: 'Fai la Daily Challenge di oggi',
+    practiceBoard: 'Classifica della pratica di ieri',
+    practiceRank: 'I primi 3 per livello · più esercizi, poi percentuale più alta.',
+    practiceSee: 'Vedi la classifica della pratica di ieri',
+    practiceNote: 'Questa è pratica. Non è un certificato e non promette un punteggio d\'esame più alto.',
+    receive: 'Ricevi questa email giornaliera perché hai un account Daily English Test.',
+    unsubscribe: 'Disiscriviti dall\'email giornaliera',
+    choose: 'Scegli cosa ricevere',
+    managePacks: 'Gestisci i Task packs',
+    emailSettings: 'Impostazioni email',
+    openTape: 'Open today\'s tape.',
+    preheaderSituation: 'la situazione di Real Life di oggi',
+    preheaderBoard: 'la classifica di ieri per B1, B2 e C1',
+    preheaderEmpty: 'Il tuo inglese di oggi.',
+    and: 'e',
+  };
 }
 
 export function dailyDigestMessage(input: DailyDigestInput): { subject: string; html: string; text: string } {
   const base = (input.baseUrl || DEFAULT_ASSET_BASE).replace(/\/+$/, '');
   const blocks = input.blocks ?? DIGEST_BLOCKS_ON;
-  const subject = 'Your English for today';
-  const dateLabel = digestDateLabel(input.day);
+  const chrome = digestChrome(input.uiLocale);
+  const subject = chrome.subject;
+  const dateLabel = digestDateLabel(input.day, chrome.lang === 'it' ? 'it' : 'en');
   const unsub = digestUnsubscribeUrl(base, input.unsubscribeToken);
   const packsUrl = digestUrl(base, '/task-packs', 'task_packs');
   const tasksUrl = digestUrl(base, '/tasks', 'tasks_settings');
@@ -512,13 +604,13 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
     ? []
     : input.packs.map((pack) => `Pack ${pack.slot} · Reading: ${pack.reading} · Listening: ${pack.listening} · Grammar: ${pack.grammar}`);
   const packIntro = input.genericPacks || !packLines.length
-    ? 'Open Task packs to see today\'s reading, listening, and grammar.'
-    : 'Your packs for today are ready. Each pack has one reading, one listening and one grammar exercise.';
+    ? chrome.packsGeneric
+    : chrome.packsReady;
   const tasksHtml = blocks.tasks ? `
   <tr><td class="px" style="padding:22px 24px 6px 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       <td width="36" valign="middle"><img src="${escapeHtml(base)}/email/icons/task_packs.png" width="28" height="28" alt="" style="display:block;border:0;"></td>
-      <td valign="middle" style="font-family:${FONT};font-size:21px;font-weight:800;color:#0f172a;">Your Task packs</td>
+      <td valign="middle" style="font-family:${FONT};font-size:21px;font-weight:800;color:#0f172a;">${escapeHtml(chrome.packsHeading)}</td>
     </tr></table>
     <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">${escapeHtml(packIntro)}</p>
   </td></tr>
@@ -529,8 +621,8 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
       </td></tr>
     </table>
   </td></tr>` : ''}
-  <tr><td class="px" style="padding:12px 24px 4px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(packsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Open Task packs</a></td></tr></table></td></tr>
-  <tr><td class="px" style="padding:8px 24px 4px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#64748b;">You can change your level, number of packs or topics on the <a href="${escapeHtml(tasksUrl)}" style="color:#1d4ed8;">Tasks page</a>.</td></tr>` : '';
+  <tr><td class="px" style="padding:12px 24px 4px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(packsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(chrome.openPacks)}</a></td></tr></table></td></tr>
+  <tr><td class="px" style="padding:8px 24px 4px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#64748b;">${escapeHtml(chrome.packsHint)} <a href="${escapeHtml(tasksUrl)}" style="color:#1d4ed8;">${escapeHtml(chrome.tasksPage)}</a>.</td></tr>` : '';
   const vhsHtml = blocks.vhs ? `
   <tr><td class="px" style="padding:22px 24px 0 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
@@ -539,15 +631,15 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
       </td></tr>
       <tr><td style="padding:16px 16px 18px 16px;">
         <h2 style="margin:0 0 6px 0;font-family:${FONT};font-size:21px;line-height:1.3;font-weight:800;color:#0f172a;">VHS Video Club</h2>
-        <p style="margin:0 0 12px 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">VHS Video Club is a retro collection of English scenes. Watch or listen to the scene, then practise with a quiz, grammar and vocabulary.</p>
+        <p style="margin:0 0 12px 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">${escapeHtml(chrome.vhsLead)}</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eff6ff;border-radius:8px;margin:0 0 14px 0;">
           <tr><td style="padding:10px 12px;">
-            <p style="margin:0 0 2px 0;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#1d4ed8;">Today's exercise</p>
-            <p style="margin:0;font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:#0f172a;">${escapeHtml(vhs ? `${vhs.title} (${vhs.year})` : 'Today\'s tape')}</p>
-            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">${escapeHtml(vhsDigestBlurb(vhs))}</p>
+            <p style="margin:0 0 2px 0;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#1d4ed8;">${escapeHtml(chrome.todayExercise)}</p>
+            <p style="margin:0;font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:#0f172a;">${escapeHtml(vhs ? `${vhs.title} (${vhs.year})` : chrome.todayTape)}</p>
+            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">${escapeHtml(vhsDigestBlurb(vhs, chrome.lang === 'it' ? 'it' : 'en'))}</p>
           </td></tr>
         </table>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(vhsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Open VHS Video Club</a></td></tr></table>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(vhsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(chrome.openVhs)}</a></td></tr></table>
       </td></tr>
     </table>
   </td></tr>` : '';
@@ -559,15 +651,15 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
       </td></tr>
       <tr><td style="padding:16px 16px 18px 16px;">
         <h2 style="margin:0 0 6px 0;font-family:${FONT};font-size:21px;line-height:1.3;font-weight:800;color:#0f172a;">Real Life Situations</h2>
-        <p style="margin:0 0 12px 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">Practise everyday English conversations: listen, choose your replies and complete a mission. Choose your level once you are on the page.</p>
+        <p style="margin:0 0 12px 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">${escapeHtml(chrome.situationsLead)}</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eff6ff;border-radius:8px;margin:0 0 14px 0;">
           <tr><td style="padding:10px 12px;">
-            <p style="margin:0 0 2px 0;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#1d4ed8;">Today's situations</p>
-            <p style="margin:0;font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:#0f172a;">${escapeHtml(titles.join(' · ') || 'Today\'s conversations')}</p>
-            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">Each level has its own conversation today. Sign in to play today's situation.</p>
+            <p style="margin:0 0 2px 0;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#1d4ed8;">${escapeHtml(chrome.todaySituations)}</p>
+            <p style="margin:0;font-family:${FONT};font-size:17px;line-height:1.4;font-weight:700;color:#0f172a;">${escapeHtml(titles.join(' · ') || chrome.todayConversations)}</p>
+            <p style="margin:3px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:#475569;">${escapeHtml(chrome.situationsNote)}</p>
           </td></tr>
         </table>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(situationsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Open Real Life Situations</a></td></tr></table>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px;"><a href="${escapeHtml(situationsUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(chrome.openSituations)}</a></td></tr></table>
       </td></tr>
     </table>
   </td></tr>` : '';
@@ -575,30 +667,30 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
   <tr><td class="px" style="padding:22px 24px 6px 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       <td width="36" valign="middle"><img src="${escapeHtml(base)}/email/icons/scoreboard.png" width="28" height="28" alt="" style="display:block;border:0;"></td>
-      <td valign="middle" style="font-family:${FONT};font-size:21px;font-weight:800;color:#0f172a;">Yesterday's Daily Challenge scoreboard</td>
+      <td valign="middle" style="font-family:${FONT};font-size:21px;font-weight:800;color:#0f172a;">${escapeHtml(chrome.challengeBoard)}</td>
     </tr></table>
-    <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">Top 3 per level · ranked by percent, then by shorter time.</p>
+    <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">${escapeHtml(chrome.challengeRank)}</p>
   </td></tr>
   <tr><td style="padding:4px 20px 0 20px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       ${LEVELS.map((level) => levelCard(level, input.scoreboard[level])).join('')}
     </tr></table>
   </td></tr>
-  <tr><td class="px" style="padding:12px 24px 0 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;"><a href="${escapeHtml(boardUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">See the live scoreboard</a></td></tr></table></td></tr>
-  <tr><td class="px" style="padding:10px 24px ${input.practiceScoreboard ? '8' : '20'}px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#475569;">Want to appear here tomorrow? <a href="${escapeHtml(challengeUrl)}" style="color:#1d4ed8;">Play today's Daily Challenge</a>.</td></tr>
+  <tr><td class="px" style="padding:12px 24px 0 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;"><a href="${escapeHtml(boardUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(chrome.liveBoard)}</a></td></tr></table></td></tr>
+  <tr><td class="px" style="padding:10px 24px ${input.practiceScoreboard ? '8' : '20'}px 24px;font-family:${FONT};font-size:13px;line-height:1.5;color:#475569;">${escapeHtml(chrome.appear)} <a href="${escapeHtml(challengeUrl)}" style="color:#1d4ed8;">${escapeHtml(chrome.playChallenge)}</a>.</td></tr>
   ${input.practiceScoreboard ? `
   <tr><td class="px" style="padding:16px 24px 6px 24px;">
-    <p style="margin:0;font-family:${FONT};font-size:18px;font-weight:800;color:#0f172a;">Yesterday's practice scoreboard</p>
-    <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">Top 3 per level · most exercises, then higher percent.</p>
+    <p style="margin:0;font-family:${FONT};font-size:18px;font-weight:800;color:#0f172a;">${escapeHtml(chrome.practiceBoard)}</p>
+    <p style="margin:6px 0 0 0;font-family:${FONT};font-size:15px;line-height:1.5;color:#475569;">${escapeHtml(chrome.practiceRank)}</p>
   </td></tr>
   <tr><td style="padding:4px 20px 0 20px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-      ${LEVELS.map((level) => practiceLevelCard(level, input.practiceScoreboard?.[level] ?? [])).join('')}
+      ${LEVELS.map((level) => practiceLevelCard(level, input.practiceScoreboard?.[level] ?? [], chrome.lang === 'it' ? 'it' : 'en')).join('')}
     </tr></table>
   </td></tr>
-  <tr><td class="px" style="padding:12px 24px 20px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;"><a href="${escapeHtml(practiceUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">See yesterday's practice scoreboard</a></td></tr></table></td></tr>` : ''}` : '';
+  <tr><td class="px" style="padding:12px 24px 20px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0f172a" style="border-radius:8px;"><a href="${escapeHtml(practiceUrl)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(chrome.practiceSee)}</a></td></tr></table></td></tr>` : ''}` : '';
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${chrome.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -623,7 +715,7 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
 </style>
 </head>
 <body style="margin:0;padding:0;background:#f1f5f9;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(digestPreheader(blocks))}</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(digestPreheader(blocks, input.uiLocale))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5f9">
 <tr><td align="center" style="padding:16px 8px;">
 <table role="presentation" class="email-shell" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;">
@@ -632,61 +724,61 @@ export function dailyDigestMessage(input: DailyDigestInput): { subject: string; 
       <td class="hero-logo-cell" width="96" valign="middle"><img class="hero-logo" src="${escapeHtml(base)}/email/logo.png" width="88" height="88" alt="Daily English Test" style="display:block;border:0;border-radius:50%;max-width:100%;height:auto;"></td>
       <td class="hero-copy" valign="middle" style="padding-left:14px;">
         <p class="hero-title" style="margin:0;font-family:${FONT};font-size:22px;font-weight:800;color:#ffffff;line-height:1.2;">Daily English Test</p>
-        <p class="hero-sub" style="margin:4px 0 0 0;font-family:${FONT};font-size:13px;color:#dbeafe;white-space:nowrap;">Your English for today · ${escapeHtml(dateLabel)}</p>
+        <p class="hero-sub" style="margin:4px 0 0 0;font-family:${FONT};font-size:13px;color:#dbeafe;white-space:nowrap;">${escapeHtml(chrome.hero)} · ${escapeHtml(dateLabel)}</p>
       </td>
       <td class="hero-mascot-cell" width="120" align="right" valign="bottom"><img class="hero-mascot" src="${escapeHtml(base)}/email/cassie-saludo.png" width="110" alt="Cassie, the Daily English Test mascot, waving hi" style="display:block;border:0;max-width:100%;height:auto;"></td>
     </tr></table>
   </td></tr>${tasksHtml}${vhsHtml}${situationsHtml}${scoreboardHtml}
   <tr><td bgcolor="#f8fafc" class="px" style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;font-family:${FONT};font-size:13px;line-height:1.6;color:#475569;">
-    <p style="margin:0 0 6px 0;">This is practice. It is not a certificate and it does not promise a higher exam score.</p>
-    <p style="margin:0;">You receive this daily email because you have a Daily English Test account. <a href="${escapeHtml(unsub)}" style="color:#1d4ed8;">Unsubscribe from the daily email</a> · <a href="${escapeHtml(chooseUrl)}" style="color:#1d4ed8;">Choose what you receive</a> · <a href="${escapeHtml(settingsUrl)}" style="color:#1d4ed8;">Manage Task packs</a> · <a href="${escapeHtml(settingsUrl)}" style="color:#1d4ed8;">Email settings</a><br>Daily English Test · <a href="${escapeHtml(homeUrl)}" style="color:#1d4ed8;">dailyenglishtest.es</a></p>
+    <p style="margin:0 0 6px 0;">${escapeHtml(chrome.practiceNote)}</p>
+    <p style="margin:0;">${escapeHtml(chrome.receive)} <a href="${escapeHtml(unsub)}" style="color:#1d4ed8;">${escapeHtml(chrome.unsubscribe)}</a> · <a href="${escapeHtml(chooseUrl)}" style="color:#1d4ed8;">${escapeHtml(chrome.choose)}</a> · <a href="${escapeHtml(settingsUrl)}" style="color:#1d4ed8;">${escapeHtml(chrome.managePacks)}</a> · <a href="${escapeHtml(settingsUrl)}" style="color:#1d4ed8;">${escapeHtml(chrome.emailSettings)}</a><br>Daily English Test · <a href="${escapeHtml(homeUrl)}" style="color:#1d4ed8;">dailyenglishtest.es</a></p>
   </td></tr>
 </table>
 </td></tr></table>
 </body>
 </html>`;
-  const textParts = [`Your English for today · ${dateLabel}`, ''];
+  const textParts = [`${chrome.hero} · ${dateLabel}`, ''];
   if (blocks.tasks) {
-    textParts.push('Your Task packs', packIntro, ...packLines, `Open Task packs: ${packsUrl}`, '');
+    textParts.push(chrome.packsHeading, packIntro, ...packLines, `${chrome.openPacks}: ${packsUrl}`, '');
   }
   if (blocks.vhs) {
     textParts.push(
       'VHS Video Club',
-      vhs ? `${vhs.title} (${vhs.year}). ${vhsDigestBlurb(vhs)}` : 'Open today\'s tape.',
-      `Open VHS Video Club: ${vhsUrl}`,
+      vhs ? `${vhs.title} (${vhs.year}). ${vhsDigestBlurb(vhs, chrome.lang === 'it' ? 'it' : 'en')}` : chrome.openTape,
+      `${chrome.openVhs}: ${vhsUrl}`,
       '',
     );
   }
   if (blocks.situations) {
     textParts.push(
       'Real Life Situations',
-      titles.join(' · ') || 'Today\'s conversations',
-      `Open Real Life Situations: ${situationsUrl}`,
+      titles.join(' · ') || chrome.todayConversations,
+      `${chrome.openSituations}: ${situationsUrl}`,
       '',
     );
   }
   if (blocks.scoreboard) {
     textParts.push(
-      "Yesterday's Daily Challenge scoreboard",
+      chrome.challengeBoard,
       ...LEVELS.flatMap((level) => scoreboardText(level, input.scoreboard[level])),
-      `See the live scoreboard: ${boardUrl}`,
-      `Play today's Daily Challenge: ${challengeUrl}`,
+      `${chrome.liveBoard}: ${boardUrl}`,
+      `${chrome.playChallenge}: ${challengeUrl}`,
       '',
     );
     if (input.practiceScoreboard) {
       textParts.push(
-        "Yesterday's practice scoreboard",
-        ...LEVELS.flatMap((level) => practiceScoreboardText(level, input.practiceScoreboard?.[level] ?? [])),
-        `See yesterday's practice scoreboard: ${practiceUrl}`,
+        chrome.practiceBoard,
+        ...LEVELS.flatMap((level) => practiceScoreboardText(level, input.practiceScoreboard?.[level] ?? [], chrome.lang === 'it' ? 'it' : 'en')),
+        `${chrome.practiceSee}: ${practiceUrl}`,
         '',
       );
     }
   }
   textParts.push(
-    'This is practice. It is not a certificate and it does not promise a higher exam score.',
-    `Unsubscribe from the daily email: ${unsub}`,
-    `Choose what you receive: ${chooseUrl}`,
-    `Manage Task packs: ${settingsUrl}`,
+    chrome.practiceNote,
+    `${chrome.unsubscribe}: ${unsub}`,
+    `${chrome.choose}: ${chooseUrl}`,
+    `${chrome.managePacks}: ${settingsUrl}`,
   );
   return { subject, html, text: textParts.join('\n') };
 }
@@ -726,11 +818,12 @@ function scoreboardText(level: ChallengeLevel, rows: readonly DigestScoreRow[]):
   return [level, ...rows.map((row, index) => `${index + 1}. ${row.alias} ${row.percent}% ${formatDuration(row.seconds)}`)];
 }
 
-function practiceLevelCard(level: ChallengeLevel, rows: readonly DigestPracticeRow[]): string {
+function practiceLevelCard(level: ChallengeLevel, rows: readonly DigestPracticeRow[], locale: 'en' | 'it' = 'en'): string {
   const color = level === 'B1' ? '#0f766e' : level === 'B2' ? '#1d4ed8' : '#7c3aed';
+  const empty = locale === 'it' ? `Nessuno ha fatto pratica ${level} ieri` : `No one practised ${level} yesterday`;
   const body = rows.length
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.map((row, index) => practiceRowHtml(row, index)).join('')}</table>`
-    : `<p style="margin:8px 0 6px 0;font-family:${FONT};font-size:13px;line-height:1.4;color:#475569;">No one practised ${level} yesterday</p>`;
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.map((row, index) => practiceRowHtml(row, index, locale)).join('')}</table>`
+    : `<p style="margin:8px 0 6px 0;font-family:${FONT};font-size:13px;line-height:1.4;color:#475569;">${empty}</p>`;
   return `<td class="stack" width="33%" valign="top" style="padding:6px 4px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-top:4px solid ${color};border-radius:10px;background:#ffffff;">
       <tr><td style="padding:10px 10px 6px 10px;">
@@ -741,10 +834,12 @@ function practiceLevelCard(level: ChallengeLevel, rows: readonly DigestPracticeR
   </td>`;
 }
 
-function practiceRowHtml(row: DigestPracticeRow, index: number): string {
+function practiceRowHtml(row: DigestPracticeRow, index: number, locale: 'en' | 'it' = 'en'): string {
   const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉';
   const weight = index === 0 ? '700' : '400';
-  const doneLabel = row.done === 1 ? '1 exercise' : `${row.done} exercises`;
+  const doneLabel = locale === 'it'
+    ? (row.done === 1 ? '1 esercizio' : `${row.done} esercizi`)
+    : (row.done === 1 ? '1 exercise' : `${row.done} exercises`);
   return `<tr>
       <td style="padding:5px 0;font-family:${FONT};font-size:15px;width:24px;">${medal}</td>
       <td style="padding:5px 4px;font-family:${FONT};font-size:14px;color:#0f172a;font-weight:${weight};overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(row.alias)}</td>
@@ -753,9 +848,14 @@ function practiceRowHtml(row: DigestPracticeRow, index: number): string {
     </tr>`;
 }
 
-function practiceScoreboardText(level: ChallengeLevel, rows: readonly DigestPracticeRow[]): string[] {
-  if (!rows.length) return [level, `No one practised ${level} yesterday`];
-  return [level, ...rows.map((row, index) => `${index + 1}. ${row.alias} ${row.done} ${row.done === 1 ? 'exercise' : 'exercises'} ${row.percent}%`)];
+function practiceScoreboardText(level: ChallengeLevel, rows: readonly DigestPracticeRow[], locale: 'en' | 'it' = 'en'): string[] {
+  if (!rows.length) return [level, locale === 'it' ? `Nessuno ha fatto pratica ${level} ieri` : `No one practised ${level} yesterday`];
+  return [level, ...rows.map((row, index) => {
+    const count = locale === 'it'
+      ? (row.done === 1 ? '1 esercizio' : `${row.done} esercizi`)
+      : `${row.done} ${row.done === 1 ? 'exercise' : 'exercises'}`;
+    return `${index + 1}. ${row.alias} ${count} ${row.percent}%`;
+  })];
 }
 
 function escapeHtml(value: string): string {

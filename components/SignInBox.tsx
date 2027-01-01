@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { sendMagicLink } from '../auth';
 import { firstContactCopy } from '../firstContactCopy';
-import { signInReturnLocale, withLocaleReturnUrl, type UiLocale } from '../locale';
+import { legalHref, rememberSignInLocale, signInReturnLocale, withLocaleReturnUrl, type UiLocale } from '../locale';
 import { signInReturnUrl } from '../returnPath';
 
 export function SignInBox({
@@ -47,7 +47,12 @@ export function SignInBox({
     setError(null);
     setBusy(true);
     try {
-      await sendMagicLink(email, withLocaleReturnUrl(signInReturnUrl(window.location), signInReturnLocale(locale)));
+      const signupLocale = rememberSignInLocale(locale);
+      await sendMagicLink(
+        email,
+        withLocaleReturnUrl(signInReturnUrl(window.location), signInReturnLocale(locale)),
+        signupLocale,
+      );
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.fallbackError);
@@ -91,7 +96,7 @@ export function SignInBox({
       <p className="mt-3 text-sm">
         {legal ? (
           <>
-            {legal.beforeTerms}<a href="/terms" className="underline">{legal.terms}</a>{legal.middle}<a href="/privacy" className="underline">{legal.privacy}</a>{legal.after}
+            {legal.beforeTerms}<a href={legalHref('terms', locale)} className="underline">{legal.terms}</a>{legal.middle}<a href={legalHref('privacy', locale)} className="underline">{legal.privacy}</a>{legal.after}
           </>
         ) : (
           <>

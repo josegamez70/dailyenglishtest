@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { firstContactCopy } from '../firstContactCopy';
 import { currentUiLocale, type UiLocale } from '../locale';
 import { claimUsername, usernameAvailability } from '../usernameClaim';
+import { saveSignupUiLocale } from '../uiLocaleSave';
 import { usernameToken } from '../profileHandle';
 import { OnboardingBrand } from './OnboardingBrand';
 
@@ -74,6 +75,7 @@ export function UsernameGate({ onSaved, locale }: { onSaved: (handle: string) =>
       if (result.message === 'That username is taken.') setStatus('taken');
       return;
     }
+    void saveSignupUiLocale(uiLocale);
     onSaved(result.handle);
   };
 

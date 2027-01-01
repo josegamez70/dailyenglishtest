@@ -316,6 +316,30 @@
   function = "italian-locale"
   path = "/it/videoclub/"
 
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/legal"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/legal/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/privacy"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/privacy/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/terms"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/terms/"
+
 [[redirects]]
   from = "/it"
   to = "/index.html"
@@ -363,6 +387,36 @@
 
 [[redirects]]
   from = "/it/videoclub/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/legal"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/legal/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/privacy"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/privacy/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/terms"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/terms/"
   to = "/index.html"
   status = 200
 
