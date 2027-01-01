@@ -325,9 +325,9 @@ const it: FirstContactCopy = {
     lead: 'Reading, listening e grammar al tuo livello (B1, B2 o C1). Un solo tentativo con punteggio. Si rinnova ogni mezzanotte (Madrid)',
     levelText: (level) => `Reading, listening e grammar di livello ${level}.`,
     howTitle: 'Come funziona',
-    how: 'Il timer parte quando scegli il livello. La percentuale e il tempo vanno in classifica.',
+    how: 'Il tempo parte quando scegli il livello. La percentuale e il tempo vanno in classifica.',
     boardTitle: 'Classifica di oggi',
-    boardLead: 'La percentuale e il tempo di ogni tentativo con punteggio vanno in classifica. Un tempo più breve spareggia se la percentuale è uguale.',
+    boardLead: 'La percentuale e il tempo di ogni tentativo con punteggio vanno in classifica. A parità di percentuale, vince chi ha impiegato meno tempo.',
     boardLoading: 'Caricamento della classifica di oggi…',
     boardUnavailable: 'La classifica di oggi non è disponibile ora. Qui non ci sono punteggi né nomi di esempio.',
     boardEmpty: 'Non ci sono ancora risultati nella classifica di oggi.',
@@ -342,9 +342,9 @@ const it: FirstContactCopy = {
   },
   situations: {
     title: 'Real Life Situations · Daily English Test',
-    lead: 'Ogni giorno trovi un dialogo di vita reale adattato al tuo livello (B1, B2 o C1). Ascolta l\'audio, scegli le tue risposte e alla fine rivedi il vocabolario della situazione.',
-    extra: 'Puoi anche esercitarti con esempi di 12 categorie. Alla fine vedi quante delle tue risposte erano le più naturali.',
-    levelText: (level) => `Dialoghi di vita reale di livello ${level}, con audio e vocabolario, in cui scegli le tue risposte.`,
+    lead: 'Ogni giorno trovi un dialogo di vita quotidiana adattato al tuo livello (B1, B2 o C1). Ascolta l\'audio, scegli le tue risposte e alla fine rivedi il vocabolario della situazione.',
+    extra: 'Puoi anche esercitarti con esempi di 12 categorie. Alla fine vedi quante delle tue risposte sono state le più naturali.',
+    levelText: (level) => `Dialoghi di vita quotidiana di livello ${level}, con audio e vocabolario, in cui scegli le tue risposte.`,
     how: 'Leggi la descrizione della missione, scegli la modalità TRAINING, CHALLENGE o EXPERT e pratica il dialogo con l\'audio. Le situazioni del giorno vengono aggiunte il giorno dopo alla loro categoria.',
     hint: 'Ti mandiamo un link per entrare. Senza password.',
     submit: 'Voglio esercitarmi con Real Life Situations',
@@ -354,7 +354,7 @@ const it: FirstContactCopy = {
     lead: 'Ogni pack include un esercizio di Reading, uno di Listening e uno di Grammar del tuo livello (B1, B2 o C1). Apri la scheda del pack per fare le attività.',
     email: 'Se hai attivato l\'email giornaliera, ogni giorno alle 08:00 (ora di Madrid) ricevi “Your English for today” con i tuoi Task packs e le altre sezioni, che puoi scegliere in Profile.',
     levelText: (level) => `Reading, Listening e Grammar di livello ${level}.`,
-    how: 'In Tasks scegli se ricevere i pack ogni giorno o ogni settimana. Con l\'opzione giornaliera puoi scegliere da 1 a 3 pack al giorno; con quella settimanale ricevi un pack. Restano i pack degli ultimi 5 giorni in cui sono stati creati. Aprire un pack non consuma lezioni.',
+    how: 'In Tasks scegli se ricevere i pack ogni giorno o ogni settimana. Con l\'opzione giornaliera puoi scegliere da 1 a 3 pack al giorno; con quella settimanale ricevi un pack. Si conservano i pack degli ultimi 5 giorni in cui sono stati creati. Aprire un pack non consuma lezioni.',
     hint: 'Ti mandiamo un link per entrare. Senza password.',
     submit: 'Voglio esercitarmi con i Task packs',
   },
@@ -402,8 +402,8 @@ const it: FirstContactCopy = {
     saveFailed: 'Non è stato possibile salvare quel livello. Riprova.',
   },
   welcome: {
-    aria: 'Benvenuto',
-    title: 'Benvenuto',
+    aria: 'Ti diamo il benvenuto',
+    title: 'Ti diamo il benvenuto',
     steps: [
       'Scegli Reading, Listening o Grammar.',
       'Tocca le parole del testo per impararle.',
@@ -457,7 +457,7 @@ export const PAGE_META: Record<UiLocale, Record<LocalizedPageMeta, { title: stri
     },
     situations: {
       title: 'Real Life Situations · Daily English Test',
-      description: 'Ogni giorno trovi un dialogo di vita reale adattato al tuo livello (B1, B2 o C1). Ascolta l\'audio, scegli le tue risposte e alla fine rivedi il vocabolario della situazione.',
+      description: 'Ogni giorno trovi un dialogo di vita quotidiana adattato al tuo livello (B1, B2 o C1). Ascolta l\'audio, scegli le tue risposte e alla fine rivedi il vocabolario della situazione.',
     },
     'task-packs': {
       title: 'Task packs · Daily English Test',

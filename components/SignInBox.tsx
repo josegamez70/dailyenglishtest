@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { sendMagicLink } from '../auth';
 import { firstContactCopy } from '../firstContactCopy';
-import { currentUiLocale, withLocaleReturnUrl, type UiLocale } from '../locale';
+import { signInReturnLocale, withLocaleReturnUrl, type UiLocale } from '../locale';
 import { signInReturnUrl } from '../returnPath';
 
 export function SignInBox({
@@ -47,8 +47,7 @@ export function SignInBox({
     setError(null);
     setBusy(true);
     try {
-      const visitLocale = locale === 'it' || locale === 'es' ? locale : currentUiLocale();
-      await sendMagicLink(email, withLocaleReturnUrl(signInReturnUrl(window.location), visitLocale));
+      await sendMagicLink(email, withLocaleReturnUrl(signInReturnUrl(window.location), signInReturnLocale(locale)));
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.fallbackError);

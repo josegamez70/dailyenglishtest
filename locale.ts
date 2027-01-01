@@ -44,6 +44,11 @@ export function isLocalizedGuestPath(pathname: string): boolean {
   return localizedPageFromPath(pathname) !== null;
 }
 
+/** Unprefixed first-contact pages that stay Spanish, including the English videoclub guest page. */
+export function isSpanishGuestPath(pathname: string): boolean {
+  return !isItalianPath(pathname) && isLocalizedGuestPath(pathname);
+}
+
 export function spanishPathFor(page: LocalizedPage): string {
   if (page === 'home') return '/';
   return `/${page}`;
@@ -88,13 +93,20 @@ export function resolveUiLocale(input: {
   if (isItalianPath(input.pathname)) return 'it';
   const fromSearch = localeFromSearch(input.search || '');
   if (fromSearch) return fromSearch;
+  if (isSpanishGuestPath(input.pathname)) return 'es';
   if (input.stored === 'it' || input.stored === 'es') return input.stored;
   return 'es';
 }
 
-/** Remember Italian when the visit starts on `/it` or returns with `?locale=it`. */
+/**
+ * `/it/*` stores `it`. Spanish guest pages store `es`.
+ * A magic-link return may also carry `?locale=it` or `?locale=es`.
+ */
 export function persistVisitLocale(pathname: string, search = ''): UiLocale {
-  if (isItalianPath(pathname) || localeFromSearch(search) === 'it') rememberUiLocale('it');
+  const fromSearch = localeFromSearch(search);
+  if (isItalianPath(pathname)) rememberUiLocale('it');
+  else if (fromSearch === 'it') rememberUiLocale('it');
+  else if (isSpanishGuestPath(pathname) || fromSearch === 'es') rememberUiLocale('es');
   return resolveUiLocale({
     pathname,
     search,
@@ -111,16 +123,21 @@ export function currentUiLocale(): UiLocale {
   });
 }
 
-/** Keep the magic-link return on the Italian page and stamp `locale=it`. */
-export function withLocaleReturnUrl(url: string, locale: UiLocale): string {
-  if (locale !== 'it') return url;
+/** Stamp the first-contact locale on a magic-link return. English app boxes pass no locale. */
+export function withLocaleReturnUrl(url: string, locale: UiLocale | 'en'): string {
+  if (locale !== 'it' && locale !== 'es') return url;
   try {
     const parsed = new URL(url);
-    if (!parsed.searchParams.has('locale')) parsed.searchParams.set('locale', 'it');
+    if (!parsed.searchParams.has('locale')) parsed.searchParams.set('locale', locale);
     return parsed.toString();
   } catch {
     return url;
   }
+}
+
+/** Locale stamped by a sign-in box. English in-app boxes leave the return URL alone. */
+export function signInReturnLocale(locale: UiLocale | 'en'): UiLocale | 'en' {
+  return locale === 'it' || locale === 'es' ? locale : 'en';
 }
 
 export function homeHref(locale: UiLocale): string {

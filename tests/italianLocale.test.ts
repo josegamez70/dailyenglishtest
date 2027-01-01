@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { firstContactCopy, PAGE_META } from '../firstContactCopy.ts';
+import { rewriteItalianHtml } from '../italianHtml.ts';
 import {
   isItalianPath,
   italianPathFor,
   localeFromSearch,
   persistVisitLocale,
   resolveUiLocale,
+  signInReturnLocale,
   stripLocalePrefix,
   UI_LOCALE_KEY,
   withLocaleReturnUrl,
@@ -37,8 +39,8 @@ test('a visitor who starts on /it keeps Italian through the magic-link return', 
 
   assert.equal(persistVisitLocale('/it', ''), 'it');
   assert.equal(store.get(UI_LOCALE_KEY), 'it');
+  assert.equal(resolveUiLocale({ pathname: '/it', search: '?locale=it', stored: 'it' }), 'it');
   assert.equal(resolveUiLocale({ pathname: '/', search: '?locale=it', stored: 'it' }), 'it');
-  assert.equal(resolveUiLocale({ pathname: '/', stored: 'it' }), 'it');
   assert.equal(resolveUiLocale({ pathname: '/daily-challenge', stored: null }), 'es');
   assert.equal(localeFromSearch('?locale=it'), 'it');
   assert.equal(
@@ -47,8 +49,44 @@ test('a visitor who starts on /it keeps Italian through the magic-link return', 
   );
   assert.equal(
     withLocaleReturnUrl('https://dailyenglishtest.es/daily-challenge', 'es'),
-    'https://dailyenglishtest.es/daily-challenge',
+    'https://dailyenglishtest.es/daily-challenge?locale=es',
   );
+  assert.equal(
+    withLocaleReturnUrl('https://dailyenglishtest.es/vocabulary', 'en'),
+    'https://dailyenglishtest.es/vocabulary',
+  );
+});
+
+test('an /it visit then a Spanish signup stays Spanish, and /vocabulary does not stamp locale=it', () => {
+  const store = new Map<string, string>();
+  const localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value); },
+  };
+  Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true });
+
+  assert.equal(persistVisitLocale('/it', ''), 'it');
+  assert.equal(store.get(UI_LOCALE_KEY), 'it');
+  assert.equal(persistVisitLocale('/', ''), 'es');
+  assert.equal(store.get(UI_LOCALE_KEY), 'es');
+  assert.equal(resolveUiLocale({ pathname: '/', stored: store.get(UI_LOCALE_KEY) }), 'es');
+  assert.equal(firstContactCopy(resolveUiLocale({ pathname: '/', stored: 'es' })).username.title, 'Elige tu nombre de usuario');
+  assert.equal(persistVisitLocale('/daily-challenge', ''), 'es');
+  assert.equal(persistVisitLocale('/situations', ''), 'es');
+  assert.equal(persistVisitLocale('/task-packs', ''), 'es');
+  assert.equal(persistVisitLocale('/videoclub', ''), 'es');
+
+  persistVisitLocale('/it', '');
+  assert.equal(store.get(UI_LOCALE_KEY), 'it');
+  assert.equal(signInReturnLocale('en'), 'en');
+  assert.equal(
+    withLocaleReturnUrl('https://dailyenglishtest.es/vocabulary', signInReturnLocale('en')),
+    'https://dailyenglishtest.es/vocabulary',
+  );
+  const signIn = read('../components/SignInBox.tsx');
+  assert.equal(signIn.includes('currentUiLocale'), false);
+  assert.match(signIn, /signInReturnLocale\(locale\)/);
+  assert.match(read('../App.tsx'), /<SignInBox \/>/);
 });
 
 test('Italian guest routes can return after the magic link', () => {
@@ -77,6 +115,11 @@ test('Italian first-contact copy stays informal and does not add claims', () => 
   assert.equal(it.level.title, 'Scegli il tuo livello di inglese');
   assert.equal(it.welcome.start, 'Inizia');
   assert.equal(it.welcome.skip, 'Salta');
+  assert.equal(it.welcome.title, 'Ti diamo il benvenuto');
+  assert.equal(it.challenge.boardLead.includes('spareggia'), false);
+  assert.match(it.challenge.boardLead, /A parità di percentuale, vince chi ha impiegato meno tempo\./);
+  assert.match(it.situations.lead, /dialogo di vita quotidiana/);
+  assert.equal(it.situations.lead.includes('vita reale'), false);
   assert.match(it.challenge.disclaimer, /Non è un ente certificatore ufficiale/);
   assert.match(it.situationsDisclaimer, /non rilascia certificati/);
   assert.equal(it.challenge.lead.includes('garant'), false);
@@ -127,6 +170,21 @@ test('the app serves Italian guest routes and keeps Spanish URLs', () => {
   assert.match(head, /hreflang/);
   assert.match(head, /it_IT/);
   assert.match(head, /og:locale/);
+  assert.match(toml, /function = "italian-locale"/);
+});
+
+test('the Italian HTML rewrite puts title, description, og locale and hreflang in the raw shell', () => {
+  const shell = read('../index.html');
+  const html = rewriteItalianHtml(shell, '/it');
+  assert.match(html, /<html lang="it"/);
+  assert.match(html, /<title>Daily English Test – Pratica di reading e listening in inglese<\/title>/);
+  assert.match(html, /property="og:locale" content="it_IT"/);
+  assert.match(html, /hreflang="es" href="https:\/\/dailyenglishtest.es\/"/);
+  assert.match(html, /hreflang="it" href="https:\/\/dailyenglishtest.es\/it"/);
+  assert.equal(rewriteItalianHtml(shell, '/').includes('Pratica di reading'), false);
+  const challenge = rewriteItalianHtml(shell, '/it/daily-challenge');
+  assert.match(challenge, /La sfida di oggi · Daily English Test/);
+  assert.match(challenge, /hreflang="it" href="https:\/\/dailyenglishtest.es\/it\/daily-challenge"/);
 });
 
 test('Spanish first-contact strings stay in the copy table', () => {

@@ -276,6 +276,46 @@
   to = "/index.html"
   status = 200
 
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/daily-challenge"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/daily-challenge/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/situations"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/situations/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/task-packs"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/task-packs/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/videoclub"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/videoclub/"
+
 [[redirects]]
   from = "/it"
   to = "/index.html"
