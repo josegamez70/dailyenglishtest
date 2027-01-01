@@ -277,6 +277,56 @@
   status = 200
 
 [[redirects]]
+  from = "/it"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/daily-challenge"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/daily-challenge/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/situations"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/situations/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/task-packs"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/task-packs/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/videoclub"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/videoclub/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/grammar"
   to = "/index.html"
   status = 200

@@ -66,7 +66,7 @@ test('Mascot hides on error, uses Spanish alt, and respects lazy vs eager', () =
   const component = read('../components/Mascot.tsx');
   assert.match(component, /onError=\{\(\) => setFailed\(true\)\}/);
   assert.match(component, /if \(failed\) return null/);
-  assert.match(component, /alt=\{mascot\.alt\}/);
+  assert.match(component, /alt=\{alt \?\? mascot\.alt\}/);
   assert.match(component, /loading=\{loading\}/);
   assert.match(component, /loading = 'lazy'/);
   assert.match(component, /decoding = 'async'/);

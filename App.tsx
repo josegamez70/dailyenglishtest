@@ -28,6 +28,9 @@ import { saveStashedShareWords } from './shareGuestSave';
 import { FreeLimitNotice } from './components/FreeLimitNotice';
 import { freeAccountBlocked } from './freeLessons';
 import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, returnPathname, storedReturnTarget, taskPackIdFromPath } from './returnPath';
+import { homeHref, isItalianPath, isLocalizedGuestPath, persistVisitLocale, stripLocalePrefix, type UiLocale } from './locale';
+import { firstContactCopy } from './firstContactCopy';
+import { applyLocaleHead } from './localeHead';
 import { seoSlugFromPath } from './data/seoPages';
 import { AppShell, type ShellItem } from './components/AppShell';
 import { BackButton } from './components/BackButton';
@@ -78,7 +81,7 @@ import { helpPageFromPath } from './helpContent';
 import { learnerHelpPageFromPath } from './learnerHelp';
 import { SiteFooter, legalPageFromPath } from './components/LegalPages';
 import { AuthLoading, Landing, focusSignIn } from './components/Landing';
-import { DailyChallengeGuestLanding, SituationsGuestLanding, TaskPacksGuestLanding } from './components/GuestLandings';
+import { DailyChallengeGuestLanding, SituationsGuestLanding, TaskPacksGuestLanding, VideoclubGuestLanding } from './components/GuestLandings';
 import { UsernameGate } from './components/UsernameGate';
 import { LevelGate } from './components/LevelGate';
 import { ExpiredPilotNotice, PilotAdminPage, PilotRedeemPage } from './components/PilotPages';
@@ -114,6 +117,10 @@ const SeoPracticePage = lazy(() => import('./components/SeoPracticePage').then((
 
 function isKnownPath(path: string): boolean {
   const clean = path.replace(/\/+$/, '') || '/';
+  if (isItalianPath(clean)) {
+    const app = stripLocalePrefix(clean);
+    return app === '/' || app === '/daily-challenge' || app === '/situations' || app === '/videoclub' || isTaskPacksPath(clean);
+  }
   if (clean === '/' || clean.startsWith('/s/')) return true;
   return [
     '/grammar', '/saved', '/vocabulary', '/progress', '/profile', '/academy', '/join',
@@ -254,6 +261,11 @@ const App: React.FC = () => {
   setRetroActive(themeChoice === 'retro95');
   const retro = useRetroTheme();
   const [path, setPath] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/');
+  const routePath = stripLocalePrefix(path);
+  const [uiLocale, setUiLocale] = useState<UiLocale>(() => persistVisitLocale(
+    window.location.pathname,
+    window.location.search,
+  ));
   const [returnPlace, setReturnPlace] = useState<'home' | 'saved' | 'packs'>('home');
   const [grammarActive, setGrammarActive] = useState(false);
   const [grammarResetNonce, setGrammarResetNonce] = useState(0);
@@ -376,6 +388,13 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setUiLocale(persistVisitLocale(path, window.location.search));
+    if (isLocalizedGuestPath(path) || isItalianPath(path)) {
+      applyLocaleHead(isItalianPath(path) ? 'it' : 'es', path);
+    }
+  }, [path]);
+
+  useEffect(() => {
     if (!account.ready) return;
     if (!account.signedIn) {
       if (isAppReturnPath(path)) {
@@ -426,14 +445,14 @@ const App: React.FC = () => {
 
   const leftLesson = useRef(false);
   useEffect(() => {
-    if (path !== '/') {
+    if (routePath !== '/') {
       leftLesson.current = true;
       return;
     }
     if (!leftLesson.current) return;
     leftLesson.current = false;
     setCustomTopicText('');
-  }, [path]);
+  }, [path, routePath]);
 
   const invitePrompted = useRef(false);
   const [inviteName, setInviteName] = useState<string | null>(null);
@@ -2244,7 +2263,7 @@ const App: React.FC = () => {
   const sharedId = shareIdFromPath(path);
   if (path === '/share' || sharedId) return <Suspense fallback={<PageFallback />}><SharePage id={sharedId} /></Suspense>;
   if (!account.ready) return <AuthLoading />;
-  const seoSlug = seoSlugFromPath(path);
+  const seoSlug = seoSlugFromPath(routePath);
   if (seoSlug) {
     return (
       <Suspense fallback={<PageFallback />}>
@@ -2252,7 +2271,7 @@ const App: React.FC = () => {
       </Suspense>
     );
   }
-  if (path === '/videoclub' && !account.signedIn) {
+  if (routePath === '/videoclub' && !account.signedIn && !isItalianPath(path)) {
     return (
       <div className="min-h-screen bg-slate-100 px-3 py-4 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
         <Suspense fallback={<PageFallback />}><VideoclubPage signedIn={false} /></Suspense>
@@ -2262,20 +2281,25 @@ const App: React.FC = () => {
   if (path === '/academy-sign-in') {
     return <Suspense fallback={<PageFallback />}><AcademyEntryPage signedIn={account.signedIn} plan={account.plan} academyRole={account.academyRole} /></Suspense>;
   }
-  if (path === '/pilot' || path === '/admin/pilots') {
+  if (routePath === '/pilot' || routePath === '/admin/pilots') {
     return (
       <div className="flex min-h-screen flex-col bg-[#e7eef6] text-[#172033] dark:bg-[#172033] dark:text-slate-100">
-        {path === '/pilot' ? <PilotRedeemPage signedIn={account.signedIn} /> : <PilotAdminPage signedIn={account.signedIn} />}
+        {routePath === '/pilot' ? <PilotRedeemPage signedIn={account.signedIn} /> : <PilotAdminPage signedIn={account.signedIn} />}
         <SiteFooter />
       </div>
     );
   }
 
   const showLanding = !account.signedIn;
-  const guestChallenge = showLanding && path === '/daily-challenge';
-  const guestSituations = showLanding && path === '/situations';
+  const guestChallenge = showLanding && routePath === '/daily-challenge';
+  const guestSituations = showLanding && routePath === '/situations';
   const guestPacks = showLanding && isTaskPacksPath(path);
-  const guestSpanish = guestChallenge || guestSituations || guestPacks;
+  const guestVideoclub = showLanding && routePath === '/videoclub' && isItalianPath(path);
+  const guestItalianHome = showLanding && path === '/it';
+  const guestLocalized = guestChallenge || guestSituations || guestPacks || guestVideoclub || guestItalianHome;
+  const landingLocale: UiLocale = isItalianPath(path) ? 'it' : 'es';
+  const guestCopy = firstContactCopy(landingLocale);
+  const guestHome = homeHref(landingLocale);
   const inAcademy = account.academyRole === 'owner' || account.academyRole === 'student';
   const statusText = planStatusText(account.plan, account.lessonsLeft, account.academyRole === 'student');
   const inviteCode = (() => {
@@ -2343,11 +2367,11 @@ const App: React.FC = () => {
         </div>
       )}
       {!account.signedIn && view !== 'story' && (
-        <header className={`mb-2 w-full mx-auto ${showLanding ? (guestSpanish ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl') : 'max-w-4xl'}`}>
+        <header className={`mb-2 w-full mx-auto ${showLanding ? (guestLocalized ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl') : 'max-w-4xl'}`}>
           <div className="flex items-center gap-2 sm:gap-4">
             <a
-              href="/"
-              aria-label={guestSpanish ? 'Ir al inicio' : 'Go to home'}
+              href={guestLocalized ? guestHome : '/'}
+              aria-label={guestLocalized ? guestCopy.chrome.homeAria : 'Go to home'}
               className="home-logo flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg no-underline sm:gap-3"
             >
               <UKFlagIcon className={`shrink-0 rounded-lg shadow-md ${showLanding ? 'h-10 w-10 sm:h-12 sm:w-12' : 'h-14 w-14 sm:h-20 sm:w-20'}`} />
@@ -2386,7 +2410,7 @@ const App: React.FC = () => {
                   onClick={() => focusSignIn()}
                   className="min-h-11 rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white hover:bg-blue-800 sm:px-4 sm:text-base"
                 >
-                  {guestSpanish ? 'Entrar' : 'Sign in'}
+                  {guestLocalized ? guestCopy.chrome.signIn : 'Sign in'}
                 </button>
               )}
               {view === 'config' && (
@@ -2396,7 +2420,7 @@ const App: React.FC = () => {
                   aria-pressed={darkOn}
                   className="inline-flex min-h-11 shrink-0 items-center rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100 sm:px-4 sm:text-base dark:border-slate-100 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
                 >
-                  {guestSpanish ? (darkOn ? 'Modo claro' : 'Modo oscuro') : (darkOn ? 'Light mode' : 'Dark mode')}
+                  {guestLocalized ? (darkOn ? guestCopy.chrome.lightMode : guestCopy.chrome.darkMode) : (darkOn ? 'Light mode' : 'Dark mode')}
                 </button>
               )}
             </div>
@@ -2423,12 +2447,12 @@ const App: React.FC = () => {
         {inviteCode && (
           <p
             role="status"
-            className={`mb-4 w-full rounded-lg border-2 border-blue-700 bg-blue-50 px-4 py-3 text-base font-semibold text-slate-900 dark:border-blue-300 dark:bg-blue-950 dark:text-blue-50 ${guestSpanish ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'}`}
+            className={`mb-4 w-full rounded-lg border-2 border-blue-700 bg-blue-50 px-4 py-3 text-base font-semibold text-slate-900 dark:border-blue-300 dark:bg-blue-950 dark:text-blue-50 ${guestLocalized ? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'}`}
           >
             {inviteBannerText(inviteName)}
           </p>
         )}
-        {guestChallenge ? <DailyChallengeGuestLanding /> : guestSituations ? <SituationsGuestLanding /> : guestPacks ? <TaskPacksGuestLanding /> : <Landing />}
+        {guestChallenge ? <DailyChallengeGuestLanding locale={landingLocale} /> : guestSituations ? <SituationsGuestLanding locale={landingLocale} /> : guestPacks ? <TaskPacksGuestLanding locale={landingLocale} /> : guestVideoclub ? <VideoclubGuestLanding locale={landingLocale} /> : <Landing locale={landingLocale} />}
       </>
       ) : (
       <main className="w-full">
@@ -2453,6 +2477,7 @@ const App: React.FC = () => {
         )}
         {account.signedIn && view === 'config' && account.lessonsUsed === 0 && !welcomeHidden && !welcomeSeen(account.userId) && (
           <WelcomeGuide
+            locale={uiLocale}
             onStart={() => {
               rememberWelcome(account.userId);
               setWelcomeHidden(true);
@@ -2485,11 +2510,11 @@ const App: React.FC = () => {
         </div>
       </main>
       )}
-      {!account.signedIn && <SiteFooter locale={guestSpanish ? 'es' : 'en'} />}
+      {!account.signedIn && <SiteFooter locale={guestLocalized ? landingLocale : 'en'} />}
     </div>
   );
 
-  const shellItem: ShellItem = path === '/videoclub' ? 'videoclub' : path === '/situations' ? 'situations' : path === '/progress' ? 'progress' : path === '/scoreboard' ? 'scoreboard' : path === '/saved' ? 'saved' : path === '/vocabulary' ? 'vocabulary' : path === '/daily-challenge' ? 'challenge' : path === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : path === '/retro-legends' ? 'legends' : path === '/profile' ? 'profile' : path === '/academy' ? 'academy' : path === '/join' ? 'join' : path === '/grammar' ? 'grammar' : 'lesson';
+  const shellItem: ShellItem = routePath === '/videoclub' ? 'videoclub' : routePath === '/situations' ? 'situations' : routePath === '/progress' ? 'progress' : routePath === '/scoreboard' ? 'scoreboard' : routePath === '/saved' ? 'saved' : routePath === '/vocabulary' ? 'vocabulary' : routePath === '/daily-challenge' ? 'challenge' : routePath === '/tasks' ? 'tasks' : isTaskPacksPath(path) ? 'packs' : routePath === '/retro-legends' ? 'legends' : routePath === '/profile' ? 'profile' : routePath === '/academy' ? 'academy' : routePath === '/join' ? 'join' : routePath === '/grammar' ? 'grammar' : 'lesson';
   const openPack = (id: string) => {
     const next = `/task-packs/${id}`;
     window.history.pushState({ taskPack: id }, '', next);
@@ -2649,7 +2674,7 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0 });
   };
 
-  if (!account.signedIn && path === '/vocabulary') {
+  if (!account.signedIn && routePath === '/vocabulary') {
     return (
       <div className="min-h-screen bg-slate-100 px-3 py-6 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
         <div className="mx-auto w-full max-w-xl">
@@ -2666,11 +2691,12 @@ const App: React.FC = () => {
   if (!account.signedIn) return signedOutPage;
   if (!account.profileLoaded) return <AuthLoading />;
   if (!account.handle) {
-    return <UsernameGate onSaved={(handle) => { account.setHandle(handle); void account.refreshProfile(undefined, true); }} />;
+    return <UsernameGate locale={uiLocale} onSaved={(handle) => { account.setHandle(handle); void account.refreshProfile(undefined, true); }} />;
   }
   if (!account.levelChosen) {
     return (
       <LevelGate
+        locale={uiLocale}
         onSaved={(level) => {
           account.setLevelChosen(true);
           account.setDefaultLevel(level);

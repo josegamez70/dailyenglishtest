@@ -64,7 +64,7 @@ test('the situations catalog has twelve missions and five playable levels', () =
   const situations = readFileSync(new URL('../components/SituationsPrototype.tsx', import.meta.url), 'utf8');
   assert.equal(situations.includes('Situaciones reales'), false);
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
-  assert.match(app, /path === '\/situations'/);
+  assert.match(app, /routePath === '\/situations'/);
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
   assert.match(toml, /from = "\/situations"/);
   const sql = readFileSync(new URL('../supabase/migrations/20261218_situation_completions.sql', import.meta.url), 'utf8');

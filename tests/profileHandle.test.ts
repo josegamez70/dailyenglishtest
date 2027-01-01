@@ -17,8 +17,9 @@ test('a username is a chosen @, not an email or a display name with spaces', () 
   assert.equal(page.includes('profileHandle(name)'), false);
   assert.match(page, /Save username/);
   const gate = readFileSync(new URL('../components/UsernameGate.tsx', import.meta.url), 'utf8');
-  assert.match(gate, /Elige tu nombre de usuario/);
-  assert.match(gate, /Ese nombre de usuario está disponible/);
+  const copy = readFileSync(new URL('../firstContactCopy.ts', import.meta.url), 'utf8');
+  assert.match(copy, /Elige tu nombre de usuario/);
+  assert.match(copy, /Ese nombre de usuario está disponible/);
   assert.match(gate, /OnboardingBrand/);
   assert.match(readFileSync(new URL('../components/OnboardingBrand.tsx', import.meta.url), 'utf8'), /logo-det-512\.webp/);
   assert.match(gate, /usernameAvailability/);

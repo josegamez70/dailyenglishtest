@@ -8,6 +8,7 @@ export function Mascot({
   decoding = 'async',
   float = false,
   className = '',
+  alt,
 }: {
   id: MascotId;
   size?: 'sm' | 'md' | 'lg';
@@ -15,6 +16,7 @@ export function Mascot({
   decoding?: 'async' | 'sync' | 'auto';
   float?: boolean;
   className?: string;
+  alt?: string;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -28,7 +30,7 @@ export function Mascot({
       <img
         key={id}
         src={mascot.src}
-        alt={mascot.alt}
+        alt={alt ?? mascot.alt}
         width={mascot.width}
         height={mascot.height}
         loading={loading}
