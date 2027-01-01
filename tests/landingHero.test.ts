@@ -19,12 +19,14 @@ test('signed-out landing hero matches the Open Graph brand composition', () => {
   assert.equal(landing.includes('Your English at your own pace'), false);
   assert.match(landing, /B1 · B2 · C1/);
   assert.match(landing, /It is not an official exam board, and it does not guarantee a higher score/);
-  assert.match(landing, /locale="es"/);
-  assert.match(landing, /Te enviamos un enlace para entrar\. Sin contraseña\./);
-  assert.match(landing, /submitLabel="Enviar enlace"/);
-  assert.match(landing, /placeholder="tu correo"/);
+  const copy = read('../firstContactCopy.ts');
+  assert.match(landing, /locale=\{locale\}/);
+  assert.match(copy, /Te enviamos un enlace para entrar\. Sin contraseña\./);
+  assert.match(copy, /submit: 'Enviar enlace'/);
+  assert.match(copy, /placeholder: 'tu correo'/);
   assert.equal(landing.includes('submitLabel="Send link"'), false);
-  assert.match(landing, /href="\/videoclub"/);
+  assert.match(landing, /'\/videoclub'/);
+  assert.match(landing, /'\/it\/videoclub'/);
   assert.match(landing, /href="\/academy-sign-in"/);
   assert.equal(landing.includes('ping-y-pong'), false);
   assert.equal((landing.match(/cassie-saludo/g) ?? []).length, 1);
@@ -42,5 +44,5 @@ test('signed-out landing hero matches the Open Graph brand composition', () => {
   assert.match(css, /landing-hero-bar/);
   assert.match(css, /@media \(min-width:\s*640px\)[\s\S]*\.landing-hero-cta form[\s\S]*max-width:\s*480px/);
   assert.match(css, /\.landing-hero-cta form \{[\s\S]*max-width:\s*none/);
-  assert.match(app, /guestSpanish \? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'/);
+  assert.match(app, /guestLocalized \? 'max-w-2xl md:max-w-3xl' : 'max-w-5xl'/);
 });

@@ -9,13 +9,14 @@ test('home keeps the English headline and puts the first email step in Spanish',
   const signIn = read('../components/SignInBox.tsx');
   const guest = read('../components/GuestLandings.tsx');
   assert.match(landing, /Practice <span className="landing-hero-accent">English<\/span> every day/);
-  assert.match(landing, /locale="es"/);
-  assert.match(landing, /hint="Te enviamos un enlace para entrar\. Sin contraseña\."/);
-  assert.match(landing, /submitLabel="Enviar enlace"/);
-  assert.match(landing, /placeholder="tu correo"/);
-  assert.match(signIn, /Revisa tu email: te hemos enviado el enlace para entrar\./);
+  const copy = read('../firstContactCopy.ts');
+  assert.match(landing, /locale=\{locale\}/);
+  assert.match(copy, /hint: 'Te enviamos un enlace para entrar\. Sin contraseña\.'/);
+  assert.match(copy, /submit: 'Enviar enlace'/);
+  assert.match(copy, /placeholder: 'tu correo'/);
+  assert.match(copy, /Revisa tu email: te hemos enviado el enlace para entrar\./);
   assert.match(signIn, /Check your email for your sign-in link\./);
-  assert.match(guest, /Te enviamos un enlace para entrar\. Sin contraseña\./);
+  assert.match(copy, /Te enviamos un enlace para entrar\. Sin contraseña\./);
   assert.equal(guest.includes('Enviar enlace'), false);
 });
 
@@ -26,13 +27,14 @@ test('username and level onboarding are Spanish and show the DET logo', () => {
   assert.match(brand, /logo-det-512\.webp/);
   assert.match(username, /OnboardingBrand/);
   assert.match(level, /OnboardingBrand/);
-  assert.match(username, /Elige tu nombre de usuario/);
-  assert.match(username, /Guardar nombre de usuario/);
-  assert.match(username, /Ese nombre de usuario está disponible\./);
-  assert.match(username, /Ese nombre de usuario ya está ocupado\./);
-  assert.match(level, /Elige tu nivel de inglés/);
-  assert.match(level, /Guardar nivel/);
-  assert.match(level, /Puedes apagarlo en Profile, en Daily email/);
+  const copy = read('../firstContactCopy.ts');
+  assert.match(copy, /Elige tu nombre de usuario/);
+  assert.match(copy, /Guardar nombre de usuario/);
+  assert.match(copy, /Ese nombre de usuario está disponible\./);
+  assert.match(copy, /Ese nombre de usuario ya está ocupado\./);
+  assert.match(copy, /Elige tu nivel de inglés/);
+  assert.match(copy, /Guardar nivel/);
+  assert.match(copy, /Puedes apagarlo en Profile, en Daily email/);
   assert.equal(username.includes('Choose your username'), false);
   assert.equal(level.includes('Choose your English level'), false);
   assert.equal(level.includes('turn the daily email off on Tasks'), false);
@@ -41,9 +43,10 @@ test('username and level onboarding are Spanish and show the DET logo', () => {
 test('Empezar starts a Reading at the chosen level with Daily Life, and Saltar opens setup', () => {
   const app = read('../App.tsx');
   const welcome = read('../components/WelcomeGuide.tsx');
-  assert.match(welcome, /Elige Reading, Listening o Grammar\./);
-  assert.match(welcome, /Toca las palabras del texto para aprenderlas\./);
-  assert.match(welcome, /Repásalas en Vocabulary y en Task packs\./);
+  const copy = read('../firstContactCopy.ts');
+  assert.match(copy, /Elige Reading, Listening o Grammar\./);
+  assert.match(copy, /Toca las palabras del texto para aprenderlas\./);
+  assert.match(copy, /Repásalas en Vocabulary y en Task packs\./);
   assert.equal(welcome.includes('Elige Reading o Listening.'), false);
   assert.match(app, /topic: 'daily life'/);
   assert.match(app, /cefrToLessonLevel\(account\.defaultLevel \|\| current\.level\)/);

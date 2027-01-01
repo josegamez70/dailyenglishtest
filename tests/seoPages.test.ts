@@ -22,7 +22,7 @@ test('the three SEO pages are registered for guests and crawlers', () => {
     assert.match(sitemap, new RegExp(`https://dailyenglishtest.es${page.path}`));
   }
   assert.match(sitemap, /https:\/\/dailyenglishtest.es\/videoclub/);
-  assert.match(app, /seoSlugFromPath\(path\)/);
+  assert.match(app, /seoSlugFromPath\(routePath\)/);
   assert.match(app, /captureSignupSource/);
 });
 

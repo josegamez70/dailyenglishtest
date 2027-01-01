@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { sendMagicLink } from '../auth';
+import { firstContactCopy } from '../firstContactCopy';
+import { signInReturnLocale, withLocaleReturnUrl, type UiLocale } from '../locale';
 import { signInReturnUrl } from '../returnPath';
 
 export function SignInBox({
@@ -15,7 +17,7 @@ export function SignInBox({
   onClose?: () => void;
   submitLabel?: string;
   formId?: string;
-  locale?: 'en' | 'es';
+  locale?: 'en' | UiLocale;
   hint?: string;
   placeholder?: string;
 }) {
@@ -23,16 +25,11 @@ export function SignInBox({
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const spanish = locale === 'es';
-  const copy = spanish
+  const localized = locale === 'es' || locale === 'it';
+  const copy = localized
     ? {
-      prompt: 'Entra. Daily English Test es gratis por ahora.',
-      hint: hint ?? 'Te enviamos un enlace para entrar. Sin contraseña. Gratis',
-      email: 'Email',
-      sending: 'Enviando...',
-      sent: 'Revisa tu email: te hemos enviado el enlace para entrar.',
-      fallbackError: 'No se pudo enviar el email. Inténtalo de nuevo.',
-      close: 'Cerrar',
+      ...firstContactCopy(locale).signIn,
+      hint: hint ?? firstContactCopy(locale).signIn.hint,
     }
     : {
       prompt: 'Sign in. Daily English Test is free for now.',
@@ -43,13 +40,14 @@ export function SignInBox({
       fallbackError: 'The email could not be sent. Try again.',
       close: 'Close',
     };
+  const legal = localized ? firstContactCopy(locale).legalAccept : null;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
     setBusy(true);
     try {
-      await sendMagicLink(email, signInReturnUrl(window.location));
+      await sendMagicLink(email, withLocaleReturnUrl(signInReturnUrl(window.location), signInReturnLocale(locale)));
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.fallbackError);
@@ -91,9 +89,9 @@ export function SignInBox({
       {sent && <p className="mt-3 text-base font-semibold">{copy.sent}</p>}
       {error && <p className="mt-3 text-base text-red-800 dark:text-red-300">{error}</p>}
       <p className="mt-3 text-sm">
-        {spanish ? (
+        {legal ? (
           <>
-            Al entrar aceptas nuestros <a href="/terms" className="underline">Términos</a> y la <a href="/privacy" className="underline">Política de privacidad</a>.
+            {legal.beforeTerms}<a href="/terms" className="underline">{legal.terms}</a>{legal.middle}<a href="/privacy" className="underline">{legal.privacy}</a>{legal.after}
           </>
         ) : (
           <>

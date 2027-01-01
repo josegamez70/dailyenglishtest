@@ -1,33 +1,37 @@
 import { useEffect, useState } from 'react';
 import { completeFirstLevel, type FirstLevel } from '../firstLevel';
+import { firstContactCopy } from '../firstContactCopy';
+import { currentUiLocale, type UiLocale } from '../locale';
 import { OnboardingBrand } from './OnboardingBrand';
 
-const LEVELS: { value: FirstLevel; label: string; hint: string }[] = [
-  { value: 'B1', label: 'B1', hint: 'Puedo desenvolverme con el inglés del día a día.' },
-  { value: 'B2', label: 'B2', hint: 'Puedo seguir textos y conversaciones más largos.' },
-  { value: 'C1', label: 'C1', hint: 'Puedo seguir inglés detallado con facilidad.' },
-];
-
-function levelSaveErrorEs(message: string): string {
-  if (message === 'Choose B1, B2, or C1.') return 'Elige B1, B2 o C1.';
-  if (message === 'Sign in to choose a level.') return 'Entra para elegir un nivel.';
-  if (message === 'Could not save that level. Try again.') return 'No se pudo guardar ese nivel. Inténtalo de nuevo.';
+function levelSaveError(message: string, locale: UiLocale): string {
+  const copy = firstContactCopy(locale).level;
+  if (message === 'Choose B1, B2, or C1.') return copy.choose;
+  if (message === 'Sign in to choose a level.') return copy.signIn;
+  if (message === 'Could not save that level. Try again.') return copy.saveFailed;
   return message;
 }
 
 /** Required step after the first username, before the rest of the app. */
-export function LevelGate({ onSaved }: { onSaved: (level: FirstLevel) => void }) {
+export function LevelGate({ onSaved, locale }: { onSaved: (level: FirstLevel) => void; locale?: UiLocale }) {
+  const uiLocale = locale ?? currentUiLocale();
+  const copy = firstContactCopy(uiLocale).level;
   const [level, setLevel] = useState<FirstLevel | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const levels: { value: FirstLevel; label: string; hint: string }[] = [
+    { value: 'B1', label: 'B1', hint: copy.hints.B1 },
+    { value: 'B2', label: 'B2', hint: copy.hints.B2 },
+    { value: 'C1', label: 'C1', hint: copy.hints.C1 },
+  ];
 
   useEffect(() => {
     const previous = document.documentElement.lang;
-    document.documentElement.lang = 'es';
+    document.documentElement.lang = uiLocale;
     return () => {
       document.documentElement.lang = previous || 'en';
     };
-  }, []);
+  }, [uiLocale]);
 
   const save = async () => {
     if (busy || !level) return;
@@ -36,7 +40,7 @@ export function LevelGate({ onSaved }: { onSaved: (level: FirstLevel) => void })
     const result = await completeFirstLevel(level);
     setBusy(false);
     if (!result.ok) {
-      setNote(levelSaveErrorEs(result.message));
+      setNote(levelSaveError(result.message, uiLocale));
       return;
     }
     onSaved(result.level);
@@ -45,14 +49,14 @@ export function LevelGate({ onSaved }: { onSaved: (level: FirstLevel) => void })
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center bg-slate-100 px-4 py-8 text-slate-900 dark:bg-slate-900 dark:text-slate-50">
       <OnboardingBrand />
-      <h1 className="text-2xl font-bold">Elige tu nivel de inglés</h1>
+      <h1 className="text-2xl font-bold">{copy.title}</h1>
       <p className="mt-3 text-base">
-        Esto configura tu práctica y tus Task packs diarios. Puedes cambiar el nivel más tarde en Profile. El correo diario «Your English for today» llega a las 08:00 (hora de Madrid). Puedes apagarlo en Profile, en Daily email.
+        {copy.lead}
       </p>
       <form className="mt-4 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-base font-bold">Nivel de inglés</legend>
-          {LEVELS.map((item) => (
+          <legend className="text-base font-bold">{copy.legend}</legend>
+          {levels.map((item) => (
             <button
               key={item.value}
               type="button"
@@ -74,7 +78,7 @@ export function LevelGate({ onSaved }: { onSaved: (level: FirstLevel) => void })
           disabled={busy || !level}
           className="rounded-lg bg-blue-700 px-4 py-3 text-lg font-bold text-white disabled:opacity-60"
         >
-          {busy ? 'Guardando...' : 'Guardar nivel'}
+          {busy ? copy.saving : copy.save}
         </button>
         {note && <p className="text-base" role="alert">{note}</p>}
       </form>

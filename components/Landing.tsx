@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
+import { firstContactCopy } from '../firstContactCopy';
 import { HELP_LANG_KEY, readHelpLang, type HelpLang } from '../helpContent';
+import type { UiLocale } from '../locale';
 import { SignInBox } from './SignInBox';
 import { Mascot } from './Mascot';
 
 const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/dailyenglishtest.es';
 
-const reviewCopy: Record<HelpLang, string> = {
+const reviewCopy: Record<HelpLang | 'it', string> = {
   en: 'Used Daily English Test? Leave us a review on Trustpilot',
   es: '¿Has usado Daily English Test? Déjanos tu opinión en Trustpilot',
+  it: 'Hai usato Daily English Test? Lasciaci la tua opinione su Trustpilot',
 };
 
-function ReviewLink() {
-  const [lang, setLang] = useState<HelpLang>('en');
+function ReviewLink({ locale = 'es' }: { locale?: UiLocale }) {
+  const [lang, setLang] = useState<HelpLang | 'it'>('en');
   const [dark, setDark] = useState(false);
   useEffect(() => {
     let stored: string | null = null;
@@ -20,14 +23,14 @@ function ReviewLink() {
     } catch {
       stored = null;
     }
-    setLang(readHelpLang(window.location.search, stored));
+    setLang(locale === 'it' ? 'it' : readHelpLang(window.location.search, stored));
     const root = document.documentElement;
     const sync = () => setDark(root.classList.contains('editorial-dark'));
     sync();
     const observer = new MutationObserver(sync);
     observer.observe(root, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
-  }, []);
+  }, [locale]);
   return (
     <p className="mt-6 text-center">
       <a
@@ -36,7 +39,7 @@ function ReviewLink() {
         rel="noopener noreferrer"
         className="inline-flex flex-col items-center gap-3 text-sm font-semibold leading-relaxed text-slate-600 hover:text-blue-800 dark:text-slate-300 dark:hover:text-blue-300"
       >
-        <span className="underline decoration-slate-400 underline-offset-2">{reviewCopy[lang]}</span>
+        <span className="underline decoration-slate-400 underline-offset-2">{locale === 'it' ? reviewCopy.it : reviewCopy[lang]}</span>
         <img
           src={dark ? '/trustpilot-logo-white.svg' : '/trustpilot-logo-black.svg'}
           alt="Trustpilot"
@@ -203,10 +206,19 @@ const motionCss = `
 }
 `;
 
-export function Landing() {
+export function Landing({ locale = 'es' }: { locale?: UiLocale }) {
+  const copy = firstContactCopy(locale);
   useEffect(() => {
     if (window.location.hash === '#sign-in') focusSignIn();
   }, []);
+  useEffect(() => {
+    if (locale !== 'it') return undefined;
+    const previous = document.documentElement.lang;
+    document.documentElement.lang = 'it';
+    return () => {
+      document.documentElement.lang = previous || 'en';
+    };
+  }, [locale]);
   return (
     <main className="landing-page w-full">
       <style>{motionCss}</style>
@@ -230,15 +242,15 @@ export function Landing() {
             </p>
           </div>
           <div className="landing-hero-mascot">
-            <Mascot id="cassie-saludo" size="lg" loading="eager" className="landing-hero-cassie" />
+            <Mascot id="cassie-saludo" size="lg" loading="eager" className="landing-hero-cassie" alt={locale === 'it' ? copy.cassieAlt : undefined} />
           </div>
         </div>
         <div className="landing-hero-cta">
           <SignInBox
-            locale="es"
-            hint="Te enviamos un enlace para entrar. Sin contraseña."
-            submitLabel="Enviar enlace"
-            placeholder="tu correo"
+            locale={locale}
+            hint={copy.home.hint}
+            submitLabel={copy.home.submit}
+            placeholder={copy.home.placeholder}
           />
         </div>
         <div className="landing-hero-bar" aria-hidden="true">
@@ -249,7 +261,7 @@ export function Landing() {
 
       <div className="landing-hero-secondary">
         <p className="mt-4 text-center">
-          <a href="/videoclub" className="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-slate-900 px-4 py-2 text-base font-bold text-slate-900 dark:border-slate-100 dark:text-slate-50">VHS Video Club</a>
+          <a href={locale === 'it' ? '/it/videoclub' : '/videoclub'} className="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-slate-900 px-4 py-2 text-base font-bold text-slate-900 dark:border-slate-100 dark:text-slate-50">VHS Video Club</a>
         </p>
         <p className="mt-3 text-center">
           <a href="/academy-sign-in" className="inline-flex min-h-11 items-center justify-center rounded-lg border-2 border-slate-900 px-4 py-2 text-base font-bold text-slate-900 dark:border-slate-100 dark:text-slate-50">Academy owners</a>
@@ -313,7 +325,7 @@ export function Landing() {
       <p className="mx-auto mt-3 max-w-lg text-center text-base leading-relaxed text-slate-500 dark:text-slate-300">
         Daily English Test is free for now. You do not enter a card. It is not an official exam, and it does not guarantee a result. Task packs group a reading, a listening, and a grammar exercise. My progress can download a PDF of your results. Vocabulary keeps the words you save, as flashcards or a quiz.
       </p>
-      <ReviewLink />
+      <ReviewLink locale={locale} />
     </main>
   );
 }

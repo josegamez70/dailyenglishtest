@@ -1,5 +1,7 @@
 import React from 'react';
+import { firstContactCopy } from '../firstContactCopy';
 import { customTopicLimitSentence } from '../freeLessons';
+import type { UiLocale } from '../locale';
 import { BackButton } from './BackButton';
 
 export type LegalPageId = 'legal' | 'privacy' | 'terms';
@@ -14,20 +16,20 @@ export function legalPageFromPath(pathname: string): LegalPageId | null {
   return null;
 }
 
-export function SiteFooter({ locale = 'en' }: { locale?: 'en' | 'es' }) {
-  const spanish = locale === 'es';
+export function SiteFooter({ locale = 'en' }: { locale?: 'en' | UiLocale }) {
+  const localized = locale === 'es' || locale === 'it' ? firstContactCopy(locale).footer : null;
   return (
     <footer className="mt-auto w-full border-t border-slate-300 px-4 py-6 text-center text-sm text-slate-700 dark:border-slate-600 dark:text-slate-300">
       <nav className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1" aria-label="Legal">
-        <a href="/learn" className="inline-flex min-h-11 items-center underline">{spanish ? 'Para estudiantes' : 'For learners'}</a>
+        <a href="/learn" className="inline-flex min-h-11 items-center underline">{localized ? localized.learners : 'For learners'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/help" className="inline-flex min-h-11 items-center underline">{spanish ? 'Para academias' : 'For academies'}</a>
+        <a href="/help" className="inline-flex min-h-11 items-center underline">{localized ? localized.academies : 'For academies'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/legal" className="inline-flex min-h-11 items-center underline">{spanish ? 'Aviso legal' : 'Legal Notice'}</a>
+        <a href="/legal" className="inline-flex min-h-11 items-center underline">{localized ? localized.legal : 'Legal Notice'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/privacy" className="inline-flex min-h-11 items-center underline">{spanish ? 'Privacidad' : 'Privacy'}</a>
+        <a href="/privacy" className="inline-flex min-h-11 items-center underline">{localized ? localized.privacy : 'Privacy'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/terms" className="inline-flex min-h-11 items-center underline">{spanish ? 'Términos' : 'Terms'}</a>
+        <a href="/terms" className="inline-flex min-h-11 items-center underline">{localized ? localized.terms : 'Terms'}</a>
       </nav>
       <p className="mt-2">© 2026 Daily English Test</p>
     </footer>

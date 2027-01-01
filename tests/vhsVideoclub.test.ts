@@ -91,10 +91,10 @@ test('videoclub stays reachable and keeps the four-act tape session', () => {
   const toml = read('../netlify.toml');
   const landing = read('../components/Landing.tsx');
   assert.match(app, /\/videoclub/);
-  assert.match(app, /path === '\/videoclub' && !account.signedIn/);
+  assert.match(app, /routePath === '\/videoclub' && !account.signedIn/);
   assert.match(shell, /label: 'VHS Video Club'/);
   assert.match(toml, /from = "\/videoclub"/);
-  assert.match(landing, /href="\/videoclub"/);
+  assert.match(landing, /'\/videoclub'/);
   assert.equal(page.includes('speechSynthesis'), false);
   assert.match(page, /loadVhsLineAudio/);
   assert.match(page, /AnswerFeedback/);

@@ -276,6 +276,96 @@
   to = "/index.html"
   status = 200
 
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/daily-challenge"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/daily-challenge/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/situations"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/situations/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/task-packs"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/task-packs/"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/videoclub"
+
+[[edge_functions]]
+  function = "italian-locale"
+  path = "/it/videoclub/"
+
+[[redirects]]
+  from = "/it"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/daily-challenge"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/daily-challenge/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/situations"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/situations/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/task-packs"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/task-packs/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/videoclub"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/it/videoclub/"
+  to = "/index.html"
+  status = 200
+
 [[redirects]]
   from = "/grammar"
   to = "/index.html"
