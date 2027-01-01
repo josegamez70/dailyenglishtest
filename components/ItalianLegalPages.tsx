@@ -3,7 +3,7 @@ import { customTopicLimitSentence } from '../freeLessons';
 import { BackButton } from './BackButton';
 import { SiteFooter, type LegalPageId } from './LegalPages';
 
-const NOTE = 'In caso di discrepanza prevale la versione spagnola.';
+const NOTE = 'In caso di discrepanza prevale la versione inglese.';
 
 function PageShell({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
   return (
@@ -39,13 +39,13 @@ function Section({ heading, children }: { heading: string; children: React.React
 
 function LegalNotice() {
   return (
-    <PageShell title="Note legali" updated="7 November 2026">
+    <PageShell title="Note legali" updated="7 novembre 2026">
       <p>
         Questa pagina dice chi gestisce Daily English Test e le regole di base di questo sito. È scritta in un italiano semplice, così chi studia può leggerla.
       </p>
       <Section heading="Chi gestisce questo sito">
         <p>
-          Daily English Test è gestito da José María Gámez, una persona fisica. Non è una società. Non è ancora registrato come lavoratore autonomo (autónomo) in Spagna.
+          Daily English Test è gestito da José María Gámez, una persona fisica. Non è una società. Non è ancora registrato come lavoratore autonomo in Spagna.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Nome: José María Gámez</li>
@@ -74,7 +74,7 @@ function LegalNotice() {
       </Section>
       <Section heading="Pagamenti">
         <p>
-          I piani a pagamento non sono ancora in vendita. I prezzi nei <a className="underline" href="/it/terms">Termini</a> includono l&apos;IVA al 21% per un solo studente e per le accademie. Il totale è l&apos;importo da pagare. L&apos;IVA non si aggiunge sopra. Non si prende alcun pagamento finché la fatturazione non è attiva. José María Gámez non è ancora registrato come lavoratore autonomo (autónomo). Questa pagina non indica un numero di partita IVA. Deve confermare che le fatture possono mostrare l&apos;IVA al 21% prima che venga preso qualsiasi pagamento.
+          I piani a pagamento non sono ancora in vendita. I prezzi nei <a className="underline" href="/it/terms">Termini</a> includono l&apos;IVA al 21% per un solo studente e per le accademie. Il totale è l&apos;importo da pagare. L&apos;IVA non si aggiunge sopra. Non si prende alcun pagamento finché la fatturazione non è attiva. José María Gámez non è ancora registrato come lavoratore autonomo. Questa pagina non indica un numero di partita IVA. Deve confermare che le fatture possono mostrare l&apos;IVA al 21% prima che venga preso qualsiasi pagamento.
         </p>
       </Section>
       <Section heading="Legge">
@@ -88,7 +88,7 @@ function LegalNotice() {
 
 function PrivacyPolicy() {
   return (
-    <PageShell title="Informativa sulla privacy" updated="5 December 2026">
+    <PageShell title="Informativa sulla privacy" updated="1 gennaio 2027">
       <p>
         Questa pagina spiega quali dati personali usa Daily English Test, perché, e cosa puoi chiederci di fare. È scritta in un italiano semplice.
       </p>
@@ -108,6 +108,7 @@ function PrivacyPolicy() {
           <li>Le impostazioni e il testo della lezione che invii per creare una lezione (livello, argomento, lunghezza e il testo del racconto quando scriviamo il quiz).</li>
           <li>Le parole che tocchi, inviate a un servizio di dizionario per mostrare un significato.</li>
           <li>Da dove sei arrivato nella prima visita, salvato una volta sul tuo account quando ti registri.</li>
+          <li>La lingua dell&apos;interfaccia che preferisci (spagnolo o italiano), per mostrarti pagine ed email in quella lingua.</li>
         </ul>
         <p>
           Non ti chiediamo di digitare un numero di carta o un numero di partita IVA su questo sito. Se più avanti inizi il checkout, Stripe chiede i dati di pagamento sulla propria pagina. Conserviamo un id cliente Stripe e lo stato dell&apos;abbonamento. Non conserviamo il numero della carta.
@@ -172,7 +173,7 @@ function PrivacyPolicy() {
 function TermsOfUse() {
   const topicLimit = customTopicLimitSentence('it');
   return (
-    <PageShell title="Termini" updated="7 November 2026">
+    <PageShell title="Termini" updated="7 novembre 2026">
       <p>
         Questi termini sono le regole per usare Daily English Test. Sono scritti in un italiano semplice. Se usi il sito, li accetti.
       </p>
@@ -201,7 +202,7 @@ function TermsOfUse() {
           Quando la fatturazione è attiva, Stripe prende il pagamento. Non conserviamo i numeri di carta. La pagina che vedi dopo il pagamento non attiva da sola il piano. Il piano cambia solo dopo che Stripe invia un avviso firmato al nostro server. Puoi disdire sulla pagina di fatturazione di Stripe. Se disdici, tieni il piano fino alla fine del periodo già pagato. Un rinnovo non riuscito può fermare le nuove lezioni dopo che Stripe chiude l&apos;abbonamento. Non cancelliamo le lezioni né l&apos;elenco degli studenti perché un pagamento non riesce.
         </p>
         <p>
-          I prezzi sono in euro al mese e includono l&apos;IVA al 21% per persone e accademie. L&apos;importo che paghi è il totale. Il dettaglio è il prezzo base più l&apos;IVA al 21%. L&apos;IVA non si aggiunge sopra il totale. Lo stesso dettaglio vale su ogni fattura mensile. José María Gámez non è ancora registrato come lavoratore autonomo (autónomo). Questa pagina non indica un numero di partita IVA. Prima che venga preso qualsiasi pagamento, deve confermare che le fatture possono mostrare l&apos;IVA al 21%. Questa pagina non è una consulenza fiscale.
+          I prezzi sono in euro al mese e includono l&apos;IVA al 21% per persone e accademie. L&apos;importo che paghi è il totale. Il dettaglio è il prezzo base più l&apos;IVA al 21%. L&apos;IVA non si aggiunge sopra il totale. Lo stesso dettaglio vale su ogni fattura mensile. José María Gámez non è ancora registrato come lavoratore autonomo. Questa pagina non indica un numero di partita IVA. Prima che venga preso qualsiasi pagamento, deve confermare che le fatture possono mostrare l&apos;IVA al 21%. Questa pagina non è una consulenza fiscale.
         </p>
         <p>
           Prima che partano i pagamenti, il titolare deve anche confermare il testo sul diritto di recesso di 14 giorni per i consumatori, compreso cosa succede se le lezioni digitali iniziano subito. Fino a quella conferma, e finché la fatturazione non è attivata in modo esplicito, non si fa alcun addebito.

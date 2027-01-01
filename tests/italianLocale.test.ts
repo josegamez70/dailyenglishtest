@@ -143,7 +143,8 @@ test('Italian first-contact copy stays informal and does not add claims', () => 
   assert.match(it.challenge.boardLead, /A parità di percentuale, vince chi ha impiegato meno tempo\./);
   assert.match(it.situations.lead, /dialogo di vita quotidiana/);
   assert.equal(it.situations.how.includes('pratica il dialogo'), false);
-  assert.match(it.situations.how, /fai il dialogo ascoltando l'audio/);
+  assert.match(it.situations.how, /ascolta il dialogo e rispondi/);
+  assert.match(it.level.lead, /Il tuo inglese di oggi/);
   assert.equal(it.level.lead.includes('Puoi spegnerla'), false);
   assert.match(it.level.lead, /Puoi disattivarla da Profile, nella sezione Daily email/);
   assert.equal(it.videoclub.how, it.videoclub.lead);
@@ -195,7 +196,10 @@ test('the app serves Italian guest routes and keeps Spanish URLs', () => {
   assert.match(footer, /legalHref\('legal', locale\)/);
   assert.match(footer, /legalHref\('privacy', locale\)/);
   assert.match(footer, /legalHref\('terms', locale\)/);
-  assert.match(read('../components/ItalianLegalPages.tsx'), /In caso di discrepanza prevale la versione spagnola/);
+  assert.match(read('../components/ItalianLegalPages.tsx'), /In caso di discrepanza prevale la versione inglese/);
+  assert.match(read('../components/ItalianLegalPages.tsx'), /1 gennaio 2027/);
+  assert.match(read('../components/LegalPages.tsx'), /1 January 2027/);
+  assert.match(read('../components/LegalPages.tsx'), /interface language preference/);
   assert.match(read('../components/ItalianLegalPages.tsx'), /53681665X/);
   assert.match(toml, /from = "\/it\/legal"/);
   assert.match(sitemap, /https:\/\/dailyenglishtest.es\/it\/privacy/);
@@ -217,6 +221,9 @@ test('the Italian HTML rewrite puts title, description, og locale and hreflang i
   const challenge = rewriteItalianHtml(shell, '/it/daily-challenge');
   assert.match(challenge, /La sfida di oggi · Daily English Test/);
   assert.match(challenge, /hreflang="it" href="https:\/\/dailyenglishtest.es\/it\/daily-challenge"/);
+  const legal = rewriteItalianHtml(shell, '/it/privacy');
+  assert.match(legal, /hreflang="en" href="https:\/\/dailyenglishtest.es\/privacy"/);
+  assert.equal(legal.includes('hreflang="es" href="https://dailyenglishtest.es/privacy"'), false);
 });
 
 test('Italian digest chrome changes only for ui_locale it, and English stays the same', () => {
@@ -232,11 +239,18 @@ test('Italian digest chrome changes only for ui_locale it, and English stays the
   assert.match(italian.html, /Scegli cosa ricevere/);
   assert.match(italian.html, /lang="it"/);
   assert.match(italian.html, /Reading:/);
+  assert.match(italian.html, /6 esercizi/);
+  assert.match(italian.html, /VHS Video Club è una raccolta rétro/);
   assert.equal(italian.html.includes('Unsubscribe from the daily email'), false);
   const migration = read('../supabase/migrations/20270101_profile_ui_locale.sql');
   assert.match(migration, /add column if not exists ui_locale text/);
   assert.match(migration, /ui_locale in \('es', 'it'\)/);
-  assert.match(read('../supabase/templates/magic-link.html'), /\.Data\.locale/);
+  const confirmation = read('../supabase/templates/confirmation.html');
+  const magic = read('../supabase/templates/magic-link.html');
+  assert.match(confirmation, /\{\{ else \}\}<h2>Welcome to Daily English Test<\/h2><p>Click the button below to sign in\. This link works once and expires in 1 hour\.<\/p><p><a href="\{\{ \.ConfirmationURL \}\}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Confirm and sign in<\/a><\/p><p>If you did not ask for this, you can ignore this email\.<\/p>\{\{ end \}\}/);
+  assert.match(magic, /\{\{ else \}\}<h2>Sign in to Daily English Test<\/h2><p>Click the button below to sign in\. This link works once and expires in 1 hour\.<\/p><p><a href="\{\{ \.ConfirmationURL \}\}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Sign in<\/a><\/p><p>If you did not ask for this, you can ignore this email\.<\/p>\{\{ end \}\}/);
+  assert.match(read('../supabase/templates/confirmation.subject.txt'), /Confirm your email for Daily English Test/);
+  assert.match(read('../supabase/templates/magic-link.subject.txt'), /Your sign-in link for Daily English Test/);
   assert.match(read('../auth.ts'), /data: \{ locale \}/);
 });
 

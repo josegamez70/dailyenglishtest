@@ -124,7 +124,7 @@ function LegalNotice() {
 
 function PrivacyPolicy() {
   return (
-    <PageShell title="Privacy Policy" updated="5 December 2026">
+    <PageShell title="Privacy Policy" updated="1 January 2027">
       <p>
         This page explains what personal data Daily English Test uses, why, and what you can ask us to do. It is written in simple English.
       </p>
@@ -144,6 +144,7 @@ function PrivacyPolicy() {
           <li>The lesson settings and text you send so we can create a lesson (level, topic, length, and the story text when we write the quiz).</li>
           <li>Words you tap, which are sent to a dictionary service to show a meaning.</li>
           <li>Where you came from on your first visit, saved once on your account when you sign up.</li>
+          <li>Your interface language preference (Spanish or Italian), so we can show pages and emails in that language.</li>
         </ul>
         <p>
           We do not ask you to type a card number or a VAT number on this site. If you start checkout later, Stripe asks for payment details on Stripe’s own page. We store a Stripe customer id and the subscription status. We do not store the card number.

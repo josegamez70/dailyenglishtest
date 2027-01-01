@@ -1,18 +1,1 @@
-<!--
-  Magic-link / OTP email for Supabase Auth.
-  Paste this into Authentication → Email Templates → Magic Link.
-  Italian text is used only when the sign-in request sent data.locale = "it".
-  Any other value, including a missing locale, keeps the current English text.
-  Do not apply this from a site deploy. The owner pastes it in the Supabase dashboard.
--->
-{{ if eq .Data.locale "it" }}
-<h2>Il tuo link per entrare</h2>
-<p>Tocca il link qui sotto per entrare in Daily English Test. Non serve una password.</p>
-<p><a href="{{ .ConfirmationURL }}">Entra in Daily English Test</a></p>
-<p>Se non hai chiesto tu questo link, puoi ignorare questa email.</p>
-{{ else }}
-<h2>Your sign-in link</h2>
-<p>Follow the link below to sign in to Daily English Test. No password needed.</p>
-<p><a href="{{ .ConfirmationURL }}">Sign in to Daily English Test</a></p>
-<p>If you did not ask for this link, you can ignore this email.</p>
-{{ end }}
+{{ if eq .Data.locale "it" }}<h2>Entra in Daily English Test</h2><p>Tocca il pulsante qui sotto per entrare. Questo link funziona una sola volta e scade dopo 1 ora.</p><p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Entra</a></p><p>Se non l'hai chiesto tu, puoi ignorare questa email.</p>{{ else }}<h2>Sign in to Daily English Test</h2><p>Click the button below to sign in. This link works once and expires in 1 hour.</p><p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Sign in</a></p><p>If you did not ask for this, you can ignore this email.</p>{{ end }}

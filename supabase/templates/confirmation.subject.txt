@@ -1,0 +1,1 @@
+{{ if eq .Data.locale "it" }}Conferma la tua email per Daily English Test{{ else }}Confirm your email for Daily English Test{{ end }}
