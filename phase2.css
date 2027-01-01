@@ -14,8 +14,23 @@ html[data-theme="retro95"] .lesson-loader {
   background: rgb(0 0 128 / 0.72);
 }
 
+:root {
+  --config-start-bar-height: calc(4.35rem + env(safe-area-inset-bottom, 0px));
+}
+
+.config-setup {
+  padding-bottom: var(--config-start-bar-height);
+  scroll-padding-bottom: var(--config-start-bar-height);
+}
+
+.config-setup select,
+.config-setup input,
+.config-setup button {
+  scroll-margin-bottom: var(--config-start-bar-height);
+}
+
 .config-start-spacer {
-  height: 4.75rem;
+  height: var(--config-start-bar-height);
 }
 
 .config-start-bar {
@@ -23,8 +38,35 @@ html[data-theme="retro95"] .lesson-loader {
   bottom: 0;
   z-index: 15;
   margin: 0 -0.25rem;
-  padding: 0.65rem 0.25rem calc(0.65rem + env(safe-area-inset-bottom));
+  padding: 0.65rem 0.25rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, #f1f5f9 62%, rgb(241 245 249 / 0));
+}
+
+@media (max-height: 720px) {
+  .config-setup .mascot-header {
+    margin-bottom: 0.5rem;
+  }
+
+  .config-setup .mascot-sm {
+    max-height: 72px;
+  }
+
+  .config-setup [aria-label="Practice mode"] {
+    margin-bottom: 0.75rem;
+  }
+
+  .config-setup [aria-label="Practice mode"] button,
+  .config-setup [aria-label="Format"] button {
+    padding: 0.6rem 0.5rem;
+  }
+
+  .config-setup [aria-label="Format"] {
+    margin-bottom: 0;
+  }
+
+  .config-setup .mb-6 {
+    margin-bottom: 0.75rem;
+  }
 }
 
 html.editorial .config-start-bar {

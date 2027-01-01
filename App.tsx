@@ -1508,7 +1508,7 @@ const App: React.FC = () => {
     }`;
 
   const configScreen = (
-    <div className="w-full max-w-2xl mx-auto">
+    <div className="config-setup w-full max-w-2xl mx-auto">
       {account.signedIn && <h1 className="sr-only">Practice English</h1>}
       <div className="mascot-header mb-4">
         <ConfigMascot id={configMascotId(practiceType, contentFormat)} size="sm" />

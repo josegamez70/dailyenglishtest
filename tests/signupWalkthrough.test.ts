@@ -75,6 +75,10 @@ test('practice setup keeps Start Learning on screen and shows a preparing state'
   assert.match(configurator, /Start Learning/);
   assert.match(css, /\.config-start-bar[\s\S]*position:\s*sticky/);
   assert.match(css, /\.config-start-spacer/);
+  assert.match(css, /--config-start-bar-height:\s*calc\(4\.35rem \+ env\(safe-area-inset-bottom/);
+  assert.match(css, /\.config-setup[\s\S]*padding-bottom:\s*var\(--config-start-bar-height\)/);
+  assert.match(css, /scroll-padding-bottom:\s*var\(--config-start-bar-height\)/);
+  assert.match(app, /config-setup/);
   assert.match(loader, /Preparing your text…/);
   assert.match(loader, /loadingMascotId\(practiceType, format\)/);
   assert.match(app, /Preparing your text…/);
