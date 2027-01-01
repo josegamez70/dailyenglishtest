@@ -6,7 +6,7 @@ export const SITE_ORIGIN = 'https://dailyenglishtest.es';
 
 export const LOCALIZED_APP_PATHS = ['/', '/daily-challenge', '/situations', '/task-packs', '/videoclub'] as const;
 
-export type LocalizedPage = 'home' | 'daily-challenge' | 'situations' | 'task-packs' | 'videoclub';
+export type LocalizedPage = 'home' | 'daily-challenge' | 'situations' | 'task-packs' | 'videoclub' | 'legal' | 'privacy' | 'terms';
 
 export function cleanPath(pathname: string): string {
   return pathname.replace(/\/+$/, '') || '/';
@@ -37,6 +37,9 @@ export function localizedPageFromPath(pathname: string): LocalizedPage | null {
   if (app === '/situations') return 'situations';
   if (app === '/task-packs' || /^\/task-packs\/[0-9a-f-]{36}$/i.test(app)) return 'task-packs';
   if (app === '/videoclub') return 'videoclub';
+  if (app === '/legal') return 'legal';
+  if (app === '/privacy') return 'privacy';
+  if (app === '/terms') return 'terms';
   return null;
 }
 
@@ -46,7 +49,9 @@ export function isLocalizedGuestPath(pathname: string): boolean {
 
 /** Unprefixed first-contact pages that stay Spanish, including the English videoclub guest page. */
 export function isSpanishGuestPath(pathname: string): boolean {
-  return !isItalianPath(pathname) && isLocalizedGuestPath(pathname);
+  if (isItalianPath(pathname) || !isLocalizedGuestPath(pathname)) return false;
+  const page = localizedPageFromPath(pathname);
+  return page !== 'legal' && page !== 'privacy' && page !== 'terms';
 }
 
 export function spanishPathFor(page: LocalizedPage): string {
@@ -138,6 +143,20 @@ export function withLocaleReturnUrl(url: string, locale: UiLocale | 'en'): strin
 /** Locale stamped by a sign-in box. English in-app boxes leave the return URL alone. */
 export function signInReturnLocale(locale: UiLocale | 'en'): UiLocale | 'en' {
   return locale === 'it' || locale === 'es' ? locale : 'en';
+}
+
+/**
+ * Only `/it/*` sign-in keeps Italian onboarding.
+ * Any other sign-in box resets the stored locale to Spanish.
+ */
+export function rememberSignInLocale(locale: UiLocale | 'en'): UiLocale {
+  const next: UiLocale = locale === 'it' ? 'it' : 'es';
+  rememberUiLocale(next);
+  return next;
+}
+
+export function legalHref(page: 'legal' | 'privacy' | 'terms', locale: UiLocale | 'en' = 'en'): string {
+  return locale === 'it' ? `/it/${page}` : `/${page}`;
 }
 
 export function homeHref(locale: UiLocale): string {

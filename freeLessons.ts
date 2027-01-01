@@ -42,8 +42,12 @@ export function customTopicLimitMessage(limit = CUSTOM_TOPIC_DAILY_LIMIT): strin
 }
 
 /** Guide and legal copy. The number is CUSTOM_TOPIC_DAILY_LIMIT, counted on the Madrid day. */
-export function customTopicLimitSentence(lang: 'en' | 'es' = 'en', limit = CUSTOM_TOPIC_DAILY_LIMIT): string {
+export function customTopicLimitSentence(lang: 'en' | 'es' | 'it' = 'en', limit = CUSTOM_TOPIC_DAILY_LIMIT): string {
   const count = customTopicCap(limit);
+  if (lang === 'it') {
+    const times = count === 1 ? '1 al giorno' : `${count} al giorno`;
+    return `Un argomento che scrivi tu è limitato a ${times}, contato nel giorno di Madrid. Un argomento della lista, o Any topic, arriva dalla banca salvata e non rientra in quel limite.`;
+  }
   if (lang === 'es') {
     const times = count === 1 ? '1 al día' : `${count} al día`;
     return `Un tema que escribes tú está limitado a ${times}, contado en el día de Madrid. Un tema de la lista, o «Any topic», sale del banco guardado y no entra en ese límite.`;

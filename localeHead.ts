@@ -42,6 +42,7 @@ export function applyLocaleHead(locale: UiLocale, pathname: string) {
   const page = localizedPageFromPath(pathname);
   if (!page) return;
   setHreflang(page);
+  if (locale !== 'it' && page !== 'legal' && page !== 'privacy' && page !== 'terms') return;
   if (locale !== 'it') return;
   const meta = PAGE_META.it[page];
   document.documentElement.lang = 'it';

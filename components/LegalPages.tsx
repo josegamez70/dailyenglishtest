@@ -1,19 +1,25 @@
 import React from 'react';
 import { firstContactCopy } from '../firstContactCopy';
 import { customTopicLimitSentence } from '../freeLessons';
-import type { UiLocale } from '../locale';
+import { legalHref, stripLocalePrefix, type UiLocale } from '../locale';
 import { BackButton } from './BackButton';
+import { ItalianLegalDocument } from './ItalianLegalPages';
 
 export type LegalPageId = 'legal' | 'privacy' | 'terms';
 
 const UPDATED = '7 November 2026';
 
 export function legalPageFromPath(pathname: string): LegalPageId | null {
-  const path = pathname.replace(/\/+$/, '') || '/';
+  const path = stripLocalePrefix(pathname);
   if (path === '/legal') return 'legal';
   if (path === '/privacy') return 'privacy';
   if (path === '/terms') return 'terms';
   return null;
+}
+
+export function legalLocaleFromPath(pathname: string): UiLocale | 'en' {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  return clean === '/it/legal' || clean === '/it/privacy' || clean === '/it/terms' ? 'it' : 'en';
 }
 
 export function SiteFooter({ locale = 'en' }: { locale?: 'en' | UiLocale }) {
@@ -25,11 +31,11 @@ export function SiteFooter({ locale = 'en' }: { locale?: 'en' | UiLocale }) {
         <span aria-hidden="true">·</span>
         <a href="/help" className="inline-flex min-h-11 items-center underline">{localized ? localized.academies : 'For academies'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/legal" className="inline-flex min-h-11 items-center underline">{localized ? localized.legal : 'Legal Notice'}</a>
+        <a href={legalHref('legal', locale)} className="inline-flex min-h-11 items-center underline">{localized ? localized.legal : 'Legal Notice'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/privacy" className="inline-flex min-h-11 items-center underline">{localized ? localized.privacy : 'Privacy'}</a>
+        <a href={legalHref('privacy', locale)} className="inline-flex min-h-11 items-center underline">{localized ? localized.privacy : 'Privacy'}</a>
         <span aria-hidden="true">·</span>
-        <a href="/terms" className="inline-flex min-h-11 items-center underline">{localized ? localized.terms : 'Terms'}</a>
+        <a href={legalHref('terms', locale)} className="inline-flex min-h-11 items-center underline">{localized ? localized.terms : 'Terms'}</a>
       </nav>
       <p className="mt-2">© 2026 Daily English Test</p>
     </footer>
@@ -268,7 +274,8 @@ function TermsOfUse() {
   );
 }
 
-export function LegalDocument({ page }: { page: LegalPageId }) {
+export function LegalDocument({ page, locale = 'en' }: { page: LegalPageId; locale?: UiLocale | 'en' }) {
+  if (locale === 'it') return <ItalianLegalDocument page={page} />;
   if (page === 'privacy') return <PrivacyPolicy />;
   if (page === 'terms') return <TermsOfUse />;
   return <LegalNotice />;

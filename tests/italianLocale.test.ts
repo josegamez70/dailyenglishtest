@@ -8,12 +8,14 @@ import {
   italianPathFor,
   localeFromSearch,
   persistVisitLocale,
+  rememberSignInLocale,
   resolveUiLocale,
   signInReturnLocale,
   stripLocalePrefix,
   UI_LOCALE_KEY,
   withLocaleReturnUrl,
 } from '../locale.ts';
+import { dailyDigestMessage, sampleDailyDigest } from '../dailyDigest.ts';
 import { isAppReturnPath, isTaskPacksPath, returnPathAfterSignIn, signInReturnUrl } from '../returnPath.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -86,7 +88,28 @@ test('an /it visit then a Spanish signup stays Spanish, and /vocabulary does not
   const signIn = read('../components/SignInBox.tsx');
   assert.equal(signIn.includes('currentUiLocale'), false);
   assert.match(signIn, /signInReturnLocale\(locale\)/);
+  assert.match(signIn, /rememberSignInLocale\(locale\)/);
   assert.match(read('../App.tsx'), /<SignInBox \/>/);
+});
+
+test('an English in-app sign-in after /it resets stored locale so onboarding stays Spanish', () => {
+  const store = new Map<string, string>();
+  const localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value); },
+  };
+  Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true });
+
+  persistVisitLocale('/it', '');
+  assert.equal(store.get(UI_LOCALE_KEY), 'it');
+  assert.equal(rememberSignInLocale('en'), 'es');
+  assert.equal(store.get(UI_LOCALE_KEY), 'es');
+  assert.equal(resolveUiLocale({ pathname: '/vocabulary', stored: store.get(UI_LOCALE_KEY) }), 'es');
+  assert.equal(firstContactCopy('es').username.title, 'Elige tu nombre de usuario');
+  persistVisitLocale('/it', '');
+  assert.equal(rememberSignInLocale('it'), 'it');
+  assert.equal(store.get(UI_LOCALE_KEY), 'it');
+  assert.match(read('../components/AcademyEntryPage.tsx'), /<SignInBox submitLabel="Send academy link"/);
 });
 
 test('Italian guest routes can return after the magic link', () => {
@@ -119,6 +142,11 @@ test('Italian first-contact copy stays informal and does not add claims', () => 
   assert.equal(it.challenge.boardLead.includes('spareggia'), false);
   assert.match(it.challenge.boardLead, /A parità di percentuale, vince chi ha impiegato meno tempo\./);
   assert.match(it.situations.lead, /dialogo di vita quotidiana/);
+  assert.equal(it.situations.how.includes('pratica il dialogo'), false);
+  assert.match(it.situations.how, /fai il dialogo ascoltando l'audio/);
+  assert.equal(it.level.lead.includes('Puoi spegnerla'), false);
+  assert.match(it.level.lead, /Puoi disattivarla da Profile, nella sezione Daily email/);
+  assert.equal(it.videoclub.how, it.videoclub.lead);
   assert.equal(it.situations.lead.includes('vita reale'), false);
   assert.match(it.challenge.disclaimer, /Non è un ente certificatore ufficiale/);
   assert.match(it.situationsDisclaimer, /non rilascia certificati/);
@@ -164,9 +192,13 @@ test('the app serves Italian guest routes and keeps Spanish URLs', () => {
   assert.match(username, /firstContactCopy/);
   assert.match(level, /firstContactCopy/);
   assert.match(welcome, /firstContactCopy/);
-  assert.match(footer, /href="\/legal"/);
-  assert.match(footer, /href="\/privacy"/);
-  assert.match(footer, /href="\/terms"/);
+  assert.match(footer, /legalHref\('legal', locale\)/);
+  assert.match(footer, /legalHref\('privacy', locale\)/);
+  assert.match(footer, /legalHref\('terms', locale\)/);
+  assert.match(read('../components/ItalianLegalPages.tsx'), /In caso di discrepanza prevale la versione spagnola/);
+  assert.match(read('../components/ItalianLegalPages.tsx'), /53681665X/);
+  assert.match(toml, /from = "\/it\/legal"/);
+  assert.match(sitemap, /https:\/\/dailyenglishtest.es\/it\/privacy/);
   assert.match(head, /hreflang/);
   assert.match(head, /it_IT/);
   assert.match(head, /og:locale/);
@@ -185,6 +217,27 @@ test('the Italian HTML rewrite puts title, description, og locale and hreflang i
   const challenge = rewriteItalianHtml(shell, '/it/daily-challenge');
   assert.match(challenge, /La sfida di oggi · Daily English Test/);
   assert.match(challenge, /hreflang="it" href="https:\/\/dailyenglishtest.es\/it\/daily-challenge"/);
+});
+
+test('Italian digest chrome changes only for ui_locale it, and English stays the same', () => {
+  const english = dailyDigestMessage(sampleDailyDigest());
+  const again = dailyDigestMessage({ ...sampleDailyDigest(), uiLocale: null });
+  const spanish = dailyDigestMessage({ ...sampleDailyDigest(), uiLocale: 'es' });
+  assert.equal(again.html, english.html);
+  assert.equal(spanish.html, english.html);
+  assert.equal(english.subject, 'Your English for today');
+  const italian = dailyDigestMessage({ ...sampleDailyDigest(), uiLocale: 'it' });
+  assert.equal(italian.subject, 'Il tuo inglese di oggi');
+  assert.match(italian.html, /Disiscriviti dall'email giornaliera/);
+  assert.match(italian.html, /Scegli cosa ricevere/);
+  assert.match(italian.html, /lang="it"/);
+  assert.match(italian.html, /Reading:/);
+  assert.equal(italian.html.includes('Unsubscribe from the daily email'), false);
+  const migration = read('../supabase/migrations/20270101_profile_ui_locale.sql');
+  assert.match(migration, /add column if not exists ui_locale text/);
+  assert.match(migration, /ui_locale in \('es', 'it'\)/);
+  assert.match(read('../supabase/templates/magic-link.html'), /\.Data\.locale/);
+  assert.match(read('../auth.ts'), /data: \{ locale \}/);
 });
 
 test('Spanish first-contact strings stay in the copy table', () => {

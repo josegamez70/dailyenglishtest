@@ -322,7 +322,7 @@ const it: FirstContactCopy = {
   challenge: {
     title: 'La sfida di oggi · Daily English Test',
     heading: 'La sfida di oggi',
-    lead: 'Reading, listening e grammar al tuo livello (B1, B2 o C1). Un solo tentativo con punteggio. Si rinnova ogni mezzanotte (Madrid)',
+    lead: 'Reading, listening e grammar al tuo livello (B1, B2 o C1). Un solo tentativo che conta in classifica. Si rinnova ogni mezzanotte (Madrid)',
     levelText: (level) => `Reading, listening e grammar di livello ${level}.`,
     howTitle: 'Come funziona',
     how: 'Il tempo parte quando scegli il livello. La percentuale e il tempo vanno in classifica.',
@@ -345,13 +345,13 @@ const it: FirstContactCopy = {
     lead: 'Ogni giorno trovi un dialogo di vita quotidiana adattato al tuo livello (B1, B2 o C1). Ascolta l\'audio, scegli le tue risposte e alla fine rivedi il vocabolario della situazione.',
     extra: 'Puoi anche esercitarti con esempi di 12 categorie. Alla fine vedi quante delle tue risposte sono state le più naturali.',
     levelText: (level) => `Dialoghi di vita quotidiana di livello ${level}, con audio e vocabolario, in cui scegli le tue risposte.`,
-    how: 'Leggi la descrizione della missione, scegli la modalità TRAINING, CHALLENGE o EXPERT e pratica il dialogo con l\'audio. Le situazioni del giorno vengono aggiunte il giorno dopo alla loro categoria.',
+    how: 'Leggi la descrizione della missione, scegli la modalità TRAINING, CHALLENGE o EXPERT e fai il dialogo ascoltando l\'audio. Le situazioni del giorno vengono aggiunte il giorno dopo alla loro categoria.',
     hint: 'Ti mandiamo un link per entrare. Senza password.',
     submit: 'Voglio esercitarmi con Real Life Situations',
   },
   packs: {
     title: 'Task packs · Daily English Test',
-    lead: 'Ogni pack include un esercizio di Reading, uno di Listening e uno di Grammar del tuo livello (B1, B2 o C1). Apri la scheda del pack per fare le attività.',
+    lead: 'Ogni pack include un esercizio di Reading, uno di Listening e uno di Grammar del tuo livello (B1, B2 o C1). Apri il pack per fare le attività.',
     email: 'Se hai attivato l\'email giornaliera, ogni giorno alle 08:00 (ora di Madrid) ricevi “Your English for today” con i tuoi Task packs e le altre sezioni, che puoi scegliere in Profile.',
     levelText: (level) => `Reading, Listening e Grammar di livello ${level}.`,
     how: 'In Tasks scegli se ricevere i pack ogni giorno o ogni settimana. Con l\'opzione giornaliera puoi scegliere da 1 a 3 pack al giorno; con quella settimanale ricevi un pack. Si conservano i pack degli ultimi 5 giorni in cui sono stati creati. Aprire un pack non consuma lezioni.',
@@ -374,7 +374,7 @@ const it: FirstContactCopy = {
     title: 'Scegli il tuo nome utente',
     lead: 'Questo è l\'unico nome che vedono gli altri studenti. Usa da 3 a 24 lettere, numeri o trattini bassi.',
     label: 'Nome utente',
-    checking: 'Controllo...',
+    checking: 'Sto controllando...',
     available: 'Questo nome utente è disponibile.',
     taken: 'Questo nome utente è già occupato.',
     confirmLater: 'Lo confermiamo al salvataggio.',
@@ -388,7 +388,7 @@ const it: FirstContactCopy = {
   },
   level: {
     title: 'Scegli il tuo livello di inglese',
-    lead: 'Questo imposta la tua pratica e i tuoi Task packs giornalieri. Puoi cambiare il livello più tardi in Profile. L\'email giornaliera «Your English for today» arriva alle 08:00 (ora di Madrid). Puoi spegnerla in Profile, in Daily email.',
+    lead: 'Questo imposta la tua pratica e i tuoi Task packs giornalieri. Puoi cambiare il livello più tardi in Profile. L\'email giornaliera «Your English for today» arriva alle 08:00 (ora di Madrid). Puoi disattivarla da Profile, nella sezione Daily email.',
     legend: 'Livello di inglese',
     save: 'Salva livello',
     saving: 'Salvataggio...',
@@ -421,7 +421,7 @@ export function firstContactCopy(locale: UiLocale): FirstContactCopy {
   return FIRST_CONTACT_COPY[locale] ?? FIRST_CONTACT_COPY.es;
 }
 
-type LocalizedPageMeta = 'home' | 'daily-challenge' | 'situations' | 'task-packs' | 'videoclub';
+type LocalizedPageMeta = 'home' | 'daily-challenge' | 'situations' | 'task-packs' | 'videoclub' | 'legal' | 'privacy' | 'terms';
 
 export const PAGE_META: Record<UiLocale, Record<LocalizedPageMeta, { title: string; description: string }>> = {
   es: {
@@ -445,6 +445,18 @@ export const PAGE_META: Record<UiLocale, Record<LocalizedPageMeta, { title: stri
       title: 'VHS Video Club · Daily English Test',
       description: 'Play today\'s tape, then browse the club shelves. Watch the scene on the TV, then take the quiz, the grammar, and the words.',
     },
+    legal: {
+      title: 'Legal Notice · Daily English Test',
+      description: 'Who runs Daily English Test and the basic rules for this website.',
+    },
+    privacy: {
+      title: 'Privacy Policy · Daily English Test',
+      description: 'What personal data Daily English Test uses, why, and what you can ask us to do.',
+    },
+    terms: {
+      title: 'Terms of Use · Daily English Test',
+      description: 'The rules for using Daily English Test.',
+    },
   },
   it: {
     home: {
@@ -453,7 +465,7 @@ export const PAGE_META: Record<UiLocale, Record<LocalizedPageMeta, { title: stri
     },
     'daily-challenge': {
       title: 'La sfida di oggi · Daily English Test',
-      description: 'Reading, listening e grammar al tuo livello (B1, B2 o C1). Un solo tentativo con punteggio. Si rinnova ogni mezzanotte (Madrid)',
+      description: 'Reading, listening e grammar al tuo livello (B1, B2 o C1). Un solo tentativo che conta in classifica. Si rinnova ogni mezzanotte (Madrid)',
     },
     situations: {
       title: 'Real Life Situations · Daily English Test',
@@ -461,11 +473,23 @@ export const PAGE_META: Record<UiLocale, Record<LocalizedPageMeta, { title: stri
     },
     'task-packs': {
       title: 'Task packs · Daily English Test',
-      description: 'Ogni pack include un esercizio di Reading, uno di Listening e uno di Grammar del tuo livello (B1, B2 o C1). Apri la scheda del pack per fare le attività.',
+      description: 'Ogni pack include un esercizio di Reading, uno di Listening e uno di Grammar del tuo livello (B1, B2 o C1). Apri il pack per fare le attività.',
     },
     videoclub: {
       title: 'VHS Video Club · Daily English Test',
       description: 'Riproduci la cassetta di oggi, poi sfoglia gli scaffali del club. Guarda la scena in TV, poi fai il quiz, la grammar e le parole.',
+    },
+    legal: {
+      title: 'Note legali · Daily English Test',
+      description: 'Chi gestisce Daily English Test e le regole di base di questo sito.',
+    },
+    privacy: {
+      title: 'Informativa sulla privacy · Daily English Test',
+      description: 'Quali dati personali usa Daily English Test, perché, e cosa puoi chiederci di fare.',
+    },
+    terms: {
+      title: 'Termini · Daily English Test',
+      description: 'Le regole per usare Daily English Test.',
     },
   },
 };
