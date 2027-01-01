@@ -7,11 +7,37 @@
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgb(15 23 42 / 0.8);
+  background: rgb(15 23 42 / 0.92);
 }
 
 html[data-theme="retro95"] .lesson-loader {
   background: rgb(0 0 128 / 0.72);
+}
+
+.config-start-spacer {
+  height: 4.75rem;
+}
+
+.config-start-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  margin: 0 -0.25rem;
+  padding: 0.65rem 0.25rem calc(0.65rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, #f1f5f9 62%, rgb(241 245 249 / 0));
+}
+
+html.editorial .config-start-bar {
+  background: linear-gradient(to top, var(--paper, #eef1f5) 62%, rgb(238 241 245 / 0));
+}
+
+html.editorial-dark .config-start-bar,
+html.dark .config-start-bar {
+  background: linear-gradient(to top, var(--paper, #101828) 62%, rgb(16 24 40 / 0));
+}
+
+html[data-theme="retro95"] .config-start-bar {
+  background: linear-gradient(to top, #c0c0c0 62%, rgb(192 192 192 / 0));
 }
 
 .share-option {

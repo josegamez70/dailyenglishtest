@@ -9,6 +9,7 @@ export function SignInBox({
   formId = 'sign-in',
   locale = 'en',
   hint,
+  placeholder,
 }: {
   prompt?: boolean;
   onClose?: () => void;
@@ -16,6 +17,7 @@ export function SignInBox({
   formId?: string;
   locale?: 'en' | 'es';
   hint?: string;
+  placeholder?: string;
 }) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
@@ -73,6 +75,7 @@ export function SignInBox({
           type="email"
           required
           autoComplete="email"
+          placeholder={placeholder}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           className="min-h-11 w-full rounded-lg border border-slate-400 px-3 py-2 text-base text-slate-900 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-50"

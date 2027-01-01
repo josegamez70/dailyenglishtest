@@ -234,7 +234,12 @@ export function Landing() {
           </div>
         </div>
         <div className="landing-hero-cta">
-          <SignInBox submitLabel="Send link" />
+          <SignInBox
+            locale="es"
+            hint="Te enviamos un enlace para entrar. Sin contraseña."
+            submitLabel="Enviar enlace"
+            placeholder="tu correo"
+          />
         </div>
         <div className="landing-hero-bar" aria-hidden="true">
           <span />
